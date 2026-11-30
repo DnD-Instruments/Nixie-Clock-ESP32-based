@@ -43,11 +43,16 @@ bool g_initialized = false;
 bool g_activeSlotIsA = true;
 uint32_t g_unsavedSeconds = 0;
 bool g_runtimePrefsFallbackWarned = false;
+bool g_lastOpenUsedFallback = false;   // последнее открытие ушло в основной NVS, а не в cfg_nvs
+bool g_lastWriteOk = true;
+char g_bootSource[48] = "?";
 
 bool beginRuntimePrefs(Preferences& prefs, bool readOnly) {
     if (prefs.begin(RUNTIME_NS, readOnly, RUNTIME_PARTITION)) {
+        g_lastOpenUsedFallback = false;
         return true;
     }
+    g_lastOpenUsedFallback = true;
 
     if (!g_runtimePrefsFallbackWarned) {
         g_runtimePrefsFallbackWarned = true;
@@ -184,7 +189,8 @@ bool writeRecord(const char* key, RuntimeRecord& rec) {
 
     size_t written = g_prefs.putBytes(key, &rec, sizeof(RuntimeRecord));
     g_prefs.end();
-    if (written != sizeof(RuntimeRecord)) {
+    g_lastWriteOk = (written == sizeof(RuntimeRecord));
+    if (!g_lastWriteOk) {
         Serial.printf("\n[RUNTIME][ERR] Не удалось сохранить счётчики (%s)", key);
         return false;
     }
@@ -253,6 +259,9 @@ void runtimeCounterInit() {
     }
 
     const bool loaded = validA || validB;
+    snprintf(g_bootSource, sizeof(g_bootSource), "%s, %s",
+             loaded ? (g_activeSlotIsA ? "слот A" : "слот B") : "нет данных",
+             g_lastOpenUsedFallback ? "основной NVS (fallback!)" : "cfg_nvs");
     nvs_stats_t st = {};
     if (nvs_get_stats(RUNTIME_PARTITION, &st) == ESP_OK) {
         Serial.printf("\n[RUNTIME] cfg_nvs: занято %u, свободно %u записей",
@@ -346,6 +355,35 @@ uint32_t runtimeCounterGetLastServiceDate() {
 
 uint64_t runtimeCounterGetLastServiceRunSeconds() {
     return g_state.lastServiceRunSeconds;
+}
+
+void runtimeCounterPrintDiag() {
+    Serial.printf("\n[RUNTIME] При старте: %s", g_bootSource);
+    Serial.printf("\n[RUNTIME] Сейчас: запись #%lu, активный слот %s, несохранено %lu с, последняя запись %s",
+                  static_cast<unsigned long>(g_state.sequence), g_activeSlotIsA ? "A" : "B",
+                  static_cast<unsigned long>(g_unsavedSeconds), g_lastWriteOk ? "OK" : "ОШИБКА");
+    const char* keys[2] = {RUNTIME_KEY_A, RUNTIME_KEY_B};
+    for (uint8_t i = 0; i < 2; ++i) {
+        RuntimeRecord rec = {};
+        if (readRecord(keys[i], rec)) {
+            Serial.printf("\n[RUNTIME] Слот %c: #%lu, включений %lu, моточасы %llu с, сервис %lu (%llu с)%s",
+                          i == 0 ? 'A' : 'B', static_cast<unsigned long>(rec.sequence),
+                          static_cast<unsigned long>(rec.bootCount),
+                          static_cast<unsigned long long>(rec.totalRunSeconds),
+                          static_cast<unsigned long>(rec.lastServiceDateYmd),
+                          static_cast<unsigned long long>(rec.lastServiceRunSeconds),
+                          g_lastOpenUsedFallback ? " [основной NVS!]" : "");
+        } else {
+            Serial.printf("\n[RUNTIME] Слот %c: пусто или повреждён", i == 0 ? 'A' : 'B');
+        }
+    }
+    nvs_stats_t st = {};
+    if (nvs_get_stats(RUNTIME_PARTITION, &st) == ESP_OK) {
+        Serial.printf("\n[RUNTIME] cfg_nvs: занято %u, свободно %u, всего %u записей",
+                      static_cast<unsigned>(st.used_entries), static_cast<unsigned>(st.free_entries),
+                      static_cast<unsigned>(st.total_entries));
+    }
+    Serial.println();
 }
 
 float runtimeCounterGetLastServiceMotorHours() {
