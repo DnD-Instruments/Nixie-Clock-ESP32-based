@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "runtime_counter.h"
 
 #include <Preferences.h>
@@ -53,7 +54,7 @@ bool beginRuntimePrefs(Preferences& prefs, bool readOnly) {
 
     if (!g_runtimePrefsFallbackWarned) {
         g_runtimePrefsFallbackWarned = true;
-        Serial.print("\n[SYSTEM][WARN] Раздел cfg_nvs недоступен для runtime, fallback на default NVS");
+        Console.print("\n[SYSTEM][WARN] Раздел cfg_nvs недоступен для runtime, fallback на default NVS");
     }
 
     return prefs.begin(RUNTIME_NS, readOnly);
@@ -99,7 +100,7 @@ void migrateLegacyRuntimeIfNeeded() {
     cfgPrefs.end();
 
     if (migratedAny) {
-        Serial.print("\n[SYSTEM] Миграция runtime в cfg_nvs завершена");
+        Console.print("\n[SYSTEM] Миграция runtime в cfg_nvs завершена");
     }
 }
 
@@ -205,7 +206,7 @@ bool writeRecord(const char* key, RuntimeRecord& src) {
     size_t written = g_prefs.putBytes(key, &rec, sizeof(RuntimeRecord));
     g_prefs.end();
     if (written != sizeof(RuntimeRecord)) {
-        Serial.printf("\n[RUNTIME][ERR] Не удалось сохранить счётчики (%s)", key);
+        Console.printf("\n[RUNTIME][ERR] Не удалось сохранить счётчики (%s)", key);
         return false;
     }
     return true;
@@ -253,7 +254,7 @@ void runtimeCounterInit() {
         if (hasA || hasB) {
             const bool useA = hasA && (!hasB || legacyA.sequence >= legacyB.sequence);
             if (useA) { recA = legacyA; validA = true; } else { recB = legacyB; validB = true; }
-            Serial.print("\n[RUNTIME] Восстановлена запись прежнего формата (сумма считалась с ошибкой) - перезаписываю");
+            Console.print("\n[RUNTIME] Восстановлена запись прежнего формата (сумма считалась с ошибкой) - перезаписываю");
         }
     }
 
@@ -286,12 +287,12 @@ void runtimeCounterInit() {
     const bool loaded = validA || validB;
     nvs_stats_t st = {};
     if (nvs_get_stats(RUNTIME_PARTITION, &st) == ESP_OK) {
-        Serial.printf("\n[RUNTIME] cfg_nvs: занято %u, свободно %u записей",
+        Console.printf("\n[RUNTIME] cfg_nvs: занято %u, свободно %u записей",
                       static_cast<unsigned>(st.used_entries), static_cast<unsigned>(st.free_entries));
     } else {
-        Serial.print("\n[RUNTIME][WARN] cfg_nvs: статистика недоступна (раздел не инициализирован?)");
+        Console.print("\n[RUNTIME][WARN] cfg_nvs: статистика недоступна (раздел не инициализирован?)");
     }
-    Serial.printf("\n[RUNTIME] %s: включений %lu, моточасы %llu с, сервис %lu, запись #%lu",
+    Console.printf("\n[RUNTIME] %s: включений %lu, моточасы %llu с, сервис %lu, запись #%lu",
                   loaded ? (g_activeSlotIsA ? "загружено (слот A)" : "загружено (слот B)")
                          : "НЕТ сохранённых данных — счётчики с нуля",
                   static_cast<unsigned long>(g_state.bootCount),

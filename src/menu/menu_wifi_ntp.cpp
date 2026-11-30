@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "menu/menu_manager.h"
 
 #include "config.h"
@@ -20,7 +21,7 @@ static volatile int g_scanCount = 0;
 static void wifiScanTask(void* param) {
     (void)param;
 
-    Serial.println("\n[WiFi] Сканирование доступных WiFi сетей...");
+    Console.println("\n[WiFi] Сканирование доступных WiFi сетей...");
     g_scanCount = 0;
     const int n = WiFi.scanNetworks(false, true);
     int count = 0;
@@ -37,20 +38,20 @@ static void wifiScanTask(void* param) {
             if (dup) continue;
             g_scanSsid[count] = ssid;
             g_scanOpen[count] = (WiFi.encryptionType(i) == WIFI_AUTH_OPEN);
-            Serial.printf("%d: %s (RSSI: %d dBm)%s\n", count + 1, ssid.c_str(), WiFi.RSSI(i),
+            Console.printf("%d: %s (RSSI: %d dBm)%s\n", count + 1, ssid.c_str(), WiFi.RSSI(i),
                           g_scanOpen[count] ? " Open" : "");
             ++count;
         }
     }
 
     if (count == 0) {
-        Serial.println("[WiFi] Нет доступных сетей");
+        Console.println("[WiFi] Нет доступных сетей");
     } else {
-        Serial.printf("[WiFi] Найдено сетей: %d\n", count);
-        Serial.println("\nВыбор сети из списка:");
-        Serial.println("  w1 <номер>  - записать в основную сеть (сеть 1), например: w1 18");
-        Serial.println("  w2 <номер>  - записать в резервную сеть (сеть 2), например: w2 3");
-        Serial.println("После выбора часы попросят пароль (для открытой сети - не попросят).");
+        Console.printf("[WiFi] Найдено сетей: %d\n", count);
+        Console.println("\nВыбор сети из списка:");
+        Console.println("  w1 <номер>  - записать в основную сеть (сеть 1), например: w1 18");
+        Console.println("  w2 <номер>  - записать в резервную сеть (сеть 2), например: w2 3");
+        Console.println("После выбора часы попросят пароль (для открытой сети - не попросят).");
     }
 
     g_scanCount = count;
@@ -106,7 +107,7 @@ static void wifiTestTask(void* param) {
     const char* ssid = (g_testSlot == 1) ? config.wifi_ssid : config.wifi_ssid_2;
     const char* pass = (g_testSlot == 1) ? config.wifi_pass : config.wifi_pass_2;
 
-    Serial.printf("\n[WiFi] Проверка подключения к '%s'...\n", ssid);
+    Console.printf("\n[WiFi] Проверка подключения к '%s'...\n", ssid);
     g_lastDisconnectReason = 0;
     const wifi_event_id_t evId = WiFi.onEvent(onWifiTestEvent, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
 
@@ -131,10 +132,10 @@ static void wifiTestTask(void* param) {
     }
 
     if (st == WL_CONNECTED) {
-        Serial.printf("[WiFi] ПОДКЛЮЧЕНО: '%s', IP %s, сигнал %d dBm\n",
+        Console.printf("[WiFi] ПОДКЛЮЧЕНО: '%s', IP %s, сигнал %d dBm\n",
                       ssid, WiFi.localIP().toString().c_str(), WiFi.RSSI());
     } else {
-        Serial.printf("[WiFi] НЕ ПОДКЛЮЧИЛОСЬ к '%s': %s (код %u). Данные сохранены — проверьте и введите снова\n",
+        Console.printf("[WiFi] НЕ ПОДКЛЮЧИЛОСЬ к '%s': %s (код %u). Данные сохранены — проверьте и введите снова\n",
                       ssid, wifiFailReasonText(g_lastDisconnectReason, st),
                       static_cast<unsigned>(g_lastDisconnectReason));
     }
@@ -143,24 +144,24 @@ static void wifiTestTask(void* param) {
     WiFi.removeEvent(evId);
     WiFi.disconnect(false, false);
     wifiTestInProgress = false;
-    Serial.print("> ");
+    Console.print("> ");
     vTaskDelete(NULL);
 }
 
 static void startWifiTest(uint8_t slot) {
     if (wifiTestInProgress || wifiScanInProgress) {
-        Serial.println("[WiFi] Проверка подключения отложена: идёт сканирование или другая проверка");
+        Console.println("[WiFi] Проверка подключения отложена: идёт сканирование или другая проверка");
         return;
     }
     if (otaIsEnabled() || isSyncInProgress()) {
-        Serial.println("[WiFi] Проверка подключения пропущена: WiFi сейчас занят (OTA или синхронизация)");
+        Console.println("[WiFi] Проверка подключения пропущена: WiFi сейчас занят (OTA или синхронизация)");
         return;
     }
     g_testSlot = slot;
     wifiTestInProgress = true;
     if (xTaskCreatePinnedToCore(wifiTestTask, "wifi_test", 6144, NULL, 1, NULL, 0) != pdPASS) {
         wifiTestInProgress = false;
-        Serial.println("[WiFi] Ошибка запуска проверки подключения");
+        Console.println("[WiFi] Ошибка запуска проверки подключения");
     }
 }
 
@@ -171,16 +172,16 @@ static void storeWifiCredentials(uint8_t slot, const String& ssid, const String&
     const size_t ssidSize = sizeof(config.wifi_ssid);
     const size_t passSize = sizeof(config.wifi_pass);
     if (ssid.length() == 0 || ssid.length() >= ssidSize || password.length() >= passSize) {
-        Serial.printf("Недопустимая длина SSID или пароля (SSID 1..%u, пароль до %u символов)\n",
+        Console.printf("Недопустимая длина SSID или пароля (SSID 1..%u, пароль до %u символов)\n",
                       static_cast<unsigned>(ssidSize - 1), static_cast<unsigned>(passSize - 1));
         return;
     }
     strlcpy(ssidDst, ssid.c_str(), ssidSize);
     strlcpy(passDst, password.c_str(), passSize);
-    Serial.printf("Данные для подключения к WiFi (%s) установлены: SSID='%s'\n",
+    Console.printf("Данные для подключения к WiFi (%s) установлены: SSID='%s'\n",
                   slot == 1 ? "сеть 1" : "сеть 2, резервная", ssidDst);
     saveConfig();
-    Serial.println("WiFi настройки сохранены во flash");
+    Console.println("WiFi настройки сохранены во flash");
     startWifiTest(slot);
 }
 
@@ -189,7 +190,7 @@ static void setWifiCredentialsManual(uint8_t slot, String args) {
     args.trim();
     const int spaceIdx = args.indexOf(' ');
     if (spaceIdx == -1) {
-        Serial.println("Нужно указать SSID и пароль. Выбор из списка: wifi scan, затем w1 <номер> / w2 <номер>");
+        Console.println("Нужно указать SSID и пароль. Выбор из списка: wifi scan, затем w1 <номер> / w2 <номер>");
         return;
     }
     String ssid = args.substring(0, spaceIdx);
@@ -208,22 +209,22 @@ static void selectScannedNetwork(uint8_t slot, String token) {
     String ssid;
     bool open = false;
     if (g_scanCount <= 0) {
-        Serial.println("Список сетей пуст: сначала выполните 'wifi scan'");
+        Console.println("Список сетей пуст: сначала выполните 'wifi scan'");
         return;
     }
     if (!resolveScannedNetwork(token, ssid, open)) {
-        Serial.printf("Нет сети с номером '%s' в списке (1..%d). Пример: w%u 3\n",
+        Console.printf("Нет сети с номером '%s' в списке (1..%d). Пример: w%u 3\n",
                       token.c_str(), static_cast<int>(g_scanCount), static_cast<unsigned>(slot));
         return;
     }
     if (open) {
-        Serial.printf("Сеть '%s' открытая, пароль не нужен\n", ssid.c_str());
+        Console.printf("Сеть '%s' открытая, пароль не нужен\n", ssid.c_str());
         storeWifiCredentials(slot, ssid, String(""));
         return;
     }
     g_pendingSlot = slot;
     g_pendingSsid = ssid;
-    Serial.printf("Сеть '%s' -> %s.\nВведите пароль (пустая строка или 'cancel' - отмена):\n> ",
+    Console.printf("Сеть '%s' -> %s.\nВведите пароль (пустая строка или 'cancel' - отмена):\n> ",
                   ssid.c_str(), slot == 1 ? "сеть 1 (основная)" : "сеть 2 (резервная)");
 }
 
@@ -235,7 +236,7 @@ static bool handlePendingPassword(const String& line) {
     g_pendingSlot = 0;
     g_pendingSsid = "";
     if (line.length() == 0 || line.equalsIgnoreCase("cancel")) {
-        Serial.println("Выбор сети отменён");
+        Console.println("Выбор сети отменён");
         return true;
     }
     storeWifiCredentials(slot, ssid, line);
@@ -247,32 +248,32 @@ static bool handlePendingPassword(const String& line) {
 // ======================= МЕНЮ WIFI/NTP (уровень 2) =======================
 
 void printWifiMenu() {
-    Serial.println("\n=== WI-FI И NTP ===");
+    Console.println("\n=== WI-FI И NTP ===");
 
-    Serial.println("\nТекущие параметры:");
-    Serial.printf("  WiFi SSID (сеть 1): %s\n", strlen(config.wifi_ssid) > 0 ? config.wifi_ssid : "(не установлено)");
-    Serial.printf("  WiFi SSID (сеть 2, резервная): %s\n", strlen(config.wifi_ssid_2) > 0 ? config.wifi_ssid_2 : "(не установлено)");
-    Serial.printf("  NTP сервер 1: %s\n", config.ntp_server_1);
-    Serial.printf("  NTP сервер 2: %s\n", config.ntp_server_2);
-    Serial.printf("  NTP сервер 3: %s\n", config.ntp_server_3);
+    Console.println("\nТекущие параметры:");
+    Console.printf("  WiFi SSID (сеть 1): %s\n", strlen(config.wifi_ssid) > 0 ? config.wifi_ssid : "(не установлено)");
+    Console.printf("  WiFi SSID (сеть 2, резервная): %s\n", strlen(config.wifi_ssid_2) > 0 ? config.wifi_ssid_2 : "(не установлено)");
+    Console.printf("  NTP сервер 1: %s\n", config.ntp_server_1);
+    Console.printf("  NTP сервер 2: %s\n", config.ntp_server_2);
+    Console.printf("  NTP сервер 3: %s\n", config.ntp_server_3);
     if (config.time_config.last_ntp_sync) {
         time_t t = (time_t)config.time_config.last_ntp_sync;
         struct tm tm;
         localtime_r(&t, &tm);
-        Serial.printf("  Время последней синхронизации: %02d:%02d\n", tm.tm_hour, tm.tm_min);
+        Console.printf("  Время последней синхронизации: %02d:%02d\n", tm.tm_hour, tm.tm_min);
     } else {
-        Serial.println("  Время последней синхронизации: (нет данных)");
+        Console.println("  Время последней синхронизации: (нет данных)");
     }
 
-    Serial.println("\nКоманды:");
-    Serial.println("  wifi scan     - Сканировать доступные сети");
-    Serial.println("  w1 <номер>    - Основная сеть (сеть 1) из списка 'wifi scan', пароль следом");
-    Serial.println("  w2 <номер>    - Резервная сеть (сеть 2) из списка 'wifi scan', пароль следом");
-    Serial.println("  wifi [SSID] [PASSWORD] - Данные основной сети WIFI вручную (сеть 1)");
-    Serial.println("  wifi2 [SSID] [PASSWORD] - Данные резервной сети WIFI вручную (сеть 2)");
-    Serial.println("  set ntp1 <SERVER> - Задать NTP сервер 1");
-    Serial.println("  set ntp2 <SERVER> - Задать NTP сервер 2");
-    Serial.println("  set ntp3 <SERVER> - Задать NTP сервер 3");
+    Console.println("\nКоманды:");
+    Console.println("  wifi scan     - Сканировать доступные сети");
+    Console.println("  w1 <номер>    - Основная сеть (сеть 1) из списка 'wifi scan', пароль следом");
+    Console.println("  w2 <номер>    - Резервная сеть (сеть 2) из списка 'wifi scan', пароль следом");
+    Console.println("  wifi [SSID] [PASSWORD] - Данные основной сети WIFI вручную (сеть 1)");
+    Console.println("  wifi2 [SSID] [PASSWORD] - Данные резервной сети WIFI вручную (сеть 2)");
+    Console.println("  set ntp1 <SERVER> - Задать NTP сервер 1");
+    Console.println("  set ntp2 <SERVER> - Задать NTP сервер 2");
+    Console.println("  set ntp3 <SERVER> - Задать NTP сервер 3");
 
     printMappingMenuCommands();  // Управление меню
 }
@@ -290,7 +291,7 @@ void handleWifiMenu(String command) {
     }
     else if (command.equals("wifi scan")) {
         if (wifiScanInProgress) {
-            Serial.println("[WiFi] Сканирование уже выполняется...");
+            Console.println("[WiFi] Сканирование уже выполняется...");
         } else {
             wifiScanInProgress = true;
             BaseType_t result = xTaskCreatePinnedToCore(
@@ -305,9 +306,9 @@ void handleWifiMenu(String command) {
 
             if (result != pdPASS) {
                 wifiScanInProgress = false;
-                Serial.println("[WiFi] Ошибка запуска сканирования");
+                Console.println("[WiFi] Ошибка запуска сканирования");
             } else {
-                Serial.println("[WiFi] Сканирование запущено в фоне");
+                Console.println("[WiFi] Сканирование запущено в фоне");
             }
         }
     }
@@ -340,14 +341,14 @@ void handleWifiMenu(String command) {
 
         // Если WiFi ещё не настроен, уведомляем и не пытаемся синхронизировать
         if (strlen(config.wifi_ssid) == 0) {
-            Serial.println("\nWiFi не настроен, синхронизация NTP невозможна (установите WiFi)");
+            Console.println("\nWiFi не настроен, синхронизация NTP невозможна (установите WiFi)");
         } else {
-            Serial.print("\nПытаюсь синхронизироваться с новым NTP сервером...");
+            Console.print("\nПытаюсь синхронизироваться с новым NTP сервером...");
             syncTimeAsync(true, index);
-            Serial.println("\nСинхронизация NTP запущена, результат будет в логе\n");
+            Console.println("\nСинхронизация NTP запущена, результат будет в логе\n");
         }
     }
     else {
-        Serial.println("Неизвестная команда. Введите 'help' для справки");
+        Console.println("Неизвестная команда. Введите 'help' для справки");
     }
 }

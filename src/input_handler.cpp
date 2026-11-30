@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "input_handler.h"
 #include "hardware.h"
 #include "time_utils.h"
@@ -33,7 +34,7 @@ void initInputHandler() {
     if (!encoderInitialized) {
         lastEncoderPos = encoder.getCount();
         encoderInitialized = true;
-        Serial.println("\n[INPUT] Input handler initialized");
+        Console.println("\n[INPUT] Input handler initialized");
     }
 }
 
@@ -144,7 +145,7 @@ void handleEncoderRotation() {
         
         // Фильтр от дребезга (только значительные изменения)
         if (abs(encoderDelta) >= 2) {
-            Serial.printf("[ENC] Rotation: delta=%+d, total=%d\n", encoderDelta, currentPos);
+            Console.printf("[ENC] Rotation: delta=%+d, total=%d\n", encoderDelta, currentPos);
             
             // Вызов коллбэка если есть
             if (encoderCallback != nullptr) {
@@ -167,13 +168,13 @@ void processAllInputs() {
     if (buttonEvent != BUTTON_NONE && buttonCallback == nullptr) {
         switch (buttonEvent) {
             case BUTTON_PRESSED:
-                Serial.print("\n[BTN] Short press");
+                Console.print("\n[BTN] Short press");
                 break;
             case BUTTON_LONG:
-                Serial.print("\n[BTN] Long press (1s)");
+                Console.print("\n[BTN] Long press (1s)");
                 break;
             case BUTTON_VERY_LONG:
-                Serial.print("\n[BTN] Very long press (3s)");
+                Console.print("\n[BTN] Very long press (3s)");
                 break;
         }
     }
@@ -181,13 +182,13 @@ void processAllInputs() {
     if (alarmButtonEvent != BUTTON_NONE && alarmButtonCallback == nullptr) {
         switch (alarmButtonEvent) {
             case BUTTON_PRESSED:
-                Serial.print("\n[ALARM_BTN] Short press");
+                Console.print("\n[ALARM_BTN] Short press");
                 break;
             case BUTTON_LONG:
-                Serial.print("\n[ALARM_BTN] Long press (1s)");
+                Console.print("\n[ALARM_BTN] Long press (1s)");
                 break;
             case BUTTON_VERY_LONG:
-                Serial.print("\n[ALARM_BTN] Very long press (3s)");
+                Console.print("\n[ALARM_BTN] Very long press (3s)");
                 break;
         }
     }

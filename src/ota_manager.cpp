@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "ota_manager.h"
 
 #include "config.h"
@@ -53,22 +54,22 @@ bool connectWifiForOta() {
         }
 
         const uint32_t attemptDeadline = millis() + OTA_CONNECT_TIMEOUT_MS / 2UL;
-        Serial.printf("\n[OTA] -> [WiFi] Подключение к сети %s: %s", c.label, c.ssid);
+        Console.printf("\n[OTA] -> [WiFi] Подключение к сети %s: %s", c.label, c.ssid);
         WiFi.begin(c.ssid, c.pass);
 
         while (WiFi.status() != WL_CONNECTED && millis() < attemptDeadline) {
             delay(200);
-            Serial.print(".");
+            Console.print(".");
             yield();
         }
 
         if (WiFi.status() == WL_CONNECTED) {
             g_wifiOwnedByOta = true;
-            Serial.printf("\n[OTA] -> [WiFi] Подключено к: %s", c.ssid);
+            Console.printf("\n[OTA] -> [WiFi] Подключено к: %s", c.ssid);
             return true;
         }
 
-        Serial.printf("\n[OTA] -> [WiFi] Сеть %s недоступна, пробуем следующую", c.ssid);
+        Console.printf("\n[OTA] -> [WiFi] Сеть %s недоступна, пробуем следующую", c.ssid);
         WiFi.disconnect(true);
         delay(100);
 
@@ -78,7 +79,7 @@ bool connectWifiForOta() {
     }
 
     g_wifiOwnedByOta = false;
-    Serial.print("\n[OTA] -> [WiFi] Нет доступной WiFi для OTA. Прерываем запуск.");
+    Console.print("\n[OTA] -> [WiFi] Нет доступной WiFi для OTA. Прерываем запуск.");
     return false;
 }
 
@@ -87,11 +88,11 @@ bool connectWifiForOta() {
 bool verifyReceivedImage(const esp_partition_t* part, size_t imageSize) {
     FwDescriptor d;
     if (!fwDescriptorFindInPartition(part, imageSize, d)) {
-        Serial.print("\n[OTA][REJECT] В образе нет дескриптора — это не прошивка часов");
+        Console.print("\n[OTA][REJECT] В образе нет дескриптора — это не прошивка часов");
         return false;
     }
     d.version_str[sizeof(d.version_str) - 1] = '\0';
-    Serial.printf("\n[OTA] Новый образ: %s (изделие образа %03u)", d.version_str,
+    Console.printf("\n[OTA] Новый образ: %s (изделие образа %03u)", d.version_str,
                   static_cast<unsigned>(d.image_product_id));
 
     const DeviceIdentity& id = identityGet();
@@ -106,14 +107,14 @@ bool verifyReceivedImage(const esp_partition_t* part, size_t imageSize) {
     if (!profileOk) {
         char hw[16];
         identityFormatHw(id.hw_revision, hw, sizeof(hw));
-        Serial.printf("\n[OTA][REJECT] Образ не поддерживает это устройство (изделие %03u, плата %s)",
+        Console.printf("\n[OTA][REJECT] Образ не поддерживает это устройство (изделие %03u, плата %s)",
                       static_cast<unsigned>(id.product_id), hw);
         return false;
     }
 
     const FwDescriptor& self = fwDescriptorSelf();
     if (d.fw_version < self.fw_version) {
-        Serial.printf("\n[OTA][REJECT] Понижение версии запрещено: 0x%06lX < 0x%06lX",
+        Console.printf("\n[OTA][REJECT] Понижение версии запрещено: 0x%06lX < 0x%06lX",
                       static_cast<unsigned long>(d.fw_version), static_cast<unsigned long>(self.fw_version));
         return false;
     }
@@ -127,7 +128,7 @@ void setupCallbacks() {
         g_lastProgressMs = millis();
         g_lastProgressPercent = 0;
         const char* type = (ArduinoOTA.getCommand() == U_FLASH) ? "прошивка" : "файловая система";
-        Serial.printf("\n[OTA] START: %s", type);
+        Console.printf("\n[OTA] START: %s", type);
         if (g_otaTransferStartCallback) {
             g_otaTransferStartCallback();
         }
@@ -135,11 +136,11 @@ void setupCallbacks() {
 
     ArduinoOTA.onEnd([]() {
         g_otaBusy = false;
-        Serial.print("\n[OTA] END: приём завершён, проверяю образ");
+        Console.print("\n[OTA] END: приём завершён, проверяю образ");
 
         if (ArduinoOTA.getCommand() != U_FLASH) {
             // Файловая система — не прошивка, проверка профилей к ней не относится
-            Serial.print("\n[OTA] Файловая система записана, перезагрузка");
+            Console.print("\n[OTA] Файловая система записана, перезагрузка");
             (void)runtimeCounterSaveNow();
             delay(200);
             ESP.restart();
@@ -149,7 +150,7 @@ void setupCallbacks() {
         const esp_partition_t* fresh = esp_ota_get_boot_partition();
         const esp_partition_t* running = esp_ota_get_running_partition();
         if (fresh != nullptr && fresh != running && verifyReceivedImage(fresh, g_otaImageSize)) {
-            Serial.print("\n[OTA] Образ принят, перезагрузка. Новая прошивка подтвердит себя после старта");
+            Console.print("\n[OTA] Образ принят, перезагрузка. Новая прошивка подтвердит себя после старта");
             (void)runtimeCounterSaveNow();
             delay(200);
             ESP.restart();
@@ -160,7 +161,7 @@ void setupCallbacks() {
         if (running != nullptr) {
             esp_ota_set_boot_partition(running);
         }
-        Serial.print("\n[OTA] Обновление отклонено, остаётся текущая прошивка");
+        Console.print("\n[OTA] Обновление отклонено, остаётся текущая прошивка");
     });
 
     ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
@@ -169,18 +170,18 @@ void setupCallbacks() {
         g_lastProgressMs = millis();
         if (percent >= g_lastProgressPercent + 5 || percent == 100) {
             g_lastProgressPercent = percent;
-            Serial.printf("\n[OTA] Progress: %u%%", percent);
+            Console.printf("\n[OTA] Progress: %u%%", percent);
         }
     });
 
     ArduinoOTA.onError([](ota_error_t error) {
         g_otaBusy = false;
-        Serial.printf("\n[OTA] ERROR[%u]", static_cast<unsigned>(error));
-        if (error == OTA_AUTH_ERROR) Serial.print(" auth");
-        if (error == OTA_BEGIN_ERROR) Serial.print(" begin");
-        if (error == OTA_CONNECT_ERROR) Serial.print(" connect");
-        if (error == OTA_RECEIVE_ERROR) Serial.print(" receive");
-        if (error == OTA_END_ERROR) Serial.print(" end");
+        Console.printf("\n[OTA] ERROR[%u]", static_cast<unsigned>(error));
+        if (error == OTA_AUTH_ERROR) Console.print(" auth");
+        if (error == OTA_BEGIN_ERROR) Console.print(" begin");
+        if (error == OTA_CONNECT_ERROR) Console.print(" connect");
+        if (error == OTA_RECEIVE_ERROR) Console.print(" receive");
+        if (error == OTA_END_ERROR) Console.print(" end");
     });
 }
 }
@@ -195,25 +196,25 @@ void otaInit() {
 
 bool otaEnable(uint32_t windowMs) {
     if (isSyncInProgress()) {
-        Serial.print("\n[OTA] Сначала дождитесь окончания sync");
+        Console.print("\n[OTA] Сначала дождитесь окончания sync");
         return false;
     }
 
 #ifndef OTA_PASSWORD
-    Serial.print("\n[OTA] В этой сборке OTA выключена: нет ota_password в secrets.ini");
+    Console.print("\n[OTA] В этой сборке OTA выключена: нет ota_password в secrets.ini");
     return false;
 #else
     // OTA — подфункция: любая неудача здесь только сообщается и ничего не блокирует.
     const bool haveNetworks = (config.wifi_ssid[0] != '\0') || (config.wifi_ssid_2[0] != '\0');
     if (!haveNetworks) {
-        Serial.print("\n[OTA] Сети WiFi не заданы (меню -> WiFi), OTA недоступна");
+        Console.print("\n[OTA] Сети WiFi не заданы (меню -> WiFi), OTA недоступна");
         return false;
     }
 
     if (!connectWifiForOta()) {
         WiFi.disconnect(false, false);
         g_wifiOwnedByOta = false;
-        Serial.print("\n[OTA] WiFi недоступен, OTA не запущена");
+        Console.print("\n[OTA] WiFi недоступен, OTA не запущена");
         return false;
     }
 
@@ -231,9 +232,9 @@ bool otaEnable(uint32_t windowMs) {
     g_lastProgressMs = millis();
     g_lastProgressPercent = 0;
 
-    Serial.printf("\n[OTA] READY: %s IP: %s", kOtaHostname, WiFi.localIP().toString().c_str());
-    Serial.printf("\n[OTA] Port: %u", static_cast<unsigned>(kOtaPort));
-    Serial.printf("\n[OTA] Окно обновления: %lu сек", static_cast<unsigned long>(windowMs / 1000UL));
+    Console.printf("\n[OTA] READY: %s IP: %s", kOtaHostname, WiFi.localIP().toString().c_str());
+    Console.printf("\n[OTA] Port: %u", static_cast<unsigned>(kOtaPort));
+    Console.printf("\n[OTA] Окно обновления: %lu сек", static_cast<unsigned long>(windowMs / 1000UL));
     return true;
 #endif
 }
@@ -248,13 +249,13 @@ void otaConfirmRunningImage() {
         return;
     }
     if (platformIsSafeMode()) {
-        Serial.print("\n[OTA][ROLLBACK] Новая прошивка не опознала изделие — откат на предыдущую");
+        Console.print("\n[OTA][ROLLBACK] Новая прошивка не опознала изделие — откат на предыдущую");
         delay(200);
         esp_ota_mark_app_invalid_rollback_and_reboot();
         return;
     }
     esp_ota_mark_app_valid_cancel_rollback();
-    Serial.print("\n[OTA] Новая прошивка подтверждена");
+    Console.print("\n[OTA] Новая прошивка подтверждена");
 }
 
 void otaDisable() {
@@ -269,7 +270,7 @@ void otaDisable() {
 
     // Во время активной передачи не форсируем stop, чтобы не повиснуть в сетевом стеке.
     if (g_otaBusy) {
-        Serial.print("\n[OTA] Нельзя выключить во время передачи");
+        Console.print("\n[OTA] Нельзя выключить во время передачи");
         g_otaDisableInProgress = false;
         return;
     }
@@ -288,15 +289,15 @@ void otaDisable() {
         }
 
         if (WiFi.status() == WL_CONNECTED) {
-            Serial.print("\n[OTA] WiFi оставлен подключенным (safe-off)");
+            Console.print("\n[OTA] WiFi оставлен подключенным (safe-off)");
         } else {
-            Serial.print("\n[OTA] WiFi отключен");
+            Console.print("\n[OTA] WiFi отключен");
         }
 
         g_wifiOwnedByOta = false;
     }
 
-    Serial.print("\n[OTA] OFF");
+    Console.print("\n[OTA] OFF");
     g_otaDisableInProgress = false;
 }
 
@@ -306,7 +307,7 @@ void otaProcess() {
     }
 
     if (WiFi.status() != WL_CONNECTED) {
-        Serial.print("\n[OTA] WiFi потерян, OTA выключен");
+        Console.print("\n[OTA] WiFi потерян, OTA выключен");
         otaDisable();
         return;
     }
@@ -315,14 +316,14 @@ void otaProcess() {
 
     const unsigned long now = millis();
     if (g_otaBusy && (now - g_lastProgressMs) >= 5000UL) {
-        Serial.printf("\n[OTA] WARN: нет прогресса %lu c (последний %u%%)",
+        Console.printf("\n[OTA] WARN: нет прогресса %lu c (последний %u%%)",
                       static_cast<unsigned long>((now - g_lastProgressMs) / 1000UL),
                       g_lastProgressPercent);
         g_lastProgressMs = now;
     }
 
     if (!g_otaBusy && g_windowDeadlineMs > 0 && millis() >= g_windowDeadlineMs) {
-        Serial.print("\n[OTA] Окно обслуживания закрыто");
+        Console.print("\n[OTA] Окно обслуживания закрыто");
         otaDisable();
     }
 }

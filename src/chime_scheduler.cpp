@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "chime_scheduler.h"
 
 #include <Arduino.h>
@@ -55,12 +56,12 @@ static void scheduleChime(PendingChimeType type, uint8_t repeats) {
     }
 
     if (pendingChime.repeatsRemaining != 0) {
-        Serial.println("[AUDIO][BELL] Предыдущая серия ещё не завершена, новая заменяет старую");
+        Console.println("[AUDIO][BELL] Предыдущая серия ещё не завершена, новая заменяет старую");
     }
 
     pendingChime.type = type;
     pendingChime.repeatsRemaining = repeats;
-    Serial.printf("[AUDIO][BELL] Запланировано: type=%s, repeats=%u\n",
+    Console.printf("[AUDIO][BELL] Запланировано: type=%s, repeats=%u\n",
                   type == PendingChimeType::Hourly ? "hourly_bell" : "quarter",
                   static_cast<unsigned>(repeats));
 }
@@ -81,7 +82,7 @@ void chimeSchedulerService() {
     if (!platformGetCapabilities().sound_enabled) {
         pendingChime.type = PendingChimeType::None;
         pendingChime.repeatsRemaining = 0;
-        Serial.println("[AUDIO][BELL] Пропуск: аудио отключено");
+        Console.println("[AUDIO][BELL] Пропуск: аудио отключено");
         return;
     }
 
@@ -108,7 +109,7 @@ void chimeSchedulerService() {
             pendingChime.type = PendingChimeType::None;
         }
     } else {
-        Serial.println("\n[AUDIO][BELL] Не удалось запустить воспроизведение, серия отменена");
+        Console.println("\n[AUDIO][BELL] Не удалось запустить воспроизведение, серия отменена");
         pendingChime.type = PendingChimeType::None;
         pendingChime.repeatsRemaining = 0;
     }

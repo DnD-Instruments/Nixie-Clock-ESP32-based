@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "platform_profile.h"
 #include "config.h"
 #include "profiles.h"
@@ -37,10 +38,10 @@ bool platformResolveProfile() {
     char hw[16];
     identityFormatHw(id.hw_revision, hw, sizeof(hw));
     if (g_binding) {
-        Serial.printf("\n[ID] Изделие %03u, плата %s -> профиль %s",
+        Console.printf("\n[ID] Изделие %03u, плата %s -> профиль %s",
                       static_cast<unsigned>(id.product_id), hw, g_binding->profile);
     } else {
-        Serial.printf("\n[ID][ERR] Изделие %03u, плата %s: профиль не найден — БЕЗОПАСНЫЙ РЕЖИМ"
+        Console.printf("\n[ID][ERR] Изделие %03u, плата %s: профиль не найден — БЕЗОПАСНЫЙ РЕЖИМ"
                       " (индикаторы и звук отключены, доступна консоль)",
                       static_cast<unsigned>(id.product_id), hw);
     }

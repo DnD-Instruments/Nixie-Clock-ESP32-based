@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include <Arduino.h>
 #include "config.h"
 #include "hardware.h"
@@ -129,7 +130,7 @@ static void stopCathodesAntiPoisonProcedure(const char* reason = nullptr) {
     displayManager.stopAntiPoison();
 
     if (reason && reason[0] != '\0') {
-        Serial.printf("[ANTIPOISON] Остановлено: %s\n", reason);
+        Console.printf("[ANTIPOISON] Остановлено: %s\n", reason);
     }
 }
 
@@ -141,7 +142,7 @@ static void triggerDisplaySleepOverrideIfNeeded() {
 
     if (!displayManager.isSleepOverrideActive() && !displayManager.isDisplayActiveBySchedule(localTm)) {
         displayManager.triggerSleepOverrideIfNeeded(localTm);
-        Serial.print("\n[DISP] Ручная активация: выход из текущего цикла гашения");
+        Console.print("\n[DISP] Ручная активация: выход из текущего цикла гашения");
     }
 }
 
@@ -165,20 +166,20 @@ static void printRuntimeStateSnapshot() {
     displayManager.formatDisplayActivityIntervalsForHolidays(displayIntervalsHolidays,
                                                              sizeof(displayIntervalsHolidays));
 
-    Serial.print("\nТекущее состояние часов:");
-    Serial.printf("\n[DISP] %s", displayActiveNow ? "Дисплей активен" : "Режим сна для дисплея (дисплей неактивен)");
-    Serial.printf("\n[DISP] Текущее время активности дисплея: %s", displayIntervalsCurrent);
-    Serial.printf("\n[DISP] Настройка будни: %s", displayIntervalsWorkdays);
-    Serial.printf("\n[DISP] Настройка выходные: %s", displayIntervalsHolidays);
+    Console.print("\nТекущее состояние часов:");
+    Console.printf("\n[DISP] %s", displayActiveNow ? "Дисплей активен" : "Режим сна для дисплея (дисплей неактивен)");
+    Console.printf("\n[DISP] Текущее время активности дисплея: %s", displayIntervalsCurrent);
+    Console.printf("\n[DISP] Настройка будни: %s", displayIntervalsWorkdays);
+    Console.printf("\n[DISP] Настройка выходные: %s", displayIntervalsHolidays);
 
-    Serial.printf("\n[BELL] %s", bellEnabled ? "Бой включен в настройках" : "Бой отключен в настройках");
+    Console.printf("\n[BELL] %s", bellEnabled ? "Бой включен в настройках" : "Бой отключен в настройках");
     if (bellEnabled) {
         if (bellWindowActive) {
-            Serial.printf("\n[BELL] Время активности боя: %u-%u",
+            Console.printf("\n[BELL] Время активности боя: %u-%u",
                           static_cast<unsigned>(config.chime_active_start_hour),
                           static_cast<unsigned>(config.chime_active_end_hour));
         } else {
-            Serial.printf("\n[BELL] Активен режим тишины - бой не активен в данное время (окно %u-%u)",
+            Console.printf("\n[BELL] Активен режим тишины - бой не активен в данное время (окно %u-%u)",
                           static_cast<unsigned>(config.chime_active_start_hour),
                           static_cast<unsigned>(config.chime_active_end_hour));
         }
@@ -192,7 +193,7 @@ static bool isAntiPoisonActive() {
 static bool startCathodesAntiPoisonProcedure() {
     const bool started = displayManager.startAntiPoison();
     if (started) {
-        Serial.println("Kathodes anti-poison procedure started");
+        Console.println("Kathodes anti-poison procedure started");
     }
     return started;
 }
@@ -206,7 +207,7 @@ static bool ensureDisplayActiveForManualAntiPoison() {
     const bool displayActiveNow = displayManager.isDisplayActiveNow(localTm);
     if (!displayActiveNow) {
         displayManager.triggerSleepOverrideIfNeeded(localTm);
-        Serial.println("[ANTIPOISON] Ручной запуск: выхожу из режима гашения дисплея");
+        Console.println("[ANTIPOISON] Ручной запуск: выхожу из режима гашения дисплея");
     }
 
     if (!isDisplayOutputEnabled()) {
@@ -223,21 +224,21 @@ static void serviceCathodesAntiPoisonProcedure(uint32_t nowMs) {
 
     displayManager.serviceAntiPoison(nowMs);
     if (!displayManager.isAntiPoisonActive()) {
-        Serial.println("Kathodes anti-poison procedure ended");
+        Console.println("Kathodes anti-poison procedure ended");
     }
 }
 
 void runAntiPoisonNow() {
     if (!displayManager.supportsAntiPoison()) {
-        Serial.println("[ANTIPOISON] Пропущено: режим не Nixie");
+        Console.println("[ANTIPOISON] Пропущено: режим не Nixie");
         return;
     }
     if (!ensureDisplayActiveForManualAntiPoison()) {
-        Serial.println("[ANTIPOISON] Ручной запуск невозможен: дисплей не активирован");
+        Console.println("[ANTIPOISON] Ручной запуск невозможен: дисплей не активирован");
         return;
     }
     if (!startCathodesAntiPoisonProcedure()) {
-        Serial.println("[ANTIPOISON] Процедура уже выполняется");
+        Console.println("[ANTIPOISON] Процедура уже выполняется");
     }
 }
 
@@ -317,13 +318,13 @@ static void onAlarmButtonEvent(uint8_t buttonEvent) {
 
     switch (buttonEvent) {
         case BUTTON_PRESSED:
-            Serial.printf("\n[ALARM_BTN] Short press - %s active\n", displayManager.activeViewName());
+            Console.printf("\n[ALARM_BTN] Short press - %s active\n", displayManager.activeViewName());
             break;
         case BUTTON_LONG:
-            Serial.printf("\n[ALARM_BTN] Long press (1s) - %s active\n", displayManager.activeViewName());
+            Console.printf("\n[ALARM_BTN] Long press (1s) - %s active\n", displayManager.activeViewName());
             break;
         case BUTTON_VERY_LONG:
-            Serial.printf("\n[ALARM_BTN] Very long press (3s) - %s active\n", displayManager.activeViewName());
+            Console.printf("\n[ALARM_BTN] Very long press (3s) - %s active\n", displayManager.activeViewName());
             break;
         default:
             break;
@@ -355,8 +356,8 @@ void setup() {
     delay(2000); // Небольшая задержка для корректной работы UART при старте
     initHardware();
     const esp_reset_reason_t rr = esp_reset_reason();
-    Serial.printf("\n[BOOT] %s %s (сборка %s)", FW_PRODUCT_CODE, FW_VERSION_STR, FW_VERSION_FULL);
-    Serial.printf("\n[BOOT] reset reason: %s", resetReasonText(rr));
+    Console.printf("\n[BOOT] %s %s (сборка %s)", FW_PRODUCT_CODE, FW_VERSION_STR, FW_VERSION_FULL);
+    Console.printf("\n[BOOT] reset reason: %s", resetReasonText(rr));
     initConfiguration();
     runtimeCounterInit();
     // Опознавание изделия: идентичность из защищённой NVM -> профиль -> аппаратная конфигурация.
@@ -380,7 +381,7 @@ void setup() {
 
     pinMode(POWER_FAIL_PIN, INPUT_PULLUP);
     attachInterrupt(digitalPinToInterrupt(POWER_FAIL_PIN), onPowerFailInterrupt, FALLING);
-    Serial.printf("\n[PWR] IRQ detector initialized on GPIO %u (FALLING)", static_cast<unsigned>(POWER_FAIL_PIN));
+    Console.printf("\n[PWR] IRQ detector initialized on GPIO %u (FALLING)", static_cast<unsigned>(POWER_FAIL_PIN));
 
     if (g_displayRefreshTaskHandle == nullptr) {
         BaseType_t taskOk = xTaskCreatePinnedToCore(
@@ -394,9 +395,9 @@ void setup() {
         );
 
         if (taskOk == pdPASS) {
-            Serial.println("\n[DISP] Display refresh task started (core=1, prio=2)");
+            Console.println("\n[DISP] Display refresh task started (core=1, prio=2)");
         } else {
-            Serial.println("\n[DISP][WARN] Failed to start display refresh task");
+            Console.println("\n[DISP][WARN] Failed to start display refresh task");
             g_displayRefreshTaskHandle = nullptr;
         }
     }
@@ -409,13 +410,13 @@ void setup() {
     if (platformGetCapabilities().sound_enabled) {
         audioTaskStart();
     } else {
-        Serial.print("\n[AUDIO] Подсистема отключена, audioTask не запущена");
+        Console.print("\n[AUDIO] Подсистема отключена, audioTask не запущена");
     }
 
     otaConfirmRunningImage();
 
-    Serial.print("\n\n=== Система готова ===");
-    Serial.println("\n\nhelp / ? - Перечень доступных команд");
+    Console.print("\n\n=== Система готова ===");
+    Console.println("\n\nhelp / ? - Перечень доступных команд");
     // Инициализация меню (флаги уже инициализированы в menu_manager.cpp)
     printEnabled = true;
 }
@@ -444,7 +445,7 @@ void loop() {
     }
    
     // Обработка команд
-    if (Serial.available()) {
+    if (Console.available()) {
         String command = consoleReadLine();
         command.trim();
         handleCommand(command);
@@ -500,7 +501,7 @@ void loop() {
         }
         else if (!sqwFailed && (currentMillis - lastSQWCheck >= 5000)) {
             sqwFailed = true;
-            Serial.print("\n[WARN] SQW не поступает 5 сек, переход на millis!");
+            Console.print("\n[WARN] SQW не поступает 5 сек, переход на millis!");
             requestTimeTickResync();
             lastSecondCheck = currentMillis;
             processSecondTick();
@@ -535,8 +536,8 @@ static void handlePowerFailExitScenario() {
     const uint32_t unsavedBefore = runtimeCounterGetUnsavedSeconds();
     const uint64_t totalBefore = runtimeCounterGetTotalRunSeconds();
 
-    Serial.print("\n\n[PWR] !!! DETECTED POWER FAIL (FALLING IRQ) !!!");
-    Serial.printf("\n[PWR] runtime before save: total=%llu sec, unsaved=%lu sec",
+    Console.print("\n\n[PWR] !!! DETECTED POWER FAIL (FALLING IRQ) !!!");
+    Console.printf("\n[PWR] runtime before save: total=%llu sec, unsaved=%lu sec",
                   static_cast<unsigned long long>(totalBefore),
                   static_cast<unsigned long>(unsavedBefore));
 
@@ -546,7 +547,7 @@ static void handlePowerFailExitScenario() {
     if (g_displayRefreshTaskHandle != nullptr) {
         vTaskDelete(g_displayRefreshTaskHandle);
         g_displayRefreshTaskHandle = nullptr;
-        Serial.print("\n[PWR] display refresh task stopped");
+        Console.print("\n[PWR] display refresh task stopped");
     }
 
     if (audioTaskIsRunning()) {
@@ -577,9 +578,9 @@ static void handlePowerFailExitScenario() {
     const uint64_t totalAfter = runtimeCounterGetTotalRunSeconds();
     const uint32_t unsavedAfter = runtimeCounterGetUnsavedSeconds();
 
-    Serial.printf("\n[PWR] DS3231 SQW OFF: %s", sqwDisabled ? "OK" : "SKIPPED");
-    Serial.printf("\n[PWR] runtime save: %s", runtimeSaved ? "OK" : "FAIL");
-    Serial.printf("\n[PWR] runtime after save: total=%llu sec, unsaved=%lu sec",
+    Console.printf("\n[PWR] DS3231 SQW OFF: %s", sqwDisabled ? "OK" : "SKIPPED");
+    Console.printf("\n[PWR] runtime save: %s", runtimeSaved ? "OK" : "FAIL");
+    Console.printf("\n[PWR] runtime after save: total=%llu sec, unsaved=%lu sec",
                   static_cast<unsigned long long>(totalAfter),
                   static_cast<unsigned long>(unsavedAfter));
 
@@ -589,23 +590,23 @@ static void handlePowerFailExitScenario() {
                                          ? 0
                                          : (shutdownDoneUs - g_powerFailConfirmedMicros);
 
-    Serial.printf("\n[PWR][TIMING] IRQ->start: %lu us (%.3f ms)",
+    Console.printf("\n[PWR][TIMING] IRQ->start: %lu us (%.3f ms)",
                   static_cast<unsigned long>(irqToStartUs),
                   irqToStartUs / 1000.0f);
     if (g_powerFailConfirmedMicros != 0) {
         const uint32_t irqToConfirmUs = g_powerFailConfirmedMicros - g_powerFailIrqMicros;
-        Serial.printf("\n[PWR][TIMING] IRQ->confirm: %lu us (%.3f ms)",
+        Console.printf("\n[PWR][TIMING] IRQ->confirm: %lu us (%.3f ms)",
                       static_cast<unsigned long>(irqToConfirmUs),
                       irqToConfirmUs / 1000.0f);
-        Serial.printf("\n[PWR][TIMING] confirm->done: %lu us (%.3f ms)",
+        Console.printf("\n[PWR][TIMING] confirm->done: %lu us (%.3f ms)",
                       static_cast<unsigned long>(confirmToDoneUs),
                       confirmToDoneUs / 1000.0f);
     }
-    Serial.printf("\n[PWR][TIMING] IRQ->done: %lu us (%.3f ms)",
+    Console.printf("\n[PWR][TIMING] IRQ->done: %lu us (%.3f ms)",
                   static_cast<unsigned long>(irqToDoneUs),
                   irqToDoneUs / 1000.0f);
-    Serial.print("\n[PWR] entering terminal loop");
-    Serial.flush();
+    Console.print("\n[PWR] entering terminal loop");
+    Console.flush();
 
     // 4) Завершаем выполнение
     for (;;) {
@@ -649,7 +650,7 @@ void processSecondTick() {
     const bool overrideWasActive = displayManager.isSleepOverrideActive();
     const bool displayActiveNow = displayManager.isDisplayActiveNow(local_tm_info);
     if (overrideWasActive && !displayManager.isSleepOverrideActive() && displayActiveByScheduleNow) {
-        Serial.println("\n[DISP] Ручная активация сброшена: наступил штатный интервал активности");
+        Console.println("\n[DISP] Ручная активация сброшена: наступил штатный интервал активности");
     }
 
     const bool displayShowsTimeNow = displayManager.isTimeViewActive();
@@ -677,9 +678,9 @@ void processSecondTick() {
         displayStateInitialized = true;
     } else if (prevDisplayShouldBeEnabled != displayShouldBeEnabled) {
         if (displayShouldBeEnabled) {
-            Serial.println("\n[DISP] Дисплей активен - выход из режима гашения");
+            Console.println("\n[DISP] Дисплей активен - выход из режима гашения");
         } else {
-            Serial.println("\n[DISP] Активен режим гашения индикаторов");
+            Console.println("\n[DISP] Активен режим гашения индикаторов");
         }
         prevDisplayShouldBeEnabled = displayShouldBeEnabled;
     }
@@ -696,13 +697,13 @@ void processSecondTick() {
         bellStateInitialized = true;
     } else if (prevBellEnabled != bellEnabled || prevBellActive != bellActive) {
         if (!bellEnabled) {
-            Serial.println("\n[BELL] Бой отключен в настройках");
+            Console.println("\n[BELL] Бой отключен в настройках");
         } else if (!bellActive) {
-            Serial.println("\n[BELL] Активен режим тишины - бой временно неактивен");
+            Console.println("\n[BELL] Активен режим тишины - бой временно неактивен");
         } else if (prevBellEnabled && !prevBellActive) {
-            Serial.println("\n[BELL] Режим боя восстановлен - выход из режима тишины");
+            Console.println("\n[BELL] Режим боя восстановлен - выход из режима тишины");
         } else {
-            Serial.println("\n[BELL] Бой включен в настройках и активен по расписанию");
+            Console.println("\n[BELL] Бой включен в настройках и активен по расписанию");
         }
         prevBellEnabled = bellEnabled;
         prevBellActive = bellActive;
@@ -725,26 +726,26 @@ void processSecondTick() {
     // Индикация работы
     if (printEnabled) {
         if (ds3231_available && !sqwFailed) {
-            Serial.print("/");
+            Console.print("/");
         } else {
-            Serial.print("*");
+            Console.print("*");
         }
         
         if (currentSecond % 20 == 0) {
             if(ds3231_available && sqwFailed) {
-                Serial.print("\n[WARN] SQW не доступен");    
+                Console.print("\n[WARN] SQW не доступен");    
             }
             printTime();
             if (!displayShouldBeEnabled) {
-                Serial.print("\n [DISP] Погашен");
+                Console.print("\n [DISP] Погашен");
             } else if (!dispDbg.available) {
-                Serial.printf("\n [DISP] backend not implemented for type=%u digits=%u",
+                Console.printf("\n [DISP] backend not implemented for type=%u digits=%u",
                               static_cast<unsigned>(config.clock_type),
                               static_cast<unsigned>(config.clock_digits));
             } else if (dispDbg.reverseFormat) {
-                Serial.printf("\n [DISP] %02X:%02X:%02X 0x%02X", dispDbg.hh, dispDbg.mm, dispDbg.ss, dispDbg.status);
+                Console.printf("\n [DISP] %02X:%02X:%02X 0x%02X", dispDbg.hh, dispDbg.mm, dispDbg.ss, dispDbg.status);
             } else {
-                Serial.printf("\n [DISP] 0x%02X %02X:%02X:%02X", dispDbg.status, dispDbg.hh, dispDbg.mm, dispDbg.ss);
+                Console.printf("\n [DISP] 0x%02X %02X:%02X:%02X", dispDbg.status, dispDbg.hh, dispDbg.mm, dispDbg.ss);
             }
         }
     }
@@ -769,9 +770,9 @@ void processSecondTick() {
 
         if (printEnabled) {
             if (currentTimeSource == EXTERNAL_DS3231 && ds3231_available) {
-                Serial.print("\n[DS3231] RTC time read");
+                Console.print("\n[DS3231] RTC time read");
             } else {
-                Serial.print("\n[RTC] RTC time read");
+                Console.print("\n[RTC] RTC time read");
             }
         }
     }

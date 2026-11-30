@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "engineering_menu.h"
 #include "menu/menu_manager.h"
 #include "config.h"
@@ -55,10 +56,10 @@ static const char* getUiControlModeName(UiControlMode mode) {
 }
 
 static void printEngineeringSubmenuNavigation() {
-    Serial.println("\nНавигация:");
-    Serial.println("  back / b       - Назад в инженерное меню");
-    Serial.println("  out / o       - Выход из режима настройки");
-    Serial.println("=========================\n");
+    Console.println("\nНавигация:");
+    Console.println("  back / b       - Назад в инженерное меню");
+    Console.println("  out / o       - Выход из режима настройки");
+    Console.println("=========================\n");
 }
 
 static bool handleEngineeringSubmenuNavigation(const String &command) {
@@ -93,82 +94,82 @@ static void printIdentityMenu() {
     identityFormatMech(id.mech_revision, mech, sizeof(mech));
     const VariantBinding* b = platformGetBinding();
 
-    Serial.println("\n=== ИДЕНТИЧНОСТЬ УСТРОЙСТВА ===");
-    Serial.printf("\nСостояние: %s", identityStateName(identityState()));
-    Serial.printf("\nИзделие (PRODUCT_ID): %03u (0x%04X)", static_cast<unsigned>(id.product_id), id.product_id);
-    Serial.printf("\nПлата (HW_REVISION): %s (0x%04X)", hw, id.hw_revision);
-    Serial.printf("\nМеханика (MECH_REVISION): %s (0x%04X)", mech, id.mech_revision);
-    Serial.printf("\nКриптосхема: %u", static_cast<unsigned>(id.crypto_scheme));
-    Serial.printf("\nСерийный номер (PIN): %s", id.unit_serial[0] ? id.unit_serial : "нет (макет/образец)");
-    Serial.printf("\nПрофиль: %s", b ? b->profile : "НЕ НАЙДЕН - безопасный режим");
-    Serial.printf("\nПрошивка: %s (сборка %s), контракт %u.%u\n", FW_VERSION_STR, FW_VERSION_FULL,
+    Console.println("\n=== ИДЕНТИЧНОСТЬ УСТРОЙСТВА ===");
+    Console.printf("\nСостояние: %s", identityStateName(identityState()));
+    Console.printf("\nИзделие (PRODUCT_ID): %03u (0x%04X)", static_cast<unsigned>(id.product_id), id.product_id);
+    Console.printf("\nПлата (HW_REVISION): %s (0x%04X)", hw, id.hw_revision);
+    Console.printf("\nМеханика (MECH_REVISION): %s (0x%04X)", mech, id.mech_revision);
+    Console.printf("\nКриптосхема: %u", static_cast<unsigned>(id.crypto_scheme));
+    Console.printf("\nСерийный номер (PIN): %s", id.unit_serial[0] ? id.unit_serial : "нет (макет/образец)");
+    Console.printf("\nПрофиль: %s", b ? b->profile : "НЕ НАЙДЕН - безопасный режим");
+    Console.printf("\nПрошивка: %s (сборка %s), контракт %u.%u\n", FW_VERSION_STR, FW_VERSION_FULL,
                   static_cast<unsigned>((CFG_CONTRACT_VERSION >> 8) & 0xFF),
                   static_cast<unsigned>(CFG_CONTRACT_VERSION & 0xFF));
 
-    Serial.println("\nЗапись (однократно при производстве):");
-    Serial.println("  set <изделие> <плата> <механика> [PIN]   например: set 801 0.1 1.1");
-    Serial.println("  pin <PIN>                                только PIN (пока не задан - без unlock)");
-    Serial.println("  unlock                                   разрешить перезапись (на одну запись)");
-    Serial.println("  profiles                                 таблица ролей (профилей) этой прошивки");
-    Serial.println("После записи устройство перезагрузится, чтобы применить профиль.");
+    Console.println("\nЗапись (однократно при производстве):");
+    Console.println("  set <изделие> <плата> <механика> [PIN]   например: set 801 0.1 1.1");
+    Console.println("  pin <PIN>                                только PIN (пока не задан - без unlock)");
+    Console.println("  unlock                                   разрешить перезапись (на одну запись)");
+    Console.println("  profiles                                 таблица ролей (профилей) этой прошивки");
+    Console.println("После записи устройство перезагрузится, чтобы применить профиль.");
     printEngineeringSubmenuNavigation();
-    Serial.print("> ");
+    Console.print("> ");
 }
 
 static void printHardwareMenu() {
     const VariantBinding* b = platformGetBinding();
     const bool configurable = (b == nullptr) || b->modules_configurable;
 
-    Serial.println("\n=== НАСТРОЙКИ ЖЕЛЕЗА ===\n");
-    Serial.println("Тип часов и разводка выходов задаются профилем изделия (меню 1 - Идентичность).");
+    Console.println("\n=== НАСТРОЙКИ ЖЕЛЕЗА ===\n");
+    Console.println("Тип часов и разводка выходов задаются профилем изделия (меню 1 - Идентичность).");
 
-    Serial.print("\n╔═══════════════════════════════════════════════════════");
-    Serial.print("\n║                ТЕКУЩИЕ ПАРАМЕТРЫ ЖЕЛЕЗА");
-    Serial.print("\n╠═══════════════════════════════════════════════════════");
-    Serial.printf("\n║ Профиль: %s", b ? b->profile : "не найден (безопасный режим)");
-    Serial.printf("\n║ Тип часов: %s", getClockTypeName(config.clock_type));
-    Serial.printf("\n║ Разрядов: %d", config.clock_digits);
+    Console.print("\n╔═══════════════════════════════════════════════════════");
+    Console.print("\n║                ТЕКУЩИЕ ПАРАМЕТРЫ ЖЕЛЕЗА");
+    Console.print("\n╠═══════════════════════════════════════════════════════");
+    Console.printf("\n║ Профиль: %s", b ? b->profile : "не найден (безопасный режим)");
+    Console.printf("\n║ Тип часов: %s", getClockTypeName(config.clock_type));
+    Console.printf("\n║ Разрядов: %d", config.clock_digits);
     if (config.clock_type == CLOCK_TYPE_NIXIE && config.clock_digits == 6) {
-        Serial.printf("\n║ Режим Nix 6: %s", getNix6OutputModeName(config.nix6_output_mode));
+        Console.printf("\n║ Режим Nix 6: %s", getNix6OutputModeName(config.nix6_output_mode));
     }
-    Serial.printf("\n║ Аудио/будильник: %s", config.audio_module_enabled ? "Есть" : "Нет");
-    Serial.printf("\n║ IR датчик движения: %s", config.ir_sensor_enabled ? "Есть" : "Нет");
-    Serial.printf("\n║ Управление: %s", getUiControlModeName(config.ui_control_mode));
+    Console.printf("\n║ Аудио/будильник: %s", config.audio_module_enabled ? "Есть" : "Нет");
+    Console.printf("\n║ IR датчик движения: %s", config.ir_sensor_enabled ? "Есть" : "Нет");
+    Console.printf("\n║ Управление: %s", getUiControlModeName(config.ui_control_mode));
     const bool nixieClockType = (config.clock_type == CLOCK_TYPE_NIXIE ||
                                  config.clock_type == CLOCK_TYPE_NIXIE_HAND);
     if (nixieClockType) {
         if (config.soft_transition_ms > 0) {
-            Serial.printf("\n║ Мягкая смена цифр: %u мс", static_cast<unsigned>(config.soft_transition_ms));
+            Console.printf("\n║ Мягкая смена цифр: %u мс", static_cast<unsigned>(config.soft_transition_ms));
         } else {
-            Serial.print("\n║ Мягкая смена цифр: выкл (мгновенно)");
+            Console.print("\n║ Мягкая смена цифр: выкл (мгновенно)");
         }
     } else {
-        Serial.printf("\n║ Мягкая смена цифр: Недоступно");
+        Console.printf("\n║ Мягкая смена цифр: Недоступно");
     }
-    Serial.print("\n╚═══════════════════════════════════════════════════════\n\n");
+    Console.print("\n╚═══════════════════════════════════════════════════════\n\n");
 
     if (configurable) {
-        Serial.println("Набор модулей (макет - модули подключаются по факту сборки):");
-        Serial.println("1  audio <1/0>   - Наличие аудиоподсистемы (I2S/SD) и всех ф-й звука");
-        Serial.println("2  <1/2/3>       - button / enc / enc+button");
-        Serial.println("3  IR <1/0>      - Наличие датчика движения");
+        Console.println("Набор модулей (макет - модули подключаются по факту сборки):");
+        Console.println("1  audio <1/0>   - Наличие аудиоподсистемы (I2S/SD) и всех ф-й звука");
+        Console.println("2  <1/2/3>       - button / enc / enc+button");
+        Console.println("3  IR <1/0>      - Наличие датчика движения");
     } else {
-        Serial.println("Набор модулей задан платой (профиль) и не меняется.");
+        Console.println("Набор модулей задан платой (профиль) и не меняется.");
     }
-    Serial.println("4  Light sens cal- Калибровка датчика освещения");
-    Serial.println("5  <0..600>      - мягкая смена цифр, мс (0 - мгновенно), например: 5 150");
+    Console.println("4  Light sens cal- Калибровка датчика освещения");
+    Console.println("5  <0..600>      - мягкая смена цифр, мс (0 - мгновенно), например: 5 150");
     printEngineeringSubmenuNavigation();
-    Serial.print("> ");
+    Console.print("> ");
 }
 
 static void printTestingMenu() {
-    Serial.println("\n=== ТЕСТИРОВАНИЕ ===\n");
-    Serial.println("1  Воспроизведение звука. Источник: microSD");
-    Serial.println("2  Воспроизведение звука. Источник: внутренняя память");
-    Serial.println("3  Воспроизведение тонального звука (880Hz)");
-    Serial.println("4  Остановить воспроизведение");
+    Console.println("\n=== ТЕСТИРОВАНИЕ ===\n");
+    Console.println("1  Воспроизведение звука. Источник: microSD");
+    Console.println("2  Воспроизведение звука. Источник: внутренняя память");
+    Console.println("3  Воспроизведение тонального звука (880Hz)");
+    Console.println("4  Остановить воспроизведение");
     printEngineeringSubmenuNavigation();
-    Serial.print("> ");
+    Console.print("> ");
 }
 
 static uint32_t getCurrentLocalDateYmd() {
@@ -218,34 +219,34 @@ static void printCountersMenu() {
     formatYmd(runtimeCounterGetLastServiceDate(), lastServiceDate, sizeof(lastServiceDate));
 
 
-    Serial.print("\n╔═══════════════════════════════════════════════════════");
-    Serial.print("\n║                 ТЕКУЩИЕ ДАННЫЕ");
-    Serial.print("\n╠═══════════════════════════════════════════════════════");
-    Serial.printf("\n║  Количество включений: %lu", static_cast<unsigned long>(runtimeCounterGetBootCount()));
-    Serial.printf("\n║  Моточасы: %s (ЧЧ:ММ)", totalHm);
-    Serial.printf("\n║  Дата последнего сервиса: %s", lastServiceDate);
-    Serial.printf("\n║  Моточасы при посл. сервисе: %s (ЧЧ:ММ)", serviceHm);
-    Serial.print("\n╚═══════════════════════════════════════════════════════\n");
+    Console.print("\n╔═══════════════════════════════════════════════════════");
+    Console.print("\n║                 ТЕКУЩИЕ ДАННЫЕ");
+    Console.print("\n╠═══════════════════════════════════════════════════════");
+    Console.printf("\n║  Количество включений: %lu", static_cast<unsigned long>(runtimeCounterGetBootCount()));
+    Console.printf("\n║  Моточасы: %s (ЧЧ:ММ)", totalHm);
+    Console.printf("\n║  Дата последнего сервиса: %s", lastServiceDate);
+    Console.printf("\n║  Моточасы при посл. сервисе: %s (ЧЧ:ММ)", serviceHm);
+    Console.print("\n╚═══════════════════════════════════════════════════════\n");
 
-    Serial.println("\n1  Провести сервис");
-    Serial.println("2  Сбросить все счётчики");
-    Serial.println("3  Выход без изменений");
+    Console.println("\n1  Провести сервис");
+    Console.println("2  Сбросить все счётчики");
+    Console.println("3  Выход без изменений");
     printEngineeringSubmenuNavigation();
-    Serial.print("> ");
+    Console.print("> ");
 }
 
 // Таблица ролей (профилей), которые знает эта прошивка — из единого списка FW_PROFILES.
 static void printProfilesTable() {
     const DeviceIdentity& id = identityGet();
     const VariantBinding* cur = platformGetBinding();
-    Serial.println("\n=== ПРОФИЛИ (РОЛИ) ЭТОЙ ПРОШИВКИ ===");
-    Serial.println("  Профиль    Изделие  Плата  Индикатор        Вывод Nix6                 Модули");
+    Console.println("\n=== ПРОФИЛИ (РОЛИ) ЭТОЙ ПРОШИВКИ ===");
+    Console.println("  Профиль    Изделие  Плата  Индикатор        Вывод Nix6                 Модули");
 #define FW_PRINT_PROFILE(name, pid, hw, type, digits, nix6, cfg, audio, ir, ui)                     \
     {                                                                                              \
         char hwText[16];                                                                           \
         identityFormatHw(hw, hwText, sizeof(hwText));                                              \
         const bool isCurrent = cur && strcmp(cur->profile, name) == 0;                             \
-        Serial.printf("%s %-10s %03u      %-6s %-6s x%-2u     %-26s %s\n", isCurrent ? "*" : " ",   \
+        Console.printf("%s %-10s %03u      %-6s %-6s x%-2u     %-26s %s\n", isCurrent ? "*" : " ",   \
                       name, static_cast<unsigned>(pid), hwText, platformClockTypeName(type),       \
                       static_cast<unsigned>(digits), getNix6OutputModeName(nix6),                  \
                       (cfg) ? "настраиваются (макет)" : "по профилю");                             \
@@ -254,7 +255,7 @@ static void printProfilesTable() {
 #undef FW_PRINT_PROFILE
     char hw[16];
     identityFormatHw(id.hw_revision, hw, sizeof(hw));
-    Serial.printf("\n* — текущий. Устройство: изделие %03u, плата %s%s\n",
+    Console.printf("\n* — текущий. Устройство: изделие %03u, плата %s%s\n",
                   static_cast<unsigned>(id.product_id), hw,
                   cur ? "" : " — нет подходящего профиля (безопасный режим)");
 }
@@ -274,14 +275,14 @@ static bool handleIdentityMenu(const String &command) {
 
     if (lower.equals("profiles")) {
         printProfilesTable();
-        Serial.print("> ");
+        Console.print("> ");
         return true;
     }
 
     if (lower.equals("unlock")) {
         identityUnlock();
-        Serial.println("\n[ID] Перезапись разрешена на одну команду set");
-        Serial.print("> ");
+        Console.println("\n[ID] Перезапись разрешена на одну команду set");
+        Console.print("> ");
         return true;
     }
 
@@ -290,16 +291,16 @@ static bool handleIdentityMenu(const String &command) {
         pin.trim();
         pin.toUpperCase();
         if (pin.length() == 0 || !identityValidateSerial(pin)) {
-            Serial.println("\n[ID] Ошибка: PIN - символы 0-9 и A-Z без I, O, Q (SERIAL_NUMBERS 1)");
-            Serial.print("> ");
+            Console.println("\n[ID] Ошибка: PIN - символы 0-9 и A-Z без I, O, Q (SERIAL_NUMBERS 1)");
+            Console.print("> ");
             return true;
         }
         if (identityWriteSerial(pin.c_str())) {
-            Serial.printf("\n[ID] PIN записан: %s\n", identityGet().unit_serial);
+            Console.printf("\n[ID] PIN записан: %s\n", identityGet().unit_serial);
         } else {
-            Serial.println("\n[ID] PIN не записан");
+            Console.println("\n[ID] PIN не записан");
         }
-        Serial.print("> ");
+        Console.print("> ");
         return true;
     }
 
@@ -321,34 +322,34 @@ static bool handleIdentityMenu(const String &command) {
             !identityParseProductId(args[0], id.product_id) ||
             !identityParseRevision(args[1], id.hw_revision) ||
             !identityParseRevision(args[2], id.mech_revision)) {
-            Serial.println("\n[ID] Ошибка формата. Пример: set 801 0.1 1.1 [PIN]");
-            Serial.print("> ");
+            Console.println("\n[ID] Ошибка формата. Пример: set 801 0.1 1.1 [PIN]");
+            Console.print("> ");
             return true;
         }
         String pin = (n == 4) ? args[3] : String("");
         pin.toUpperCase();
         if (!identityValidateSerial(pin)) {
-            Serial.println("\n[ID] Ошибка: PIN - символы 0-9 и A-Z без I, O, Q (SERIAL_NUMBERS 1)");
-            Serial.print("> ");
+            Console.println("\n[ID] Ошибка: PIN - символы 0-9 и A-Z без I, O, Q (SERIAL_NUMBERS 1)");
+            Console.print("> ");
             return true;
         }
         strlcpy(id.unit_serial, pin.c_str(), sizeof(id.unit_serial));
         id.crypto_scheme = CFG_CRYPTO_SCHEME_DEFAULT;
 
         if (!identityWrite(id)) {
-            Serial.println("\n[ID] Запись отклонена (идентичность уже записана - нужен unlock) или ошибка NVS");
-            Serial.print("> ");
+            Console.println("\n[ID] Запись отклонена (идентичность уже записана - нужен unlock) или ошибка NVS");
+            Console.print("> ");
             return true;
         }
-        Serial.println("\n[ID] Идентичность записана. Перезагрузка для применения профиля...");
+        Console.println("\n[ID] Идентичность записана. Перезагрузка для применения профиля...");
         (void)runtimeCounterSaveNow();
         delay(300);
         ESP.restart();
         return true;
     }
 
-    Serial.println("Неизвестная команда. Введите 'help' для списка");
-    Serial.print("> ");
+    Console.println("Неизвестная команда. Введите 'help' для списка");
+    Console.print("> ");
     return true;
 }
 
@@ -371,8 +372,8 @@ static bool handleHardwareMenu(const String &command) {
                                cmd.startsWith("audio") || cmd.startsWith("ir ") ||
                                cmd.equals("button") || cmd.equals("enc") || cmd.equals("enc+button");
         if (moduleCmd && b != nullptr && !b->modules_configurable) {
-            Serial.println("\n[HW] Набор модулей задан платой (профиль) и не меняется");
-            Serial.print("> ");
+            Console.println("\n[HW] Набор модулей задан платой (профиль) и не меняется");
+            Console.print("> ");
             return true;
         }
     }
@@ -384,8 +385,8 @@ static bool handleHardwareMenu(const String &command) {
         if (!audioTaskIsRunning()) {
             audioTaskStart();
         }
-        Serial.println("\n[HW] Аудио/будильник: ВКЛЮЧЕНО");
-        Serial.print("> ");
+        Console.println("\n[HW] Аудио/будильник: ВКЛЮЧЕНО");
+        Console.print("> ");
         return true;
     }
 
@@ -398,54 +399,54 @@ static bool handleHardwareMenu(const String &command) {
         if (audioTaskIsRunning()) {
             audioTaskStop();
         }
-        Serial.println("\n[HW] Аудио/будильник: ОТКЛЮЧЕНО");
-        Serial.print("> ");
+        Console.println("\n[HW] Аудио/будильник: ОТКЛЮЧЕНО");
+        Console.print("> ");
         return true;
     }
 
     if (cmd.equals("2 1") || cmd.equals("button")) {
         config.ui_control_mode = UI_CONTROL_BUTTON_ONLY;
         saveConfig();
-        Serial.println("\n[HW] Управление: КНОПКА");
-        Serial.print("> ");
+        Console.println("\n[HW] Управление: КНОПКА");
+        Console.print("> ");
         return true;
     }
 
     if (cmd.equals("2 2") || cmd.equals("enc")) {
         config.ui_control_mode = UI_CONTROL_ENCODER_ONLY;
         saveConfig();
-        Serial.println("\n[HW] Управление: ЭНКОДЕР");
-        Serial.print("> ");
+        Console.println("\n[HW] Управление: ЭНКОДЕР");
+        Console.print("> ");
         return true;
     }
 
     if (cmd.equals("2 3") || cmd.equals("enc+button")) {
         config.ui_control_mode = UI_CONTROL_ENCODER_BUTTON;
         saveConfig();
-        Serial.println("\n[HW] Управление: ЭНКОДЕР + КНОПКА");
-        Serial.print("> ");
+        Console.println("\n[HW] Управление: ЭНКОДЕР + КНОПКА");
+        Console.print("> ");
         return true;
     }
 
     if (cmd.equals("3 1") || cmd.equals("ir 1")) {
         config.ir_sensor_enabled = true;
         saveConfig();
-        Serial.println("\n[HW] IR датчик движения: ВКЛЮЧЕНО");
-        Serial.print("> ");
+        Console.println("\n[HW] IR датчик движения: ВКЛЮЧЕНО");
+        Console.print("> ");
         return true;
     }
 
     if (cmd.equals("3 0") || cmd.equals("ir 0")) {
         config.ir_sensor_enabled = false;
         saveConfig();
-        Serial.println("\n[HW] IR датчик движения: ОТКЛЮЧЕНО");
-        Serial.print("> ");
+        Console.println("\n[HW] IR датчик движения: ОТКЛЮЧЕНО");
+        Console.print("> ");
         return true;
     }
 
     if (cmd.equals("4") || cmd.equals("light sens cal")) {
-        Serial.println("\n[HW] Калибровка датчика освещения: -=В разработке=-");
-        Serial.print("> ");
+        Console.println("\n[HW] Калибровка датчика освещения: -=В разработке=-");
+        Console.print("> ");
         return true;
     }
 
@@ -465,16 +466,16 @@ static bool handleHardwareMenu(const String &command) {
             if (digits) ms = arg.toInt();
         }
         if (ms < 0 || ms > NIXIE6_TRANSITION_MAX_MS) {
-            Serial.printf("\n[DISP][FX] Ошибка: укажите 0..%d мс, например: 5 150\n", NIXIE6_TRANSITION_MAX_MS);
-            Serial.print("> ");
+            Console.printf("\n[DISP][FX] Ошибка: укажите 0..%d мс, например: 5 150\n", NIXIE6_TRANSITION_MAX_MS);
+            Console.print("> ");
             return true;
         }
 
         const bool nixieClockType = (config.clock_type == CLOCK_TYPE_NIXIE ||
                                      config.clock_type == CLOCK_TYPE_NIXIE_HAND);
         if (ms > 0 && !nixieClockType) {
-            Serial.println("\n[DISP][FX] Опция доступна только для часов Nixie");
-            Serial.print("> ");
+            Console.println("\n[DISP][FX] Опция доступна только для часов Nixie");
+            Console.print("> ");
             return true;
         }
 
@@ -482,16 +483,16 @@ static bool handleHardwareMenu(const String &command) {
         nixie6SetTransitionDurationMs(config.soft_transition_ms);
         saveConfig();
         if (ms == 0) {
-            Serial.println("\n[DISP][FX] Мягкая смена цифр: выкл (мгновенно)");
+            Console.println("\n[DISP][FX] Мягкая смена цифр: выкл (мгновенно)");
         } else {
-            Serial.printf("\n[DISP][FX] Мягкая смена цифр: %ld мс\n", ms);
+            Console.printf("\n[DISP][FX] Мягкая смена цифр: %ld мс\n", ms);
         }
-        Serial.print("> ");
+        Console.print("> ");
         return true;
     }
 
-    Serial.println("Неизвестная команда. Введите 'help' для списка");
-    Serial.print("> ");
+    Console.println("Неизвестная команда. Введите 'help' для списка");
+    Console.print("> ");
     return true;
 }
 
@@ -515,7 +516,7 @@ static bool handleTestingMenu(const String &command) {
             }
             delay(5);
         }
-        Serial.print("\n> ");
+        Console.print("\n> ");
     };
 
     auto waitToneCompletionAndPrintPrompt = []() {
@@ -536,13 +537,13 @@ static bool handleTestingMenu(const String &command) {
             delay(10);
         }
 
-        Serial.print("\n> ");
+        Console.print("\n> ");
     };
 
     if (cmd.equals("1") || cmd.equals("sound sd")) {
         if (!platformGetCapabilities().sound_enabled) {
-            Serial.println("\n[TEST] Аудиоподсистема отключена в инженерном меню");
-            Serial.print("> ");
+            Console.println("\n[TEST] Аудиоподсистема отключена в инженерном меню");
+            Console.print("> ");
             return true;
         }
 
@@ -552,25 +553,25 @@ static bool handleTestingMenu(const String &command) {
 
         AudioStartStatus st = audioPlayFromSdTest();
         if (st == AudioStartStatus::Queued) {
-            Serial.println("\n[TEST] Запущено воспроизведение с microSD");
+            Console.println("\n[TEST] Запущено воспроизведение с microSD");
             printPromptAfterAudioKick();
         } else if (st == AudioStartStatus::ErrorSdCardUnavailable) {
-            Serial.println("\n[AUDIO] Ошибка: microSD карта не найдена либо повреждена");
-            Serial.print("> ");
+            Console.println("\n[AUDIO] Ошибка: microSD карта не найдена либо повреждена");
+            Console.print("> ");
         } else if (st == AudioStartStatus::ErrorSdAudioNotFound) {
-            Serial.println("\n[AUDIO] Ошибка: аудиофайлы на microSD карте не найдены");
-            Serial.print("> ");
+            Console.println("\n[AUDIO] Ошибка: аудиофайлы на microSD карте не найдены");
+            Console.print("> ");
         } else {
-            Serial.printf("\n[AUDIO] Ошибка запуска теста microSD: %s\n", audioStartStatusName(st));
-            Serial.print("> ");
+            Console.printf("\n[AUDIO] Ошибка запуска теста microSD: %s\n", audioStartStatusName(st));
+            Console.print("> ");
         }
         return true;
     }
 
     if (cmd.equals("2") || cmd.equals("sound flash")) {
         if (!platformGetCapabilities().sound_enabled) {
-            Serial.println("\n[TEST] Аудиоподсистема отключена в инженерном меню");
-            Serial.print("> ");
+            Console.println("\n[TEST] Аудиоподсистема отключена в инженерном меню");
+            Console.print("> ");
             return true;
         }
 
@@ -580,25 +581,25 @@ static bool handleTestingMenu(const String &command) {
 
         AudioStartStatus st = audioPlayFromFlashTest();
         if (st == AudioStartStatus::Queued) {
-            Serial.print("\n[TEST] Запущено воспроизведение из внутренней памяти");
+            Console.print("\n[TEST] Запущено воспроизведение из внутренней памяти");
             printPromptAfterAudioKick();
         } else if (st == AudioStartStatus::ErrorFlashFsUnavailable) {
-            Serial.print("\n[AUDIO] Ошибка: внутренняя память недоступна либо повреждена");
-            Serial.print("> ");
+            Console.print("\n[AUDIO] Ошибка: внутренняя память недоступна либо повреждена");
+            Console.print("> ");
         } else if (st == AudioStartStatus::ErrorFlashFileNotFound) {
-            Serial.print("\n[AUDIO] Ошибка: аудиофайл во внутренней памяти не найден");
-            Serial.print("> ");
+            Console.print("\n[AUDIO] Ошибка: аудиофайл во внутренней памяти не найден");
+            Console.print("> ");
         } else {
-            Serial.printf("\n[AUDIO] Ошибка запуска теста внутренней памяти: %s\n", audioStartStatusName(st));
-            Serial.print("> ");
+            Console.printf("\n[AUDIO] Ошибка запуска теста внутренней памяти: %s\n", audioStartStatusName(st));
+            Console.print("> ");
         }
         return true;
     }
 
     if (cmd.equals("3") || cmd.equals("sound tone")) {
         if (!platformGetCapabilities().sound_enabled) {
-            Serial.println("\n[TEST] Аудиоподсистема отключена в инженерном меню");
-            Serial.print("> ");
+            Console.println("\n[TEST] Аудиоподсистема отключена в инженерном меню");
+            Console.print("> ");
             return true;
         }
 
@@ -607,11 +608,11 @@ static bool handleTestingMenu(const String &command) {
         }
 
         if (audioPlayTestTone()) {
-            Serial.println("\n[TEST] Запущен тональный тест: 880Hz");
+            Console.println("\n[TEST] Запущен тональный тест: 880Hz");
             waitToneCompletionAndPrintPrompt();
         } else {
-            Serial.println("\n[AUDIO] Ошибка: не удалось отправить команду тонального теста");
-            Serial.print("> ");
+            Console.println("\n[AUDIO] Ошибка: не удалось отправить команду тонального теста");
+            Console.print("> ");
         }
         return true;
     }
@@ -619,16 +620,16 @@ static bool handleTestingMenu(const String &command) {
     if (cmd.equals("4") || cmd.equals("stop")) {
         if (audioTaskIsRunning() && audioIsPlaying()) {
             audioStopPlayback();
-            Serial.println("\n[TEST] Команда остановки звука отправлена");
+            Console.println("\n[TEST] Команда остановки звука отправлена");
         } else {
-            Serial.println("\n[TEST] Воспроизведение не активно");
+            Console.println("\n[TEST] Воспроизведение не активно");
         }
-        Serial.print("> ");
+        Console.print("> ");
         return true;
     }
 
-    Serial.println("Неизвестная команда. Введите 'help' для списка");
-    Serial.print("> ");
+    Console.println("Неизвестная команда. Введите 'help' для списка");
+    Console.print("> ");
     return true;
 }
 
@@ -647,14 +648,14 @@ static bool handleCountersMenu(const String &command) {
     if (cmd.equals("1") || cmd.equals("service")) {
         uint32_t ymd = getCurrentLocalDateYmd();
         if (ymd == 0) {
-            Serial.println("\n[COUNTERS] Ошибка: текущая дата неизвестна (время не установлено) - сервис не отмечен.");
+            Console.println("\n[COUNTERS] Ошибка: текущая дата неизвестна (время не установлено) - сервис не отмечен.");
             printCountersMenu();
             return true;
         }
         if (runtimeCounterMarkService(ymd)) {
-            Serial.println("\n[COUNTERS] Сервис отмечен.");
+            Console.println("\n[COUNTERS] Сервис отмечен.");
         } else {
-            Serial.println("\n[COUNTERS] Ошибка: не удалось сохранить отметку сервиса.");
+            Console.println("\n[COUNTERS] Ошибка: не удалось сохранить отметку сервиса.");
         }
         printCountersMenu();
         return true;
@@ -662,9 +663,9 @@ static bool handleCountersMenu(const String &command) {
 
     if (cmd.equals("2") || cmd.equals("reset")) {
         if (runtimeCounterResetAll()) {
-            Serial.println("\n[COUNTERS] Все счётчики сброшены.");
+            Console.println("\n[COUNTERS] Все счётчики сброшены.");
         } else {
-            Serial.println("\n[COUNTERS] Ошибка: не удалось сбросить счётчики.");
+            Console.println("\n[COUNTERS] Ошибка: не удалось сбросить счётчики.");
         }
         printCountersMenu();
         return true;
@@ -676,8 +677,8 @@ static bool handleCountersMenu(const String &command) {
         return true;
     }
 
-    Serial.println("Неизвестная команда. Введите 'help' для списка");
-    Serial.print("> ");
+    Console.println("Неизвестная команда. Введите 'help' для списка");
+    Console.print("> ");
     return true;
 }
 
@@ -689,7 +690,7 @@ void enterEngineeringMenu() {
     // Автоматически открываем OTA окно на 1 час только при наличии WiFi.
     if (!otaIsEnabled()) {
         if (!otaEnable(3600UL * 1000UL)) {
-            Serial.println("\n[OTA] Нет соединения по WiFi, инженерное меню открывается без OTA-окна.");
+            Console.println("\n[OTA] Нет соединения по WiFi, инженерное меню открывается без OTA-окна.");
         }
     }
 
@@ -697,14 +698,14 @@ void enterEngineeringMenu() {
 }
 
 void printEngineeringMenu() {
-    Serial.println("\n\n=== ИНЖЕНЕРНОЕ МЕНЮ ===");
-    Serial.println();
-    Serial.println("1  Идентичность устройства (изделие, плата, механика, PIN)");
-    Serial.println("2  Настройки железа");
-    Serial.println("3  Тестирование");
-    Serial.println("4  Сервис и моточасы");
+    Console.println("\n\n=== ИНЖЕНЕРНОЕ МЕНЮ ===");
+    Console.println();
+    Console.println("1  Идентичность устройства (изделие, плата, механика, PIN)");
+    Console.println("2  Настройки железа");
+    Console.println("3  Тестирование");
+    Console.println("4  Сервис и моточасы");
     printMappingMenuCommands();
-    Serial.print("> ");
+    Console.print("> ");
 }
 
 void handleEngineeringMenu(String command) {
@@ -747,8 +748,8 @@ void handleEngineeringMenu(String command) {
         printTime();
         return;
     } else {
-        Serial.println("Неизвестная команда. Введите 'help' для списка");
+        Console.println("Неизвестная команда. Введите 'help' для списка");
     }
 
-    Serial.print("> ");
+    Console.print("> ");
 }

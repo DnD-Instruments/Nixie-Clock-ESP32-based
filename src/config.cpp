@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "config.h"
 #include "hardware.h"
 #include "time_utils.h"  // Для ntpUDP
@@ -19,7 +20,7 @@ bool beginConfigPreferences(bool readOnly) {
     return true;
   }
 
-  Serial.print("\n[SYSTEM][WARN] Раздел cfg_nvs недоступен, fallback на default NVS");
+  Console.print("\n[SYSTEM][WARN] Раздел cfg_nvs недоступен, fallback на default NVS");
   return preferences.begin(kConfigPrefsNamespace, readOnly);
 }
 
@@ -89,7 +90,7 @@ void initConfiguration() {
         legacyPrefs.getBytes("data", &legacyBlob, legacy_size);
         preferences.putBytes("data", &legacyBlob, legacy_size);
         stored_size = preferences.getBytesLength("data");
-        Serial.printf("\n[SYSTEM] Миграция config в cfg_nvs: %u байт", static_cast<unsigned>(legacy_size));
+        Console.printf("\n[SYSTEM] Миграция config в cfg_nvs: %u байт", static_cast<unsigned>(legacy_size));
       }
       legacyPrefs.end();
     }
@@ -98,12 +99,12 @@ void initConfiguration() {
   // Проверяем, есть ли сохраненная конфигурация
   if(stored_size == 0) {
     // Нет конфигурации - устанавливаем defaults
-    Serial.print("\n\n[SYSTEM] Конфигурация не найдена, создаём новую");
+    Console.print("\n\n[SYSTEM] Конфигурация не найдена, создаём новую");
     setDefaultConfig();
   } else if (stored_size != sizeof(config)) {
     // Размер изменился - нужна миграция
-    Serial.printf("\n\n[SYSTEM] Размер конфигурации изменился: %d -> %d байт", stored_size, sizeof(config));
-    Serial.print("\n[SYSTEM] Выполняется миграция конфигурации...");
+    Console.printf("\n\n[SYSTEM] Размер конфигурации изменился: %d -> %d байт", stored_size, sizeof(config));
+    Console.print("\n[SYSTEM] Выполняется миграция конфигурации...");
 
     // Специальная миграция со старого layout, чтобы не потерять будильники.
     if (stored_size == sizeof(ConfigLegacyV1)) {
@@ -133,7 +134,7 @@ void initConfiguration() {
       config.alarm2 = oldCfg.alarm2;
 
       applyNewUserSettingsDefaults();
-      Serial.print("\n[SYSTEM] Применена точная миграция legacy-конфигурации (с сохранением будильников)");
+      Console.print("\n[SYSTEM] Применена точная миграция legacy-конфигурации (с сохранением будильников)");
     } else {
       // Универсальная миграция (best effort)
       size_t copy_size = (stored_size < sizeof(config)) ? stored_size : sizeof(config);
@@ -209,11 +210,11 @@ void initConfiguration() {
     
     // Пересохраняем с новым размером
     preferences.putBytes("data", &config, sizeof(config));
-    Serial.print("\n[SYSTEM] Миграция завершена");
+    Console.print("\n[SYSTEM] Миграция завершена");
   } else {
     // Загружаем сохраненную конфигурацию
     preferences.getBytes("data", &config, sizeof(config));
-    Serial.print("\n\n[SYSTEM] Конфигурация загружена из памяти");
+    Console.print("\n\n[SYSTEM] Конфигурация загружена из памяти");
   }
   
   preferences.end();
@@ -293,7 +294,7 @@ void initConfiguration() {
 void initNTPClient() {
     if (!timeClient) {
     timeClient = new NTPClient(ntpUDP, config.ntp_server_1, 0);
-    Serial.printf("\n[NTP] Клиент инициализирован. Базовый сервер: %s", config.ntp_server_1);
+    Console.printf("\n[NTP] Клиент инициализирован. Базовый сервер: %s", config.ntp_server_1);
     }
 }
 
@@ -315,7 +316,7 @@ void updateNTPServer(uint8_t index, const char* server) {
       targetSize = sizeof(config.ntp_server_3);
       break;
     default:
-      Serial.print("\n[Config] Ошибка: неверный индекс NTP сервера");
+      Console.print("\n[Config] Ошибка: неверный индекс NTP сервера");
       return;
   }
 
@@ -330,7 +331,7 @@ void updateNTPServer(uint8_t index, const char* server) {
   }
 
   saveConfig();
-  Serial.printf("\n[Config] NTP сервер %d обновлён: %s", index, server);
+  Console.printf("\n[Config] NTP сервер %d обновлён: %s", index, server);
 }
 
 void setDefaultConfig() {
@@ -451,7 +452,7 @@ void setDefaultConfig() {
     config.alarm2 = {0, 0, false, 1, 0x7F, false};
     
     saveConfig();
-    Serial.print("\n[SYSTEM] Установлены настройки по умолчанию\n");
+    Console.print("\n[SYSTEM] Установлены настройки по умолчанию\n");
 }
 
 void saveConfig() {
