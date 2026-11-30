@@ -129,9 +129,10 @@ struct Config {
     TimeConfig time_config;
     
     // Системные настройки
-    char serial_number[12];
+    char serial_number[12];         // [legacy] не используется: UNIT_SERIAL — в identity.h
 
-    // Тип часов и количество разрядов
+    // Тип часов, разряды и разводка выходов — производные: задаются профилем изделия
+    // (platform_profile.cpp) и перезаписываются при старте. Хранятся только ради раскладки.
     ClockType clock_type;
     uint8_t clock_digits;
     Nix6OutputMode nix6_output_mode;

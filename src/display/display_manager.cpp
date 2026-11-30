@@ -216,7 +216,8 @@ void DisplayManager::begin() {
     activeBackend_ = ActiveBackend::None;
     debugAvailable_ = false;
 
-    if (config.clock_type == CLOCK_TYPE_NIXIE && config.clock_digits == 6) {
+    // Безопасный режим (профиль не найден, COMPATIBILITY P3): только виртуальный backend, выходы не трогаем.
+    if (!platformIsSafeMode() && config.clock_type == CLOCK_TYPE_NIXIE && config.clock_digits == 6) {
         attach(&g_nixie6);
         isNixie6_ = true;
         activeBackend_ = ActiveBackend::Nixie6;

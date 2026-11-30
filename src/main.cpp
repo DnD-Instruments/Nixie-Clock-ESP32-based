@@ -353,7 +353,10 @@ void setup() {
     Serial.printf("\n[BOOT] reset reason: %s", resetReasonText(rr));
     initConfiguration();
     runtimeCounterInit();
-    platformRefreshCapabilities();
+    // Опознавание изделия: идентичность из защищённой NVM -> профиль -> аппаратная конфигурация.
+    // Без профиля — безопасный режим (COMPATIBILITY §5, P3; MEMORY_PROTECTION §4 п. 4).
+    identityInit();
+    platformResolveProfile();
     displayManager.begin();
     initNTPClient();
     checkTimeSource(); 
