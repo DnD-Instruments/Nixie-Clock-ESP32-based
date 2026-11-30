@@ -68,6 +68,7 @@ void applyNewUserSettingsDefaults() {
   config.light_filter_samples = 8;
   config.light_sensor_resolution_bits = 10;
   config.startup_sound_enabled = true;
+  config.soft_transition_ms = 150;
 }
 
 } // namespace
@@ -276,7 +277,13 @@ void initConfiguration() {
   // гарантийно задаём новое поле `startup_sound_enabled` и сохраняем.
   if (stored_size == 0 || stored_size < sizeof(config)) {
     config.startup_sound_enabled = true;
+    if (stored_size <= offsetof(Config, soft_transition_ms)) {
+      config.soft_transition_ms = 150;  // поле появилось в 1.5.1-a
+    }
     saveConfig();
+  }
+  if (config.soft_transition_ms > 600) {
+    config.soft_transition_ms = 150;
   }
 
   platformRefreshCapabilities();
@@ -419,6 +426,7 @@ void setDefaultConfig() {
     config.chime_volume = 50;
     config.notification_volume = 50;
     config.startup_sound_enabled = true;
+    config.soft_transition_ms = 150;
     config.chimes_per_hour = 1;
     config.chime_active_start_hour = 0;
     config.chime_active_end_hour = 24;

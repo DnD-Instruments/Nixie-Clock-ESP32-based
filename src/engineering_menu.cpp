@@ -137,7 +137,11 @@ static void printHardwareMenu() {
     const bool nixieClockType = (config.clock_type == CLOCK_TYPE_NIXIE ||
                                  config.clock_type == CLOCK_TYPE_NIXIE_HAND);
     if (nixieClockType) {
-        Serial.printf("\n║ Мягкая смена цифр: %s", nixie6IsSoftTransitionEnabled() ? "Вкл" : "Выкл");
+        if (config.soft_transition_ms > 0) {
+            Serial.printf("\n║ Мягкая смена цифр: %u мс", static_cast<unsigned>(config.soft_transition_ms));
+        } else {
+            Serial.print("\n║ Мягкая смена цифр: выкл (мгновенно)");
+        }
     } else {
         Serial.printf("\n║ Мягкая смена цифр: Недоступно");
     }
@@ -152,7 +156,7 @@ static void printHardwareMenu() {
         Serial.println("Набор модулей задан платой (профиль) и не меняется.");
     }
     Serial.println("4  Light sens cal- Калибровка датчика освещения");
-    Serial.println("5  disp fx on|off- эффект мягкой смены цифр (только NIXIE clock)");
+    Serial.println("5  <0..600>      - мягкая смена цифр, мс (0 - мгновенно), например: 5 150");
     printEngineeringSubmenuNavigation();
     Serial.print("> ");
 }
@@ -445,34 +449,43 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.equals("disp fx on") || cmd.equals("disp fx off") || cmd.startsWith("5 ")) {
-        bool parsed = false;
-        bool enable = false;
-
-        if (cmd.equals("disp fx on") || cmd.equals("5 on") || cmd.equals("5 disp fx on")) {
-            parsed = true;
-            enable = true;
-        } else if (cmd.equals("disp fx off") || cmd.equals("5 off") || cmd.equals("5 disp fx off")) {
-            parsed = true;
-            enable = false;
+    // 5 <мс> / disp fx <мс> — длительность плавной смены цифр (0 — мгновенно).
+    // disp fx on/off оставлены как алиасы: on — 150 мс, off — 0.
+    if (cmd.startsWith("5 ") || cmd.startsWith("disp fx ")) {
+        String arg = cmd.startsWith("5 ") ? cmd.substring(2) : cmd.substring(8);
+        arg.trim();
+        long ms = -1;
+        if (arg.equals("on")) {
+            ms = 150;
+        } else if (arg.equals("off")) {
+            ms = 0;
+        } else if (arg.length() > 0 && arg.length() <= 3) {
+            bool digits = true;
+            for (size_t i = 0; i < arg.length(); ++i) digits = digits && isDigit(arg[i]);
+            if (digits) ms = arg.toInt();
         }
-
-        if (!parsed) {
-            Serial.println("\n[DISP][FX] Ошибка: используйте '5 on' или '5 off'");
+        if (ms < 0 || ms > NIXIE6_TRANSITION_MAX_MS) {
+            Serial.printf("\n[DISP][FX] Ошибка: укажите 0..%d мс, например: 5 150\n", NIXIE6_TRANSITION_MAX_MS);
             Serial.print("> ");
             return true;
         }
 
         const bool nixieClockType = (config.clock_type == CLOCK_TYPE_NIXIE ||
                                      config.clock_type == CLOCK_TYPE_NIXIE_HAND);
-        if (enable && !nixieClockType) {
-            Serial.println("\n[DISP][FX] Включение заблокировано: опция доступна только для типа часов Nixie");
+        if (ms > 0 && !nixieClockType) {
+            Serial.println("\n[DISP][FX] Опция доступна только для часов Nixie");
             Serial.print("> ");
             return true;
         }
 
-        nixie6SetSoftTransitionEnabled(enable);
-        Serial.printf("\n[DISP][FX] %s\n", enable ? "ENABLED" : "DISABLED");
+        config.soft_transition_ms = static_cast<uint16_t>(ms);
+        nixie6SetTransitionDurationMs(config.soft_transition_ms);
+        saveConfig();
+        if (ms == 0) {
+            Serial.println("\n[DISP][FX] Мягкая смена цифр: выкл (мгновенно)");
+        } else {
+            Serial.printf("\n[DISP][FX] Мягкая смена цифр: %ld мс\n", ms);
+        }
         Serial.print("> ");
         return true;
     }
