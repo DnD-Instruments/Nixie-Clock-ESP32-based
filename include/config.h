@@ -175,6 +175,7 @@ struct Config {
     uint8_t notification_volume;    // 0..100 (прочие звуки: BLE/SFX/системные уведомления)
     bool startup_sound_enabled;     // Включить приветственную мелодию при старте
     uint16_t soft_transition_ms;    // Плавная смена цифр, мс: 0 — выкл, до 600 (добавлено в конец)
+    char service_password[16];      // Пароль раздела «Сервис» в вебе; пусто — открыт (добавлено в конец)
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };

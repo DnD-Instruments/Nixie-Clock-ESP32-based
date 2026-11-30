@@ -11,6 +11,7 @@
 #include "runtime_counter.h"
 #include "net_manager.h"
 #include "event_log.h"
+#include "engineering_menu.h"
 #include "display/nixie_6_spi.h"
 #include "identity.h"
 #include "platform_profile.h"
@@ -78,6 +79,37 @@ void handleCommand(String command) {
     }
     if (lowerCommand.equals("log clear")) {
         eventLogClearErrors();
+        return;
+    }
+    // Пароль раздела «Сервис» — с учётом регистра (только по кабелю: веб эту команду не пропускает)
+    if (lowerCommand.equals("svc pass") || lowerCommand.startsWith("svc pass ")) {
+        String pw = command.length() > 9 ? command.substring(9) : String("");
+        pw.trim();
+        if (pw.length() >= sizeof(config.service_password)) {
+            Console.printf("ERR пароль до %u символов\n", static_cast<unsigned>(sizeof(config.service_password) - 1));
+            return;
+        }
+        strlcpy(config.service_password, pw.c_str(), sizeof(config.service_password));
+        saveConfig();
+        Console.println(pw.length() ? "[SVC] Пароль сервиса задан" : "[SVC] Пароль сервиса убран (раздел открыт)");
+        return;
+    }
+    if (engineeringServiceCommand(lowerCommand)) {
+        return;
+    }
+    // Прослушать мелодию будильника / остановить
+    if (lowerCommand.startsWith("al play ")) {
+        const int n = lowerCommand.substring(8).toInt();
+        if (n >= 1 && n <= 99 && audioPlayAlarmMelody(static_cast<uint8_t>(n))) {
+            Console.printf("Мелодия %d\n", n);
+        } else {
+            Console.println("ERR не удалось воспроизвести (звук выключен или нет файла)");
+        }
+        return;
+    }
+    if (lowerCommand.equals("al stop")) {
+        audioStopPlayback();
+        Console.println("Воспроизведение остановлено");
         return;
     }
     if (lowerCommand.equals("net")) {
