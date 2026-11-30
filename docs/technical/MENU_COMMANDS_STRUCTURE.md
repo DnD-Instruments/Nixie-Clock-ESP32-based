@@ -86,6 +86,7 @@
 - `wifi scan` — запустить сканирование доступных сетей
 - `wifi SSID PASSWORD` — сохранить данные основной сети WiFi
 - `wifi2 SSID PASSWORD` — сохранить данные резервной сети WiFi
+- `wifi N [PASSWORD]` / `wifi2 N [PASSWORD]` — выбрать сеть по номеру из последнего `wifi scan` (SSID подставится сам; для открытой сети пароль не нужен)
 - `set ntp1 <SERVER>` — задать первый NTP сервер
 - `set ntp2 <SERVER>` — задать второй NTP сервер
 - `set ntp3 <SERVER>` — задать третий NTP сервер
@@ -167,6 +168,7 @@
 │  ├─ wifi scan
 │  ├─ wifi SSID PASSWORD
 │  ├─ wifi2 SSID PASSWORD
+│  ├─ wifi N / wifi2 N [PASSWORD]
 │  ├─ set ntp1 <SERVER>
 │  ├─ set ntp2 <SERVER>
 │  └─ set ntp3 <SERVER>
