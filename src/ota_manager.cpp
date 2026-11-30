@@ -168,7 +168,8 @@ bool otaEnable(uint32_t windowMs) {
         return false;
     }
 
-    constexpr const char* kOtaHostname = "Clockio-OTA";
+    // Имя — то же, что у веб-интерфейса (mDNS): nixie-xxxx.local
+    const char* kOtaHostname = netHostname();
     constexpr uint16_t kOtaPort = 3232;
     ArduinoOTA.setHostname(kOtaHostname);
     ArduinoOTA.setPort(kOtaPort);
@@ -178,13 +179,17 @@ bool otaEnable(uint32_t windowMs) {
     ArduinoOTA.begin();
 
     g_otaEnabled = true;
-    g_windowDeadlineMs = millis() + windowMs;
+    g_windowDeadlineMs = windowMs ? millis() + windowMs : 0;   // 0 — без ограничения
     g_lastProgressMs = millis();
     g_lastProgressPercent = 0;
 
     Console.printf("\n[OTA] READY: %s IP: %s", kOtaHostname, WiFi.localIP().toString().c_str());
     Console.printf("\n[OTA] Port: %u", static_cast<unsigned>(kOtaPort));
-    Console.printf("\n[OTA] Окно обновления: %lu сек", static_cast<unsigned long>(windowMs / 1000UL));
+    if (windowMs) {
+        Console.printf("\n[OTA] Окно обновления: %lu сек", static_cast<unsigned long>(windowMs / 1000UL));
+    } else {
+        Console.print("\n[OTA] Открыто постоянно (пока есть сеть)");
+    }
     return true;
 #endif
 }
@@ -263,8 +268,18 @@ void otaDisable() {
     g_otaDisableInProgress = false;
 }
 
+// OTA открыта постоянно, пока есть сеть; ota off — выключить до ota on
+static bool g_otaAuto = true;
+
+void otaSetAuto(bool on) {
+    g_otaAuto = on;
+}
+
 void otaProcess() {
     if (!g_otaEnabled) {
+        if (g_otaAuto && netIsConnected() && !isSyncInProgress()) {
+            otaEnable(0);
+        }
         return;
     }
 

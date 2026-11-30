@@ -140,15 +140,18 @@ void handleCommand(String command) {
         Console.printf("[DISP][FX] Мягкая смена цифр: %ld мс\n", ms);
         return;
     }
+    // OTA открыта постоянно, пока есть сеть; ota off — выключить (до ota on)
     if (lowerCommand.startsWith("ota on")) {
-        if (otaEnable()) {
-            Console.println("\n[OTA] Режим обновления активирован");
+        otaSetAuto(true);
+        if (otaIsEnabled() || otaEnable(0)) {
+            Console.println("\n[OTA] Открыто постоянно");
         } else {
-            Console.println("\n[OTA] WiFi недоступен; OTA не активирован");
+            Console.println("\n[OTA] WiFi недоступен; OTA откроется при подключении");
         }
         return;
     }
     if (lowerCommand.startsWith("ota off")) {
+        otaSetAuto(false);
         otaDisable();
         return;
     }
