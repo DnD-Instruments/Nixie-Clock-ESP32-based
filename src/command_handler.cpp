@@ -3,7 +3,7 @@
 #include "time_utils.h"
 #include "alarm_handler.h"
 #include "hardware.h"
-#include "menu_manager.h"
+#include "menu/menu_manager.h"
 #include "engineering_menu.h"
 #include "ble_terminal.h"
 #include "ota_manager.h"

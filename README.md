@@ -1,41 +1,32 @@
-Текущая структура меню по команде `m` такая:
+# Прошивка часов на ESP32-S3
 
-- Вход в меню: команда `menu` / `m` в command_handler.cpp
-- Печать главного меню: `enterMenuMode()` в menu_manager.cpp
-- Обработка выбора главного меню: `handleMainMenu()` в menu_manager.cpp
+Общая прошивка семейства часов `801-810 - Nixie Clocks` (задумана как «ОС» для всех часов
+на этом контроллере: общее ядро времени, RTC, DST; различия — тип индикатора и набор модулей).
+Дом прошивки — изделие **801 SIX IN-12**. Правила версий, идентичности и совместимости — стандарт
+`{ standarts }` (VERSIONING, MEMORY_PROTECTION, COMPATIBILITY, CRYPTO).
 
-### Дерево меню (`m`)
+- Платформа: ESP32-S3 (16 MB), Arduino framework, PlatformIO.
+- Репозиторий: `DnD-Instruments/Nixie-Clock-ESP32-based` (приватный).
+- История изменений: [CHANGELOG.md](CHANGELOG.md).
 
-1. **Настройки времени и часовых поясов**  
-   Печать: menu_manager.cpp  
-   Команды внутри: время, sync, set UTC/local, auto sync, `tz list/tzl`, `tz auto/tza`, `tz manual/tzm`, `tz check/tzc` (menu_manager.cpp, menu_manager.cpp)  
-   Доп. интерактивный уровень: список зон через `listAvailableTimezones()` (timezone_manager.cpp), выбор номера зоны + `100` для ручного смещения (timezone_manager.cpp)
+## Структура
 
-2. **Управление звуком**  
-   Корень звукового меню: menu_manager.cpp  
-   Подменю:
-   - 2.1 Будильники (`printAlarmControlMenu`) — menu_manager.cpp
-   - 2.2 Настройка боя (`printSoundChimeMenu`, сейчас заглушка) — menu_manager.cpp
-   - 2.3 Доп. функции аудио (`printSoundExtraMenu`, сейчас заглушка) — menu_manager.cpp  
-   Переходы между этими подменю: menu_manager.cpp
+| Папка / файл | Что |
+| --- | --- |
+| `src/`, `include/` | исходники (подсистемы `display/`, `menu/`) |
+| `data/` | содержимое SPIFFS: звуки по умолчанию во внутренней памяти |
+| `audio/` | подготовка звуков для microSD: `sd_card/` (готовые WAV и `_source_mp3`), `convert_mp3_to_wav.py`, исходники звуков |
+| `boards/` | описание платы ESP32-S3 16 MB |
+| `scripts/` | скрипты сборки PlatformIO (OTA, заливка SPIFFS) |
+| `docs/` | документация; начать с [docs/README.md](docs/README.md) |
+| `_archive/` | устаревшее |
 
-3. **Настройки Wi‑Fi и NTP**  
-   Печать: menu_manager.cpp  
-   Без вложенных подменю (набор команд в одном уровне): menu_manager.cpp
+## Сборка
 
-4. **Управление дисплеем**  
-   Сейчас заглушка “в разработке”: menu_manager.cpp
+```
+pio run -e esp32s3_16mb          # сборка
+pio run -e esp32s3_16mb -t upload        # прошивка по USB
+pio run -e esp32s3_16mb_ota -t upload    # прошивка по OTA
+```
 
-5. **Информация о системе**  
-   Один уровень, вывод инфо: menu_manager.cpp  
-   Обработка: menu_manager.cpp
-
-6. **Конфигурация**  
-   Один уровень, + команда `default`: menu_manager.cpp
-
-### Навигация
-Общие команды навигации (`back/b`, `menu/m`, `out/o`) реализованы в `handleCommonMenuCommands()` и `printMappingMenuCommands()`:
-- menu_manager.cpp
-- menu_manager.cpp
-
-Если нужно, следующим шагом могу предложить новую целевую структуру (v2) и сразу разложить, что в какие уровни перенести.
+Подробнее — [docs/QUICKSTART.md](docs/QUICKSTART.md), [docs/ONBOARDING_AND_OTA.md](docs/ONBOARDING_AND_OTA.md).

@@ -10,7 +10,7 @@
 - [GPIO_PINOUT.md](GPIO_PINOUT.md) — распределение пинов ESP32-S3, запрещённые линии памяти и USB.
 - [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) — мастер-документ: общая архитектура, время, меню, будильники, ключевые файлы и точки расширения.
 - [ONBOARDING_AND_OTA.md](ONBOARDING_AND_OTA.md) — шаг за шагом: первая прошивка, UART и OTA обновления.
-- [../Data to load/MICROSD_AUDIO_LOADING_GUIDE.md](../Data%20to%20load/MICROSD_AUDIO_LOADING_GUIDE.md) — полное руководство по подготовке и загрузке аудио на microSD: ручной и автоматический сценарии.
+- [MICROSD_AUDIO_LOADING_GUIDE.md](MICROSD_AUDIO_LOADING_GUIDE.md) — полное руководство по подготовке и загрузке аудио на microSD: ручной и автоматический сценарии.
 
 ## Технические документы (в папке `technical/`)
 
@@ -50,6 +50,11 @@ docs/
 ├── SYSTEM_ARCHITECTURE.md      ← общая архитектура (для всех)
 ├── GPIO_PINOUT.md              ← распределение пинов (для разводки)
 ├── ONBOARDING_AND_OTA.md       ← первая прошивка и обновления (для всех)
+├── MICROSD_AUDIO_LOADING_GUIDE.md ← подготовка звуков для microSD
+├── SOUND_NAMING.md             ← имена звуковых файлов
+├── PLATFORM_PROFILE_NIXIE6_SPI.md ← профиль платформы Nixie 6 (SPI)
+├── DISPLAY_*.md                ← переходы дисплея и кнопки, план ШИМ
+├── TODO.md                     ← список доработок
 └── technical/                  ← детальные справочники
     ├── TIME_MANAGER.md         ← ядро времени
     ├── TIMEZONE_SYSTEM.md      ← часовые пояса и DST
@@ -58,7 +63,7 @@ docs/
     ├── ENGINEERING_MENU.md     ← инженерное меню
     ├── ALARM_SYSTEM.md         ← будильники
     ├── PLATFORM_CORE.md        ← ядро платформы
-    └── GPIO_PINOUT.md          ← копия для удобства в technical/
+    └── MENU_TREE.md            ← дерево меню (команда `m`)
 ```
 
 ## Рекомендованный порядок для документации `.docx`
@@ -79,6 +84,6 @@ docs/
 
 - **Основные документы** (`QUICKSTART.md`, `SYSTEM_ARCHITECTURE.md`, `GPIO_PINOUT.md`, `ONBOARDING_AND_OTA.md`) находятся в корне `docs/` для быстрого доступа.
 - **Технические документы** находятся в папке `technical/` и содержат глубокие справочники по отдельным подсистемам.
-- Файлы `README.md` (этот), `VERSIONING.md`, `PLATFORM_PROFILE_NIXIE6_SPI.md` и другие документы в корне относятся к проекту в целом, а не к документации архитектуры.
+- Версии прошивки ведутся по стандарту `{ standarts }` (VERSIONING.md); прежняя собственная схема — в `_archive/VERSIONING_old_scheme.md`. История изменений — [../CHANGELOG.md](../CHANGELOG.md).
 - Если будут добавлены новые подсистемные документы, добавьте их в папку `technical/` и обновите этот индекс.
 
