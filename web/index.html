@@ -99,6 +99,14 @@
   .login form { width: 100%; max-width: 360px; }
   [hidden] { display: none !important; }
   .net-item { cursor: pointer; }
+  .linkbtn { background: none; border: 0; color: var(--glow); padding: 6px 0; text-align: left; font-size: 15px; }
+  .mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .mini button { padding: 9px 4px; font-size: 13px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .logbox { font: 12px/1.4 ui-monospace, Consolas, monospace; background: #0c0a09; border-radius: 10px;
+            padding: 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; margin-top: 10px; }
+  button.danger { border-color: var(--bad); color: var(--bad); }
+  progress { width: 100%; accent-color: var(--glow); margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -119,6 +127,7 @@
     <div class="card">
       <div class="row"><span>Время UTC</span><b id="utc">…</b></div>
       <div class="row"><span>Источник времени</span><b id="src">…</b></div>
+      <div class="row"><span>Часовой пояс</span><b id="tzNow">…</b></div>
       <div class="row"><span>Синхронизация</span><b id="lastSync">…</b></div>
       <div class="row"><span>Будильник 1</span><b id="nextA1">…</b></div>
       <div class="row"><span>Будильник 2</span><b id="nextA2">…</b></div>
@@ -126,6 +135,48 @@
     <div class="btns">
       <button onclick="cmd('','sync')">Синхронизировать</button>
       <button onclick="cmd('','a')">Антиотравление</button>
+    </div>
+    <button style="margin-top:10px" onclick="openTime()">⚙ Время и часовой пояс</button>
+  </section>
+
+  <!-- ВРЕМЯ И ЧАСОВЫЕ ПОЯСА (=== НАСТРОЙКИ ВРЕМЕНИ И ЧАСОВЫХ ПОЯСОВ ===) -->
+  <section id="time">
+    <button class="linkbtn" onclick="show('home')">← Главная</button>
+    <h2>Часовой пояс</h2>
+    <div class="card">
+      <div class="row"><span>Сейчас</span><b id="tzCur">…</b></div>
+      <input id="tzFilter" placeholder="Поиск: город или пояс" oninput="fillTz()" style="margin-top:8px">
+      <select id="tzSel" size="6" style="margin-top:8px"></select>
+      <button class="primary" style="margin-top:10px" onclick="applyTz()">Применить пояс</button>
+      <div class="row"><span>Автоопределение пояса</span><label class="toggle"><input type="checkbox" id="tzAuto" onchange="cmd('time',this.checked?'tza':'tzm')"><b></b></label></div>
+    </div>
+    <h2>Ручной пояс</h2>
+    <div class="card">
+      <div class="row"><span>Смещение от UTC, ч</span><input type="number" id="mStd" min="-12" max="14" style="width:90px" value="0"></div>
+      <div class="row"><span>Летнее время</span><label class="toggle"><input type="checkbox" id="mDstOn" onchange="mRules.hidden=!this.checked"><b></b></label></div>
+      <div id="mRules" hidden>
+        <div class="row"><span>Добавка летом, ч</span><input type="number" id="mAdd" min="1" max="2" style="width:90px" value="1"></div>
+        <div class="row"><span>Правила</span><select id="mEu" style="width:auto" onchange="mCustom.hidden=this.value==='eu'">
+          <option value="eu">европейские</option><option value="custom">свои</option></select></div>
+        <div id="mCustom" hidden>
+          <div class="hint">Начало и конец: месяц (1–12), неделя (1–4, 5 — последняя), день (0 — вс … 6 — сб), час.</div>
+          <div class="grid2" style="margin-top:6px"><input id="r0" placeholder="мес" value="3"><input id="r1" placeholder="нед" value="5">
+            <input id="r2" placeholder="день" value="0"><input id="r3" placeholder="час" value="2">
+            <input id="r4" placeholder="мес" value="10"><input id="r5" placeholder="нед" value="5">
+            <input id="r6" placeholder="день" value="0"><input id="r7" placeholder="час" value="3"></div>
+        </div>
+      </div>
+      <button style="margin-top:10px" onclick="applyManual()">Применить ручной пояс</button>
+    </div>
+    <h2>Время</h2>
+    <div class="card">
+      <div class="row"><span>Автосинхронизация (NTP)</span><label class="toggle"><input type="checkbox" id="autoSync" onchange="cmd('time',this.checked?'ase':'asd')"><b></b></label></div>
+      <div class="grid2" style="margin-top:8px"><input type="time" id="setT" step="1"><input type="date" id="setD"></div>
+      <div class="btns" style="margin-top:8px">
+        <button onclick="setLocal()">Установить местное</button>
+        <button onclick="phoneTime()">Время телефона</button>
+      </div>
+      <button style="margin-top:8px" onclick="cmd('','sync')">Синхронизировать сейчас</button>
     </div>
   </section>
 
@@ -168,13 +219,16 @@
       <div class="row"><span>Режим</span><select id="a1mode" style="width:auto" onchange="cmd('alarms','a1m '+this.value)">
         <option value="daily">Ежедневно</option><option value="once">Один раз</option></select></div>
       <div class="row"><span>Мелодия №</span><input type="number" id="a1mel" min="1" max="99" style="width:90px" onchange="cmd('alarms','a1s '+this.value)"></div>
+      <div class="btns"><button onclick="cmd('','al play '+a1mel.value)">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
     <h2>Будильник 2</h2>
     <div class="card">
       <div class="row"><input type="time" id="a2t" onchange="cmd('alarms','sal2 '+this.value)">
         <label class="toggle"><input type="checkbox" id="a2on" onchange="cmd('alarms','al 2 '+(this.checked?'on':'off'))"><b></b></label></div>
       <div class="days" id="a2days"></div>
+      <div class="mini"><button onclick="cmd('alarms','a2l workdays')">Будни</button><button onclick="cmd('alarms','a2l weekends')">Выходные</button><button onclick="cmd('alarms','a2l all')">Все дни</button></div>
       <div class="row"><span>Мелодия №</span><input type="number" id="a2mel" min="1" max="99" style="width:90px" onchange="cmd('alarms','a2s '+this.value)"></div>
+      <div class="btns"><button onclick="cmd('','al play '+a2mel.value)">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
   </section>
 
@@ -188,6 +242,7 @@
       <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value)">
         <option value="1">часовой</option><option value="2">получасовой</option><option value="4">четвертной</option><option value="0">выкл</option></select></div>
       <div class="row"><span>Часы боя</span><input id="bta" style="width:110px" placeholder="08-22" onchange="cmd('display','bta '+this.value)"></div>
+      <div class="row"><span>Приветствие при включении</span><label class="toggle"><input type="checkbox" id="startSnd" onchange="cmd('display','start_sound '+(this.checked?'on':'off'))"><b></b></label></div>
     </div>
     <h2>Дисплей</h2>
     <div class="card">
@@ -196,12 +251,28 @@
       <div class="row"><span>Автояркость</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
       <div class="row"><span>Будни</span><input id="daw" style="width:160px" placeholder="07-09 18-23" onchange="cmd('display','daw '+this.value)"></div>
       <div class="row"><span>Выходные</span><input id="dah" style="width:160px" placeholder="09-23" onchange="cmd('display','dah '+this.value)"></div>
+      <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
+      <div class="row"><span>Пороги датчика света</span><b id="brTh">—</b></div>
+      <div class="btns"><button onclick="cmd('display','mbe')">Запомнить как макс.</button><button onclick="cmd('display','sbe')">Запомнить как мин.</button></div>
     </div>
   </section>
 
   <!-- ОБ УСТРОЙСТВЕ -->
   <section id="about">
     <div class="card" id="devCard"></div>
+    <h2>Обновление прошивки</h2>
+    <div class="card">
+      <input type="file" id="fwFile" accept=".bin">
+      <button class="primary" style="margin-top:10px" onclick="upload()">Загрузить и проверить</button>
+      <progress id="fwProg" value="0" max="100" hidden></progress>
+      <div class="hint" id="fwMsg">Образ проверяется до перезагрузки: изделие, плата, версия не ниже текущей. Брать файл без «factory» из releases.</div>
+    </div>
+    <h2>Журнал</h2>
+    <div class="card">
+      <div class="mini"><button onclick="showLog('log')">Последнее</button><button onclick="showLog('log err')">Ошибки</button><button onclick="if(confirm('Очистить журнал ошибок?'))showLog('log clear')">Очистить</button></div>
+      <div class="logbox" id="logBox" hidden></div>
+    </div>
+    <div class="btns" style="margin:14px 0"><button onclick="show('service')">🔧 Сервис</button><button class="danger" onclick="if(confirm('Перезагрузить часы?'))cmd('','reset')">Перезагрузить</button></div>
     <h2>Консоль</h2>
     <div class="card">
       <div class="console" id="con"></div>
@@ -210,6 +281,42 @@
         <button style="width:auto">⏎</button>
       </form>
       <div class="hint">Те же команды, что в терминале. Инженерное меню и запись идентичности — только по кабелю.</div>
+    </div>
+  </section>
+  <!-- СЕРВИС -->
+  <section id="service">
+    <button class="linkbtn" onclick="show('about')">← Устройство</button>
+    <div class="card" id="svcLogin" hidden>
+      <h2 style="margin-top:0">Раздел «Сервис»</h2>
+      <input type="password" id="svcPw" placeholder="Сервисный пароль">
+      <button class="primary" style="margin-top:10px" onclick="svcLogin()">Войти</button>
+      <div class="hint" id="svcErr"></div>
+    </div>
+    <div id="svcBody">
+      <h2>Модули (макет)</h2>
+      <div class="card" id="modCard">
+        <div class="row"><span>Звук и будильник</span><label class="toggle"><input type="checkbox" id="mAudio" onchange="cmd('','svc audio '+(this.checked?1:0))"><b></b></label></div>
+        <div class="row"><span>Датчик движения (IR)</span><label class="toggle"><input type="checkbox" id="mIr" onchange="cmd('','svc ir '+(this.checked?1:0))"><b></b></label></div>
+        <div class="row"><span>Управление</span><select id="mUi" style="width:auto" onchange="cmd('','svc ui '+this.value)">
+          <option value="1">кнопка</option><option value="2">энкодер</option><option value="3">энкодер + кнопка</option></select></div>
+        <div class="hint" id="modHint"></div>
+      </div>
+      <h2>Тест звука</h2>
+      <div class="card"><div class="grid2">
+        <button onclick="cmd('','svc test sd')">microSD</button><button onclick="cmd('','svc test flash')">Внутр. память</button>
+        <button onclick="cmd('','svc test tone')">Тон 880 Гц</button><button onclick="cmd('','svc test stop')">Стоп</button></div></div>
+      <h2>Сервис и моточасы</h2>
+      <div class="card">
+        <div class="row"><span>Моточасы</span><b id="svcRun">—</b></div>
+        <div class="row"><span>Последний сервис</span><b id="svcDate">—</b></div>
+        <div class="btns"><button onclick="if(confirm('Отметить проведение сервиса сегодня?'))cmd('','svc service')">Провести сервис</button>
+          <button class="danger" onclick="if(confirm('Сбросить ВСЕ счётчики? Это необратимо.'))cmd('','svc counters reset')">Сбросить счётчики</button></div>
+      </div>
+      <h2>Роли (профили) прошивки</h2>
+      <div class="card"><button onclick="showProfiles()">Показать таблицу</button><div class="logbox" id="profBox" hidden></div></div>
+      <h2>Настройки</h2>
+      <div class="card"><button class="danger" onclick="if(confirm('Сбросить все настройки к заводским? WiFi, будильники и звук вернутся к умолчаниям. Идентичность и моточасы не изменятся.'))cmd('','svc default')">Сбросить настройки к заводским</button>
+        <div class="hint">Пароль раздела задаётся по кабелю: svc pass &lt;пароль&gt;.</div></div>
     </div>
   </section>
 </main>
@@ -323,6 +430,10 @@ function render() {
   const off = s.time.offset >= 0 ? '+' + s.time.offset : s.time.offset;
   $('date').textContent = WD[s.time.wday] + ', ' + s.time.date + ' · ' + s.time.tz + ' (UTC' + off + (s.time.dst ? ', летнее' : '') + ')';
   $('src').textContent = s.time.source === 'DS3231' ? 'DS3231' + (s.time.autoSync ? ' + NTP' : '') : 'внутренние часы ESP32';
+  const tzTxt = s.time.manual ? 'ручной, UTC' + (s.time.mStd >= 0 ? '+' : '') + s.time.mStd + (s.time.mDst !== s.time.mStd ? ' (летом ' + (s.time.mDst >= 0 ? '+' : '') + s.time.mDst + ')' : '')
+                              : s.time.tz + (s.time.autoTz ? ' · авто' : '');
+  $('tzNow').textContent = tzTxt; $('tzCur').textContent = tzTxt;
+  $('tzAuto').checked = s.time.autoTz; $('autoSync').checked = s.time.autoSync;
   $('lastSync').textContent = s.time.syncing ? 'идёт…' : s.time.lastSync ? new Date(s.time.lastSync * 1000).toLocaleString('ru-RU') : 'не было';
   const a = s.alarms;
   $('nextA1').textContent = a[0].on ? hm(a[0]) + (a[0].once ? ' (один раз)' : ' (ежедневно)') : 'выкл';
@@ -344,6 +455,8 @@ function render() {
   setIf('bph', s.sound.bph); setIf('bta', pad(s.sound.bellFrom) + '-' + pad(s.sound.bellTo));
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   $('bc').checked = s.display.autoBright;
+  $('startSnd').checked = s.sound.startup;
+  $('brTh').textContent = s.display.brMin + ' … ' + s.display.brMax;
   const iv = (x) => pad(x[0]) + '-' + pad(x[1]) + (x[2] || x[3] ? ' ' + pad(x[2]) + '-' + pad(x[3]) : '');
   setIf('daw', iv(s.display.workdays)); setIf('dah', iv(s.display.holidays));
   // устройство
@@ -354,7 +467,16 @@ function render() {
     ['Моточасы', Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60)],
     ['Последний сервис', d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан'],
     ['Включений', d.boots], ['Работает', Math.floor(d.uptime / 3600) + ' ч ' + Math.floor(d.uptime / 60) % 60 + ' мин'],
-    ['Свободная память', Math.round(d.heap / 1024) + ' КБ']];
+    ['Свободная память', Math.round(d.heap / 1024) + ' КБ'],
+    ['Температура ESP32 / DS3231', (d.tEsp ? d.tEsp.toFixed(1) : '—') + ' / ' + (d.tRtc > -100 ? d.tRtc.toFixed(1) : '—') + ' °C'],
+    ['Раздел прошивки', d.part]];
+  // сервис
+  $('svcLogin').hidden = s.serviceOpen; $('svcBody').hidden = !s.serviceOpen;
+  $('mAudio').checked = d.audioMod; $('mIr').checked = d.irMod; setIf('mUi', d.ui);
+  $('modCard').style.opacity = d.modules ? 1 : .45;
+  $('modHint').textContent = d.modules ? '' : 'На печатной плате набор модулей задан профилем.';
+  $('svcRun').textContent = Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60);
+  $('svcDate').textContent = d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан';
   $('devCard').innerHTML = rows.map(r => '<div class="row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
 }
 function renderDays(mask) {
@@ -397,6 +519,58 @@ async function saveNtp() {
 }
 async function runConsole(e) {
   e.preventDefault(); const c = $('conIn').value.trim(); if (!c) return; $('conIn').value = ''; await cmd('', c);
+}
+
+// ---------- время и пояса
+let tzList = [];
+async function openTime() {
+  show('time');
+  if (!tzList.length) {
+    const r = await api('/api/cmd', {menu: 'time', cmd: 'tz presets'});
+    tzList = (r.out || '').split('\n').filter(l => l.startsWith('TZ ')).map(l => {
+      const p = l.split(' '); return {name: p[2], std: +p[3], dst: +p[4], title: p.slice(5).join(' ')};
+    });
+    fillTz();
+  }
+  const now = new Date(); setT.value = now.toTimeString().slice(0, 8); setD.value = now.toISOString().slice(0, 10);
+}
+function fillTz() {
+  const f = $('tzFilter').value.toLowerCase(), sel = $('tzSel'); sel.innerHTML = '';
+  tzList.filter(z => !f || (z.title + ' ' + z.name).toLowerCase().includes(f)).forEach(z => {
+    const o = document.createElement('option'); o.value = z.name;
+    o.textContent = z.title + ' · UTC' + (z.std >= 0 ? '+' : '') + z.std + (z.dst !== z.std ? '/' + (z.dst >= 0 ? '+' : '') + z.dst : '');
+    if (S && z.name === S.time.tz) o.selected = true; sel.appendChild(o);
+  });
+}
+function applyTz() { const v = $('tzSel').value; if (v) cmd('time', 'tz set ' + v); }
+function applyManual() {
+  let c = 'tz offset ' + (+mStd.value >= 0 ? '+' : '') + (+mStd.value);
+  if (mDstOn.checked) { c += ' dst ' + (+mAdd.value); if (mEu.value === 'custom') c += ' ' + [0,1,2,3,4,5,6,7].map(i => +$('r' + i).value).join(' '); }
+  cmd('time', c);
+}
+async function setLocal() {
+  const t = setT.value.length === 5 ? setT.value + ':00' : setT.value, d = setD.value.split('-');
+  await cmd('time', 'sld ' + d[2] + '.' + d[1] + '.' + d[0].slice(2)); await cmd('time', 'slt ' + t);
+}
+function phoneTime() { const n = new Date(); setT.value = n.toTimeString().slice(0, 8); setD.value = n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate()); setLocal(); }
+
+// ---------- журнал, роли, сервис, обновление
+async function showLog(c) { const r = await api('/api/cmd', {menu: '', cmd: c}); const b = $('logBox'); b.hidden = false; b.textContent = (r.out || '').trim(); b.scrollTop = b.scrollHeight; }
+async function showProfiles() { const r = await api('/api/cmd', {menu: '', cmd: 'svc profiles'}); const b = $('profBox'); b.hidden = false; b.textContent = (r.out || '').trim(); }
+async function svcLogin() {
+  const r = await fetch('/api/service/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: svcPw.value})});
+  if (r.ok) { svcErr.textContent = ''; refresh(); } else svcErr.textContent = 'Неверный пароль';
+}
+function upload() {
+  const f = fwFile.files[0]; if (!f) { toast('Выберите файл .bin', true); return; }
+  if (/factory/i.test(f.name)) { toast('Нужен образ приложения, не factory', true); return; }
+  const x = new XMLHttpRequest(), fd = new FormData(); fd.append('fw', f, f.name);
+  fwProg.hidden = false; fwMsg.textContent = 'Загрузка…';
+  x.upload.onprogress = e => { if (e.lengthComputable) fwProg.value = e.loaded * 100 / e.total; };
+  x.onload = () => { try { const r = JSON.parse(x.responseText); fwMsg.textContent = r.out; toast(r.out, !r.ok);
+      if (r.ok) setTimeout(() => location.reload(), 15000); } catch (e) { fwMsg.textContent = 'Ошибка: ' + x.status; } };
+  x.onerror = () => { fwMsg.textContent = 'Связь прервана'; };
+  x.open('POST', '/api/update'); x.send(fd);
 }
 
 // ---------- навигация
