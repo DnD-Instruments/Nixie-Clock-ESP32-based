@@ -157,7 +157,9 @@ void handleCommand(String command) {
     }
     if (lowerCommand.startsWith("ota status")) {
         if (otaIsEnabled()) {
-            Console.printf("[OTA] ON, окно: %lu сек\n", static_cast<unsigned long>(otaSecondsLeft()));
+            const uint32_t left = otaSecondsLeft();
+            if (left) Console.printf("[OTA] ON, окно: %lu сек\n", static_cast<unsigned long>(left));
+            else Console.println(otaIsBusy() ? "[OTA] ON, идёт приём прошивки" : "[OTA] ON, открыто постоянно");
         } else {
             Console.println("[OTA] OFF");
         }
@@ -198,8 +200,8 @@ void handleCommand(String command) {
         enterEngineeringMenu();
     }
     else if (command.equals("sync")) {
-        if (otaIsEnabled()) {
-            Console.println("[SYNC] Заблокировано: OTA активен");
+        if (otaIsBusy()) {
+            Console.println("[SYNC] Отложено: идёт приём прошивки по OTA");
             return;
         }
         syncTimeAsync(true);

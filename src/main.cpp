@@ -788,7 +788,7 @@ void processSecondTick() {
     
     // Синхронизация
     static uint8_t lastSyncHour = 255;
-    if (!otaIsEnabled() && (local_tm_info.tm_hour == 3 || local_tm_info.tm_hour == 15) && local_tm_info.tm_min == 5) {
+    if (!otaIsBusy() && (local_tm_info.tm_hour == 3 || local_tm_info.tm_hour == 15) && local_tm_info.tm_min == 5) {
         if (local_tm_info.tm_hour != lastSyncHour) {
             syncTimeAsync();
             lastSyncHour = local_tm_info.tm_hour;
