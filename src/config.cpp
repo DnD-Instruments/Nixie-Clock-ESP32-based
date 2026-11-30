@@ -327,6 +327,8 @@ void updateNTPServer(uint8_t index, const char* server) {
 }
 
 void setDefaultConfig() {
+  // Серийный номер и аппаратная конфигурация больше не часть пользовательских настроек:
+  // UNIT_SERIAL — в записи идентичности (identity.cpp), тип часов и разводка — из профиля.
   char saved_serial[sizeof(config.serial_number)];
   strlcpy(saved_serial, config.serial_number, sizeof(saved_serial));
 
@@ -378,12 +380,9 @@ void setDefaultConfig() {
     // Дополнительные настройки
     config.time_config.manual_time_set = false;
     
-    // Системные (серийный номер не сбрасываем)
-    if (saved_serial[0] != '\0') {
-      strlcpy(config.serial_number, saved_serial, sizeof(config.serial_number));
-    } else {
-      strlcpy(config.serial_number, "NC111115861", sizeof(config.serial_number));
-    }
+    // [legacy] прежний серийник из настроек — только сохраняем как было, не используется.
+    // Заводского «зашитого» серийника больше нет (CRYPTO §4.1: UNIT_SERIAL пишется при производстве).
+    strlcpy(config.serial_number, saved_serial, sizeof(config.serial_number));
 
     // Тип часов и количество разрядов (не сбрасываем)
     if (saved_clock_type <= CLOCK_TYPE_MECH_PEND) {

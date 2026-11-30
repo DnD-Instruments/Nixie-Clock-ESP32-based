@@ -150,7 +150,20 @@ void printInfoMenu() {
     Serial.println("\n=== Системная информация ===\n");
     Serial.printf("Версия ПО: %s\n", FW_VERSION_STR);
     Serial.printf("Сборка: %s\n", FW_VERSION_FULL);
-    Serial.printf("Серийный номер устройства: %s\n", config.serial_number);
+    {
+        // Идентичность — человеку сокращённо (VERSIONING §6)
+        const DeviceIdentity& id = identityGet();
+        char hw[16];
+        char mech[16];
+        identityFormatHw(id.hw_revision, hw, sizeof(hw));
+        identityFormatMech(id.mech_revision, mech, sizeof(mech));
+        const VariantBinding* b = platformGetBinding();
+        Serial.printf("Изделие: %03u, плата %s, механика %s\n",
+                      static_cast<unsigned>(id.product_id), hw, mech);
+        Serial.printf("Серийный номер (PIN): %s\n", id.unit_serial[0] ? id.unit_serial : "нет (макет/образец)");
+        Serial.printf("Профиль: %s; идентичность: %s\n",
+                      b ? b->profile : "НЕ НАЙДЕН - безопасный режим", identityStateName(identityState()));
+    }
 
     char lastServiceDate[24];
     char totalHm[32];

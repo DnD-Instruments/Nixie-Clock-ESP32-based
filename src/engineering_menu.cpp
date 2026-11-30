@@ -8,15 +8,15 @@
 #include "audio_task.h"
 #include "runtime_counter.h"
 #include "display/nixie_6_spi.h"
+#include "identity.h"
 
 extern bool printEnabled;
 
 enum EngineeringSubMenu {
     ENG_SUBMENU_NONE = 0,
-    ENG_SUBMENU_SERIAL,
+    ENG_SUBMENU_IDENTITY,
     ENG_SUBMENU_HARDWARE,
     ENG_SUBMENU_TESTING,
-    ENG_SUBMENU_NIX6_OUTPUT,
     ENG_SUBMENU_COUNTERS
 };
 
@@ -82,21 +82,42 @@ static bool handleEngineeringSubmenuNavigation(const String &command) {
     return false;
 }
 
-static void printSerialNumberMenu() {
-    Serial.println("\n=== СМЕНА СЕРИЙНОГО НОМЕРА ===");
-    Serial.printf("\nТекущий серийный номер: %s\n\n", config.serial_number);
-    Serial.println("Для изменения введите новые 11 символов");
+static void printIdentityMenu() {
+    const DeviceIdentity& id = identityGet();
+    char hw[16];
+    char mech[16];
+    identityFormatHw(id.hw_revision, hw, sizeof(hw));
+    identityFormatMech(id.mech_revision, mech, sizeof(mech));
+    const VariantBinding* b = platformGetBinding();
+
+    Serial.println("\n=== ИДЕНТИЧНОСТЬ УСТРОЙСТВА ===");
+    Serial.printf("\nСостояние: %s", identityStateName(identityState()));
+    Serial.printf("\nИзделие (PRODUCT_ID): %03u (0x%04X)", static_cast<unsigned>(id.product_id), id.product_id);
+    Serial.printf("\nПлата (HW_REVISION): %s (0x%04X)", hw, id.hw_revision);
+    Serial.printf("\nМеханика (MECH_REVISION): %s (0x%04X)", mech, id.mech_revision);
+    Serial.printf("\nКриптосхема: %u", static_cast<unsigned>(id.crypto_scheme));
+    Serial.printf("\nСерийный номер (PIN): %s", id.unit_serial[0] ? id.unit_serial : "нет (макет/образец)");
+    Serial.printf("\nПрофиль: %s\n", b ? b->profile : "НЕ НАЙДЕН - безопасный режим");
+
+    Serial.println("\nЗапись (однократно при производстве):");
+    Serial.println("  set <изделие> <плата> <механика> [PIN]   например: set 801 0.1 1.1");
+    Serial.println("  unlock                                   разрешить перезапись (на одну запись)");
+    Serial.println("После записи устройство перезагрузится, чтобы применить профиль.");
     printEngineeringSubmenuNavigation();
     Serial.print("> ");
 }
 
 static void printHardwareMenu() {
+    const VariantBinding* b = platformGetBinding();
+    const bool configurable = (b == nullptr) || b->modules_configurable;
+
     Serial.println("\n=== НАСТРОЙКИ ЖЕЛЕЗА ===\n");
-    Serial.println("ВНИМАНИЕ! Изменение параметров влияет на работоспособность устройства.");
+    Serial.println("Тип часов и разводка выходов задаются профилем изделия (меню 1 - Идентичность).");
 
     Serial.print("\n╔═══════════════════════════════════════════════════════");
     Serial.print("\n║                ТЕКУЩИЕ ПАРАМЕТРЫ ЖЕЛЕЗА");
     Serial.print("\n╠═══════════════════════════════════════════════════════");
+    Serial.printf("\n║ Профиль: %s", b ? b->profile : "не найден (безопасный режим)");
     Serial.printf("\n║ Тип часов: %s", getClockTypeName(config.clock_type));
     Serial.printf("\n║ Разрядов: %d", config.clock_digits);
     if (config.clock_type == CLOCK_TYPE_NIXIE && config.clock_digits == 6) {
@@ -113,16 +134,15 @@ static void printHardwareMenu() {
         Serial.printf("\n║ Мягкая смена цифр: Недоступно");
     }
     Serial.print("\n╚═══════════════════════════════════════════════════════\n\n");
-    
-    Serial.println("1  Nix <кол-во>  - Nixie clock (1,2,4,6 разрядов)");
-    Serial.println("2  Nix hand      - Наручные nixie (2 разряда)");
-    Serial.println("3  Cycl          - Cyclotron (4 разряда вечный календарь)");
-    Serial.println("4  Vert          - Вертикальная механика (столбиковая ролик-рейка)");
-    Serial.println("5  Mech pend     - Маятниковая механика\n");
 
-    Serial.println("6  audio <1/0>   - Наличие аудиоподсистемы (I2S/SD) и всех ф-й звука");
-    Serial.println("7  <1/2/3>       - button / enc / enc+button");
-    Serial.println("8  IR <1/0>      - Наличие датчика движения");
+    if (configurable) {
+        Serial.println("Набор модулей (макет - модули подключаются по факту сборки):");
+        Serial.println("6  audio <1/0>   - Наличие аудиоподсистемы (I2S/SD) и всех ф-й звука");
+        Serial.println("7  <1/2/3>       - button / enc / enc+button");
+        Serial.println("8  IR <1/0>      - Наличие датчика движения");
+    } else {
+        Serial.println("Набор модулей задан платой (профиль) и не меняется.");
+    }
     Serial.println("9  Light sens cal- Калибровка датчика освещения");
     Serial.println("10 disp fx on|off- эффект мягкой смены цифр (только NIXIE clock)");
     printEngineeringSubmenuNavigation();
@@ -135,19 +155,6 @@ static void printTestingMenu() {
     Serial.println("2  Воспроизведение звука. Источник: внутренняя память");
     Serial.println("3  Воспроизведение тонального звука (880Hz)");
     Serial.println("4  Остановить воспроизведение");
-    printEngineeringSubmenuNavigation();
-    Serial.print("> ");
-}
-
-static void printNix6OutputMenu() {
-    Serial.println("\n=== NIX 6: ПОРЯДОК ВЫВОДА ===");
-    Serial.println("\nВыберите порядок вывода разрядов и порядок вывода бит:\n");
-    Serial.println("1  Стандартный порядок вывода: ЧАС-МИН-СЕК-СЛУЖ. Прямые биты (без инверсии)");
-    Serial.println("   Драйвер: HV5555 (или аналог), 6 разрядов, побитный вывод информации");
-    Serial.println("2  Обратный порядок вывода + инверсия битов. Вывод по нибблам;");
-    Serial.println("   Этот вариант стоит выбрать для первого экземпляра часов,");
-    Serial.println("   где порядок вывода: СЕК-МИН-ЧАС-СЛУЖ и все биты в нибблах инвертированы.");
-    Serial.println("   Драйвер: 74HC595 + 6 К155ИД1");
     printEngineeringSubmenuNavigation();
     Serial.print("> ");
 }
@@ -215,26 +222,71 @@ static void printCountersMenu() {
     Serial.print("> ");
 }
 
-static bool handleSerialNumberMenu(const String &command) {
+static bool handleIdentityMenu(const String &command) {
     if (handleEngineeringSubmenuNavigation(command)) return true;
 
-    String serial = command;
-    serial.trim();
+    String cmd = command;
+    cmd.trim();
+    String lower = cmd;
+    lower.toLowerCase();
 
-    if (serial.length() != 11) {
-        Serial.println("\n[SERIAL] Ошибка: серийный номер должен быть длиной ровно 11 символов");
-        printSerialNumberMenu();
+    if (lower.equals("help") || lower.equals("?")) {
+        printIdentityMenu();
         return true;
     }
 
-    strlcpy(config.serial_number, serial.c_str(), sizeof(config.serial_number));
-    saveConfig();
+    if (lower.equals("unlock")) {
+        identityUnlock();
+        Serial.println("\n[ID] Перезапись разрешена на одну команду set");
+        Serial.print("> ");
+        return true;
+    }
 
-    Serial.println("\n[SERIAL] Серийный номер изменён.");
-    Serial.printf("[SERIAL] Текущий серийный номер: %s\n", config.serial_number);
+    if (lower.startsWith("set ")) {
+        // set <изделие> <плата> <механика> [PIN]
+        String args[4];
+        int n = 0;
+        String rest = cmd.substring(4);
+        rest.trim();
+        while (rest.length() > 0 && n < 4) {
+            const int sp = rest.indexOf(' ');
+            args[n++] = (sp < 0) ? rest : rest.substring(0, sp);
+            rest = (sp < 0) ? String("") : rest.substring(sp + 1);
+            rest.trim();
+        }
 
-    engineeringSubMenu = ENG_SUBMENU_NONE;
-    printEngineeringMenu();
+        DeviceIdentity id = identityGet();
+        if (n < 3 || rest.length() > 0 ||
+            !identityParseProductId(args[0], id.product_id) ||
+            !identityParseRevision(args[1], id.hw_revision) ||
+            !identityParseRevision(args[2], id.mech_revision)) {
+            Serial.println("\n[ID] Ошибка формата. Пример: set 801 0.1 1.1 [PIN]");
+            Serial.print("> ");
+            return true;
+        }
+        String pin = (n == 4) ? args[3] : String("");
+        pin.toUpperCase();
+        if (!identityValidateSerial(pin)) {
+            Serial.println("\n[ID] Ошибка: PIN - символы 0-9 и A-Z без I, O, Q (SERIAL_NUMBERS 1)");
+            Serial.print("> ");
+            return true;
+        }
+        strlcpy(id.unit_serial, pin.c_str(), sizeof(id.unit_serial));
+        id.crypto_scheme = CFG_CRYPTO_SCHEME_DEFAULT;
+
+        if (!identityWrite(id)) {
+            Serial.println("\n[ID] Запись отклонена (идентичность уже записана - нужен unlock) или ошибка NVS");
+            Serial.print("> ");
+            return true;
+        }
+        Serial.println("\n[ID] Идентичность записана. Перезагрузка для применения профиля...");
+        delay(300);
+        ESP.restart();
+        return true;
+    }
+
+    Serial.println("Неизвестная команда. Введите 'help' для списка");
+    Serial.print("> ");
     return true;
 }
 
@@ -250,77 +302,17 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.startsWith("1 ")) {
-        cmd = String("nix ") + cmd.substring(2);
-        cmd.trim();
-    }
-
-    if (cmd.equals("2")) cmd = "nix hand";
-    else if (cmd.equals("3")) cmd = "cycl";
-    else if (cmd.equals("4")) cmd = "vert";
-    else if (cmd.equals("5")) cmd = "mech pend";
-
-    if (cmd.startsWith("nix")) {
-        String arg = cmd.substring(3);
-        arg.trim();
-
-        if (arg.equals("hand")) {
-            config.clock_type = CLOCK_TYPE_NIXIE_HAND;
-            config.clock_digits = 2;
-            saveConfig();
-            Serial.println("\n[TYPE] Установлен тип: Nixie hand (2 разряда)");
+    // Модули переключаются только на макете (или без профиля - для диагностики).
+    {
+        const VariantBinding* b = platformGetBinding();
+        const bool moduleCmd = cmd.startsWith("6 ") || cmd.startsWith("7 ") || cmd.startsWith("8 ") ||
+                               cmd.startsWith("audio") || cmd.startsWith("ir ") ||
+                               cmd.equals("button") || cmd.equals("enc") || cmd.equals("enc+button");
+        if (moduleCmd && b != nullptr && !b->modules_configurable) {
+            Serial.println("\n[HW] Набор модулей задан платой (профиль) и не меняется");
             Serial.print("> ");
             return true;
         }
-
-        if (arg.length() == 0) {
-            Serial.println("\n[TYPE] Ошибка: укажите количество разрядов (1,2,4,6)");
-            Serial.print("> ");
-            return true;
-        }
-
-        int digits = arg.toInt();
-        if (digits == 1 || digits == 2 || digits == 4 || digits == 6) {
-            if (digits == 6) {
-                engineeringSubMenu = ENG_SUBMENU_NIX6_OUTPUT;
-                printNix6OutputMenu();
-                return true;
-            }
-
-            config.clock_type = CLOCK_TYPE_NIXIE;
-            config.clock_digits = static_cast<uint8_t>(digits);
-            saveConfig();
-            Serial.printf("\n[TYPE] Установлен тип: Nixie, разрядов: %d\n", digits);
-        } else {
-            Serial.println("\n[TYPE] Ошибка: допустимы разряды 1, 2, 4 или 6");
-        }
-        Serial.print("> ");
-        return true;
-    }
-
-    if (cmd.equals("cycl")) {
-        config.clock_type = CLOCK_TYPE_CYCLOTRON;
-        config.clock_digits = 4;
-        saveConfig();
-        Serial.println("\n[TYPE] Установлен тип: Cyclotron (4 разряда)");
-        Serial.print("> ");
-        return true;
-    }
-
-    if (cmd.equals("vert")) {
-        config.clock_type = CLOCK_TYPE_VERTICAL;
-        saveConfig();
-        Serial.println("\n[TYPE] Установлен тип: Vertical");
-        Serial.print("> ");
-        return true;
-    }
-
-    if (cmd.equals("mech pend")) {
-        config.clock_type = CLOCK_TYPE_MECH_PEND;
-        saveConfig();
-        Serial.println("\n[TYPE] Установлен тип: Mech pend");
-        Serial.print("> ");
-        return true;
     }
 
     if (cmd.equals("6 1") || cmd.equals("audio 1")) {
@@ -569,35 +561,6 @@ static bool handleTestingMenu(const String &command) {
     return true;
 }
 
-static bool handleNix6OutputMenu(const String &command) {
-    if (handleEngineeringSubmenuNavigation(command)) return true;
-
-    String cmd = command;
-    cmd.trim();
-    cmd.toLowerCase();
-
-    if (cmd.equals("help") || cmd.equals("?")) {
-        printNix6OutputMenu();
-        return true;
-    }
-
-    if (cmd.equals("1") || cmd.equals("2")) {
-        config.clock_type = CLOCK_TYPE_NIXIE;
-        config.clock_digits = 6;
-        config.nix6_output_mode = cmd.equals("1") ? NIX6_OUTPUT_STD : NIX6_OUTPUT_REVERSE_INVERT;
-        saveConfig();
-
-        Serial.println("\n[TYPE] Выбор применён.");
-        engineeringSubMenu = ENG_SUBMENU_NONE;
-        printEngineeringMenu();
-        return true;
-    }
-
-    Serial.println("Неизвестная команда. Введите 'help' для списка");
-    Serial.print("> ");
-    return true;
-}
-
 static bool handleCountersMenu(const String &command) {
     if (handleEngineeringSubmenuNavigation(command)) return true;
 
@@ -660,7 +623,7 @@ void enterEngineeringMenu() {
 void printEngineeringMenu() {
     Serial.println("\n\n=== ИНЖЕНЕРНОЕ МЕНЮ ===");
     Serial.println();
-    Serial.println("1  Смена серийного номера");
+    Serial.println("1  Идентичность устройства (изделие, плата, механика, PIN)");
     Serial.println("2  Настройки железа");
     Serial.println("3  Тестирование");
     Serial.println("4  Сервис и моточасы");
@@ -669,8 +632,8 @@ void printEngineeringMenu() {
 }
 
 void handleEngineeringMenu(String command) {
-    if (engineeringSubMenu == ENG_SUBMENU_SERIAL) {
-        handleSerialNumberMenu(command);
+    if (engineeringSubMenu == ENG_SUBMENU_IDENTITY) {
+        handleIdentityMenu(command);
         return;
     }
     if (engineeringSubMenu == ENG_SUBMENU_HARDWARE) {
@@ -681,10 +644,6 @@ void handleEngineeringMenu(String command) {
         handleTestingMenu(command);
         return;
     }
-    if (engineeringSubMenu == ENG_SUBMENU_NIX6_OUTPUT) {
-        handleNix6OutputMenu(command);
-        return;
-    }
     if (engineeringSubMenu == ENG_SUBMENU_COUNTERS) {
         handleCountersMenu(command);
         return;
@@ -693,8 +652,8 @@ void handleEngineeringMenu(String command) {
     if (handleCommonMenuCommands(command, printEngineeringMenu)) return;
 
     if (command.equals("1")) {
-        engineeringSubMenu = ENG_SUBMENU_SERIAL;
-        printSerialNumberMenu();
+        engineeringSubMenu = ENG_SUBMENU_IDENTITY;
+        printIdentityMenu();
         return;
     } else if (command.equals("2")) {
         engineeringSubMenu = ENG_SUBMENU_HARDWARE;
