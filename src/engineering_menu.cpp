@@ -9,6 +9,7 @@
 #include "runtime_counter.h"
 #include "display/nixie_6_spi.h"
 #include "identity.h"
+#include "profiles.h"
 #include "version.h"
 #include "version_config.h"
 
@@ -108,6 +109,7 @@ static void printIdentityMenu() {
     Serial.println("  set <изделие> <плата> <механика> [PIN]   например: set 801 0.1 1.1");
     Serial.println("  pin <PIN>                                только PIN (пока не задан - без unlock)");
     Serial.println("  unlock                                   разрешить перезапись (на одну запись)");
+    Serial.println("  profiles                                 таблица ролей (профилей) этой прошивки");
     Serial.println("После записи устройство перезагрузится, чтобы применить профиль.");
     printEngineeringSubmenuNavigation();
     Serial.print("> ");
@@ -229,6 +231,31 @@ static void printCountersMenu() {
     Serial.print("> ");
 }
 
+// Таблица ролей (профилей), которые знает эта прошивка — из единого списка FW_PROFILES.
+static void printProfilesTable() {
+    const DeviceIdentity& id = identityGet();
+    const VariantBinding* cur = platformGetBinding();
+    Serial.println("\n=== ПРОФИЛИ (РОЛИ) ЭТОЙ ПРОШИВКИ ===");
+    Serial.println("  Профиль    Изделие  Плата  Индикатор        Вывод Nix6                 Модули");
+#define FW_PRINT_PROFILE(name, pid, hw, type, digits, nix6, cfg, audio, ir, ui)                     \
+    {                                                                                              \
+        char hwText[16];                                                                           \
+        identityFormatHw(hw, hwText, sizeof(hwText));                                              \
+        const bool isCurrent = cur && strcmp(cur->profile, name) == 0;                             \
+        Serial.printf("%s %-10s %03u      %-6s %-6s x%-2u     %-26s %s\n", isCurrent ? "*" : " ",   \
+                      name, static_cast<unsigned>(pid), hwText, platformClockTypeName(type),       \
+                      static_cast<unsigned>(digits), getNix6OutputModeName(nix6),                  \
+                      (cfg) ? "настраиваются (макет)" : "по профилю");                             \
+    }
+    FW_PROFILES(FW_PRINT_PROFILE)
+#undef FW_PRINT_PROFILE
+    char hw[16];
+    identityFormatHw(id.hw_revision, hw, sizeof(hw));
+    Serial.printf("\n* — текущий. Устройство: изделие %03u, плата %s%s\n",
+                  static_cast<unsigned>(id.product_id), hw,
+                  cur ? "" : " — нет подходящего профиля (безопасный режим)");
+}
+
 static bool handleIdentityMenu(const String &command) {
     if (handleEngineeringSubmenuNavigation(command)) return true;
 
@@ -239,6 +266,12 @@ static bool handleIdentityMenu(const String &command) {
 
     if (lower.equals("help") || lower.equals("?")) {
         printIdentityMenu();
+        return true;
+    }
+
+    if (lower.equals("profiles")) {
+        printProfilesTable();
+        Serial.print("> ");
         return true;
     }
 

@@ -2,6 +2,8 @@
 
 #include <Preferences.h>
 #include <nvs.h>
+#include <cstddef>
+#include <cstring>
 
 namespace {
 
@@ -115,16 +117,24 @@ uint32_t fnv1aHash(const uint8_t* bytes, size_t len) {
     return hash;
 }
 
+// Контрольная сумма — по байтам ДО поля crc. Раньше длина считалась как sizeof - 4, а из-за
+// выравнивания uint64 поле crc лежит не в конце структуры: оно само попадало в сумму, и ни одна
+// запись при чтении не проходила проверку — счётчики после каждой перезагрузки начинались с нуля.
 uint32_t hashRecordV1(const RuntimeRecordV1& rec) {
-    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&rec);
-    const size_t len = sizeof(RuntimeRecordV1) - sizeof(rec.crc);
-    return fnv1aHash(bytes, len);
+    return fnv1aHash(reinterpret_cast<const uint8_t*>(&rec), offsetof(RuntimeRecordV1, crc));
 }
 
 uint32_t hashRecordV2(const RuntimeRecord& rec) {
-    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&rec);
-    const size_t len = sizeof(RuntimeRecord) - sizeof(rec.crc);
-    return fnv1aHash(bytes, len);
+    return fnv1aHash(reinterpret_cast<const uint8_t*>(&rec), offsetof(RuntimeRecord, crc));
+}
+
+// Записи, сохранённые до исправления (1.4.1-a и раньше), проверку не проходят. Если целых
+// записей нет совсем, такую запись принимаем один раз по сигнатуре и правдоподобным значениям
+// и сразу перезаписываем с правильной суммой.
+bool isPlausibleLegacyV2(const RuntimeRecord& rec) {
+    return rec.magic == RUNTIME_MAGIC && rec.version == RUNTIME_VERSION_V2 &&
+           rec.bootCount < 10000000UL && rec.totalRunSeconds < (100ULL * 365 * 24 * 3600) &&
+           rec.lastServiceRunSeconds <= rec.totalRunSeconds;
 }
 
 bool isValidRecordV1(const RuntimeRecordV1& rec) {
@@ -139,7 +149,7 @@ bool isValidRecordV2(const RuntimeRecord& rec) {
     return rec.crc == hashRecordV2(rec);
 }
 
-bool readRecord(const char* key, RuntimeRecord& out) {
+bool readRecord(const char* key, RuntimeRecord& out, RuntimeRecord* legacyOut = nullptr) {
     if (!beginRuntimePrefs(g_prefs, true)) {
         return false;
     }
@@ -152,6 +162,9 @@ bool readRecord(const char* key, RuntimeRecord& out) {
         if (got == sizeof(RuntimeRecord) && isValidRecordV2(rec)) {
             out = rec;
             return true;
+        }
+        if (legacyOut && got == sizeof(RuntimeRecord) && isPlausibleLegacyV2(rec)) {
+            *legacyOut = rec;
         }
         return false;
     }
@@ -178,9 +191,16 @@ bool readRecord(const char* key, RuntimeRecord& out) {
     return false;
 }
 
-bool writeRecord(const char* key, RuntimeRecord& rec) {
+bool writeRecord(const char* key, RuntimeRecord& src) {
+    RuntimeRecord rec;
+    memset(&rec, 0, sizeof(rec));  // байты выравнивания — нули, сумма воспроизводима
     rec.magic = RUNTIME_MAGIC;
     rec.version = RUNTIME_VERSION;
+    rec.sequence = src.sequence;
+    rec.bootCount = src.bootCount;
+    rec.totalRunSeconds = src.totalRunSeconds;
+    rec.lastServiceDateYmd = src.lastServiceDateYmd;
+    rec.lastServiceRunSeconds = src.lastServiceRunSeconds;
     rec.crc = hashRecordV2(rec);
 
     if (!beginRuntimePrefs(g_prefs, false)) {
@@ -229,8 +249,19 @@ void runtimeCounterInit() {
 
     RuntimeRecord recA = {};
     RuntimeRecord recB = {};
-    const bool validA = readRecord(RUNTIME_KEY_A, recA);
-    const bool validB = readRecord(RUNTIME_KEY_B, recB);
+    RuntimeRecord legacyA = {};
+    RuntimeRecord legacyB = {};
+    bool validA = readRecord(RUNTIME_KEY_A, recA, &legacyA);
+    bool validB = readRecord(RUNTIME_KEY_B, recB, &legacyB);
+    if (!validA && !validB) {
+        const bool hasA = isPlausibleLegacyV2(legacyA);
+        const bool hasB = isPlausibleLegacyV2(legacyB);
+        if (hasA || hasB) {
+            const bool useA = hasA && (!hasB || legacyA.sequence >= legacyB.sequence);
+            if (useA) { recA = legacyA; validA = true; } else { recB = legacyB; validB = true; }
+            Serial.print("\n[RUNTIME] Восстановлена запись прежнего формата (сумма считалась с ошибкой) - перезаписываю");
+        }
+    }
 
     if (validA && validB) {
         if (recA.sequence >= recB.sequence) {
