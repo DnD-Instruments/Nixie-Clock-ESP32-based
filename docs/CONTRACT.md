@@ -1,6 +1,6 @@
-# Контракт обмена — версия 1.0
+# Контракт обмена — версия 1.1
 
-Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.0`, регистр `0x0100`).
+Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.1`, регистр `0x0101`).
 Правила версий и совместимости — стандарт `{ standarts }`, VERSIONING §9, §9.1 (C1–C6).
 
 ## Транспорт
@@ -40,4 +40,5 @@ VER contract=1.0 fw=1.0.0-a build=1.0.0-alpha+20261130.g1a2b3c4 product=801 hw=0
 
 | Версия | Изменение |
 | --- | --- |
+| 1.1 | Добавлено: HTTP API (`/api/state`, `/api/cmd`, `/api/wifi/scan`, `/api/update`, вход); команды `tz set/presets/offset`, `log`, `log err`, `log clear`, `net`, `ap on`, `disp fx`, `svc …`, `al play/stop`, `wifi "SSID" пароль`; `bph hour/half/quarter/off`. Удалены команды BLE (`bon`, `boff`, `bdbg`) — BLE убран из изделия |
 | 1.0 | Первая версия: команда `ver`, ответ `ERR UNSUPPORTED`; текстовые команды консоли и меню как есть |
