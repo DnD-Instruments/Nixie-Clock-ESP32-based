@@ -9,6 +9,8 @@
 #include "runtime_counter.h"
 #include "display/nixie_6_spi.h"
 #include "identity.h"
+#include "version.h"
+#include "version_config.h"
 
 extern bool printEnabled;
 
@@ -97,10 +99,14 @@ static void printIdentityMenu() {
     Serial.printf("\nМеханика (MECH_REVISION): %s (0x%04X)", mech, id.mech_revision);
     Serial.printf("\nКриптосхема: %u", static_cast<unsigned>(id.crypto_scheme));
     Serial.printf("\nСерийный номер (PIN): %s", id.unit_serial[0] ? id.unit_serial : "нет (макет/образец)");
-    Serial.printf("\nПрофиль: %s\n", b ? b->profile : "НЕ НАЙДЕН - безопасный режим");
+    Serial.printf("\nПрофиль: %s", b ? b->profile : "НЕ НАЙДЕН - безопасный режим");
+    Serial.printf("\nПрошивка: %s (сборка %s), контракт %u.%u\n", FW_VERSION_STR, FW_VERSION_FULL,
+                  static_cast<unsigned>((CFG_CONTRACT_VERSION >> 8) & 0xFF),
+                  static_cast<unsigned>(CFG_CONTRACT_VERSION & 0xFF));
 
     Serial.println("\nЗапись (однократно при производстве):");
     Serial.println("  set <изделие> <плата> <механика> [PIN]   например: set 801 0.1 1.1");
+    Serial.println("  pin <PIN>                                только PIN (пока не задан - без unlock)");
     Serial.println("  unlock                                   разрешить перезапись (на одну запись)");
     Serial.println("После записи устройство перезагрузится, чтобы применить профиль.");
     printEngineeringSubmenuNavigation();
@@ -238,6 +244,24 @@ static bool handleIdentityMenu(const String &command) {
     if (lower.equals("unlock")) {
         identityUnlock();
         Serial.println("\n[ID] Перезапись разрешена на одну команду set");
+        Serial.print("> ");
+        return true;
+    }
+
+    if (lower.startsWith("pin ")) {
+        String pin = cmd.substring(4);
+        pin.trim();
+        pin.toUpperCase();
+        if (pin.length() == 0 || !identityValidateSerial(pin)) {
+            Serial.println("\n[ID] Ошибка: PIN - символы 0-9 и A-Z без I, O, Q (SERIAL_NUMBERS 1)");
+            Serial.print("> ");
+            return true;
+        }
+        if (identityWriteSerial(pin.c_str())) {
+            Serial.printf("\n[ID] PIN записан: %s\n", identityGet().unit_serial);
+        } else {
+            Serial.println("\n[ID] PIN не записан");
+        }
         Serial.print("> ");
         return true;
     }

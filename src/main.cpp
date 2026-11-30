@@ -354,6 +354,7 @@ void setup() {
     delay(2000); // Небольшая задержка для корректной работы UART при старте
     initHardware();
     const esp_reset_reason_t rr = esp_reset_reason();
+    Serial.printf("\n[BOOT] %s %s (сборка %s)", FW_PRODUCT_CODE, FW_VERSION_STR, FW_VERSION_FULL);
     Serial.printf("\n[BOOT] reset reason: %s", resetReasonText(rr));
     initConfiguration();
     runtimeCounterInit();

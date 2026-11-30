@@ -38,6 +38,9 @@ const char* identityStateName(IdentityState s);
 
 // Запись идентичности. Если она уже записана, нужен unlock (identityUnlock) — иначе отказ.
 bool identityWrite(const DeviceIdentity& id);
+// Запись только PIN (UNIT_SERIAL). Пока PIN не задан — без unlock (однократно); сменить
+// заданный PIN — только после unlock. Остальные поля записи не меняются.
+bool identityWriteSerial(const char* pin);
 void identityUnlock();
 bool identityIsUnlocked();
 
