@@ -15,6 +15,10 @@
 #include "runtime_counter.h"
 #include <esp_system.h>
 
+// Ядро Arduino по умолчанию сразу помечает прошивку рабочей. Подтверждаем сами —
+// в otaConfirmRunningImage(), после опознавания изделия (откат при неудаче).
+extern "C" bool verifyRollbackLater() { return true; }
+
 static bool sqwFailed = false;
 extern bool printEnabled;
 static DisplayManager displayManager;
@@ -406,6 +410,8 @@ void setup() {
     } else {
         Serial.print("\n[AUDIO] Подсистема отключена, audioTask не запущена");
     }
+
+    otaConfirmRunningImage();
 
     Serial.print("\n\n=== Система готова ===");
     Serial.println("\n\nhelp / ? - Перечень доступных команд");

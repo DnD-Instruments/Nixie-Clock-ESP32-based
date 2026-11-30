@@ -3,9 +3,14 @@
 #include "config.h"
 #include "time_utils.h"
 #include "ble_terminal.h"
+#include "fw_descriptor.h"
+#include "identity.h"
+#include "platform_profile.h"
+#include "profiles.h"
 
 #include <WiFi.h>
 #include <ArduinoOTA.h>
+#include <esp_ota_ops.h>
 
 namespace {
 volatile bool g_otaBusy = false;
@@ -16,6 +21,7 @@ bool g_bleWasEnabledBeforeOta = false;
 bool g_otaDisableInProgress = false;
 unsigned long g_lastProgressMs = 0;
 unsigned int g_lastProgressPercent = 0;
+size_t g_otaImageSize = 0;
 void (*g_otaTransferStartCallback)() = nullptr;
 
 bool connectWifiForOta() {
@@ -77,9 +83,48 @@ bool connectWifiForOta() {
     return false;
 }
 
+// Проверка принятого образа до перезагрузки (MEMORY_PROTECTION §4):
+// изделие и плата — по профилям из дескриптора образа, anti-downgrade — по версии.
+bool verifyReceivedImage(const esp_partition_t* part, size_t imageSize) {
+    FwDescriptor d;
+    if (!fwDescriptorFindInPartition(part, imageSize, d)) {
+        Serial.print("\n[OTA][REJECT] В образе нет дескриптора — это не прошивка часов");
+        return false;
+    }
+    d.version_str[sizeof(d.version_str) - 1] = '\0';
+    Serial.printf("\n[OTA] Новый образ: %s (изделие образа %03u)", d.version_str,
+                  static_cast<unsigned>(d.image_product_id));
+
+    const DeviceIdentity& id = identityGet();
+    bool profileOk = false;
+    for (uint8_t i = 0; i < d.profile_count; ++i) {
+        if (d.profiles[i].product_id == id.product_id &&
+            fwHwRevisionMatches(id.hw_revision, d.profiles[i].hw_revision)) {
+            profileOk = true;
+            break;
+        }
+    }
+    if (!profileOk) {
+        char hw[16];
+        identityFormatHw(id.hw_revision, hw, sizeof(hw));
+        Serial.printf("\n[OTA][REJECT] Образ не поддерживает это устройство (изделие %03u, плата %s)",
+                      static_cast<unsigned>(id.product_id), hw);
+        return false;
+    }
+
+    const FwDescriptor& self = fwDescriptorSelf();
+    if (d.fw_version < self.fw_version) {
+        Serial.printf("\n[OTA][REJECT] Понижение версии запрещено: 0x%06lX < 0x%06lX",
+                      static_cast<unsigned long>(d.fw_version), static_cast<unsigned long>(self.fw_version));
+        return false;
+    }
+    return true;
+}
+
 void setupCallbacks() {
     ArduinoOTA.onStart([]() {
         g_otaBusy = true;
+        g_otaImageSize = 0;
         g_lastProgressMs = millis();
         g_lastProgressPercent = 0;
         const char* type = (ArduinoOTA.getCommand() == U_FLASH) ? "прошивка" : "файловая система";
@@ -91,11 +136,35 @@ void setupCallbacks() {
 
     ArduinoOTA.onEnd([]() {
         g_otaBusy = false;
-        Serial.print("\n[OTA] END");
+        Serial.print("\n[OTA] END: приём завершён, проверяю образ");
+
+        if (ArduinoOTA.getCommand() != U_FLASH) {
+            // Файловая система — не прошивка, проверка профилей к ней не относится
+            Serial.print("\n[OTA] Файловая система записана, перезагрузка");
+            delay(200);
+            ESP.restart();
+            return;
+        }
+
+        const esp_partition_t* fresh = esp_ota_get_boot_partition();
+        const esp_partition_t* running = esp_ota_get_running_partition();
+        if (fresh != nullptr && fresh != running && verifyReceivedImage(fresh, g_otaImageSize)) {
+            Serial.print("\n[OTA] Образ принят, перезагрузка. Новая прошивка подтвердит себя после старта");
+            delay(200);
+            ESP.restart();
+            return;
+        }
+
+        // Отказ: возвращаем загрузку на текущий раздел, устройство продолжает работать
+        if (running != nullptr) {
+            esp_ota_set_boot_partition(running);
+        }
+        Serial.print("\n[OTA] Обновление отклонено, остаётся текущая прошивка");
     });
 
     ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
         unsigned int percent = (total > 0) ? (progress * 100U / total) : 0;
+        g_otaImageSize = total;
         g_lastProgressMs = millis();
         if (percent >= g_lastProgressPercent + 5 || percent == 100) {
             g_lastProgressPercent = percent;
@@ -145,11 +214,20 @@ bool otaEnable(uint32_t windowMs) {
         return false;
     }
 
+#ifndef OTA_PASSWORD
+    Serial.print("\n[OTA] В этой сборке OTA выключена: нет ota_password в secrets.ini");
+    if (g_bleWasEnabledBeforeOta) {
+        bleTerminalEnable();
+        g_bleWasEnabledBeforeOta = false;
+    }
+    return false;
+#else
     constexpr const char* kOtaHostname = "Clockio-OTA";
     constexpr uint16_t kOtaPort = 3232;
     ArduinoOTA.setHostname(kOtaHostname);
     ArduinoOTA.setPort(kOtaPort);
     ArduinoOTA.setPassword(OTA_PASSWORD);
+    ArduinoOTA.setRebootOnSuccess(false);  // перезагружаемся сами — только после проверки образа
     setupCallbacks();
     ArduinoOTA.begin();
 
@@ -160,9 +238,28 @@ bool otaEnable(uint32_t windowMs) {
 
     Serial.printf("\n[OTA] READY: %s IP: %s", kOtaHostname, WiFi.localIP().toString().c_str());
     Serial.printf("\n[OTA] Port: %u", static_cast<unsigned>(kOtaPort));
-    Serial.printf("\n[OTA] Password: %s", OTA_PASSWORD);
     Serial.printf("\n[OTA] Окно обновления: %lu сек", static_cast<unsigned long>(windowMs / 1000UL));
     return true;
+#endif
+}
+
+// Подтверждение после OTA (MEMORY_PROTECTION §8): новая прошивка, запущенная впервые,
+// считается рабочей, только если опознала изделие. Иначе — откат на предыдущий раздел.
+void otaConfirmRunningImage() {
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    esp_ota_img_states_t state;
+    if (running == nullptr || esp_ota_get_state_partition(running, &state) != ESP_OK ||
+        state != ESP_OTA_IMG_PENDING_VERIFY) {
+        return;
+    }
+    if (platformIsSafeMode()) {
+        Serial.print("\n[OTA][ROLLBACK] Новая прошивка не опознала изделие — откат на предыдущую");
+        delay(200);
+        esp_ota_mark_app_invalid_rollback_and_reboot();
+        return;
+    }
+    esp_ota_mark_app_valid_cancel_rollback();
+    Serial.print("\n[OTA] Новая прошивка подтверждена");
 }
 
 void otaDisable() {

@@ -339,10 +339,19 @@ void setDefaultConfig() {
   memset(&config, 0, sizeof(config));
     
     // WiFi
-    strlcpy(config.wifi_ssid, "Hogwarts-2.4", sizeof(config.wifi_ssid));  // Первая сеть
-    strlcpy(config.wifi_pass, "Alohomora!", sizeof(config.wifi_pass));
-    strlcpy(config.wifi_ssid_2, "Hogwarts", sizeof(config.wifi_ssid_2));  // Вторая сеть
-    strlcpy(config.wifi_pass_2, "Alohomora!", sizeof(config.wifi_pass_2));
+    // Сети по умолчанию — из secrets.ini (флаги сборки), в исходниках их нет
+#ifdef DEFAULT_WIFI_SSID_1
+    strlcpy(config.wifi_ssid, DEFAULT_WIFI_SSID_1, sizeof(config.wifi_ssid));
+#endif
+#ifdef DEFAULT_WIFI_PASS_1
+    strlcpy(config.wifi_pass, DEFAULT_WIFI_PASS_1, sizeof(config.wifi_pass));
+#endif
+#ifdef DEFAULT_WIFI_SSID_2
+    strlcpy(config.wifi_ssid_2, DEFAULT_WIFI_SSID_2, sizeof(config.wifi_ssid_2));
+#endif
+#ifdef DEFAULT_WIFI_PASS_2
+    strlcpy(config.wifi_pass_2, DEFAULT_WIFI_PASS_2, sizeof(config.wifi_pass_2));
+#endif
     strlcpy(config.ntp_server_1, "pool.ntp.org", sizeof(config.ntp_server_1));
     strlcpy(config.ntp_server_2, "time.google.com", sizeof(config.ntp_server_2));
     strlcpy(config.ntp_server_3, "time.cloudflare.com", sizeof(config.ntp_server_3));
