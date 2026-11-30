@@ -15,8 +15,8 @@
 #define NTP_SERVER_SIZE 32
 
 // OTA (локальная сеть)
-// Пароль обязательно поменять перед production.
-#define OTA_PASSWORD "Gujenov-LAB-OTA"
+// Пароль OTA и сети по умолчанию — не в исходниках: secrets.ini -> флаги сборки (scripts/secrets.py).
+// Нет OTA_PASSWORD — OTA в сборке выключена.
 #define OTA_WINDOW_MS 300000UL   // 5 минут
 #define OTA_CONNECT_TIMEOUT_MS 12000UL
 

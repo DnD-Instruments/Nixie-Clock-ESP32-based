@@ -1,14 +1,12 @@
 #include "platform_profile.h"
 #include "config.h"
+#include "profiles.h"
 
-// Таблица профилей (COMPATIBILITY §6: данные + стратегия, без if (profile == …) по коду).
-// Должна совпадать с profiles в device_card.json. Новая плата или изделие — новая строка здесь
-// и новый профиль в карточке (анкета device_card.py release).
-static const VariantBinding kBindings[] = {
-    // 801 SIX IN-12 на макете 0.1: 74HC595 + 6×К155ИД1, вывод СЕК-МИН-ЧАС-СЛУЖ с инверсией нибблов.
-    {"801_0.1", 0x0321, 0x0100, CLOCK_TYPE_NIXIE, 6, NIX6_OUTPUT_REVERSE_INVERT,
-     true, true, false, UI_CONTROL_ENCODER_BUTTON},
-};
+// Таблица привязки профилей (COMPATIBILITY §6: данные + стратегия, без if (profile == …) по коду).
+// Строится из единого списка FW_PROFILES (profiles.h), из него же — дескриптор образа для OTA.
+#define FW_BINDING(name, pid, hw, type, digits, nix6, cfg, audio, ir, ui) \
+    {name, pid, hw, type, digits, nix6, cfg, audio, ir, ui},
+static const VariantBinding kBindings[] = { FW_PROFILES(FW_BINDING) };
 
 static const VariantBinding* g_binding = nullptr;
 static bool g_profileResolved = false;
@@ -24,18 +22,11 @@ static PlatformCapabilities g_caps = {
     true   // display_navigation_enabled
 };
 
-// Совместимость платы — по мажору и исполнению (маска 0xF00F); у макетов и истории (x = 0)
-// различается и y (маска 0xFF0F) — VERSIONING §7.
-static bool hwRevisionMatches(uint16_t device, uint16_t profile) {
-    const uint16_t mask = ((profile & 0xF000) == 0) ? 0xFF0F : 0xF00F;
-    return (device & mask) == (profile & mask);
-}
-
 bool platformResolveProfile() {
     const DeviceIdentity& id = identityGet();
     g_binding = nullptr;
     for (const VariantBinding& b : kBindings) {
-        if (b.product_id == id.product_id && hwRevisionMatches(id.hw_revision, b.hw_revision) &&
+        if (b.product_id == id.product_id && fwHwRevisionMatches(id.hw_revision, b.hw_revision) &&
             id.crypto_scheme == CFG_CRYPTO_SCHEME_DEFAULT) {
             g_binding = &b;
             break;

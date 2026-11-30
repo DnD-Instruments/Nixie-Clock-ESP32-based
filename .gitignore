@@ -8,4 +8,4 @@ __pycache__/
 *.log
 # локальные настройки и секреты — вне git (см. стандарт, черновик «Эксплуатационные секреты»)
 platformio_local.ini
-secrets*.ini
+secrets.ini
