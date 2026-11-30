@@ -669,7 +669,7 @@ void printQuickHelp() {
     Console.println("  net          - Состояние сети и адрес веб-интерфейса");
 
     Console.println("\n  Работа с беспроводными интерфейсами:\n");
-    Console.println("  ota on/off   - Вкл/выкл OTA окно");
+    Console.println("  ota on/off   - OTA: постоянно открыта, пока есть сеть / выключить");
     Console.println("  ota status   - Статус OTA");
     Console.println("  help / ?     - Это сообщение");
     Console.println("==========================\n");
