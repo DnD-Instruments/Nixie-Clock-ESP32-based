@@ -1,5 +1,5 @@
 #include "engineering_menu.h"
-#include "menu_manager.h"
+#include "menu/menu_manager.h"
 #include "config.h"
 #include "hardware.h"
 #include "time_utils.h"

@@ -3,3 +3,9 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+.theia
+__pycache__/
+*.log
+# локальные настройки и секреты — вне git (см. стандарт, черновик «Эксплуатационные секреты»)
+platformio_local.ini
+secrets*.ini

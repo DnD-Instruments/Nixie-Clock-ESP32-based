@@ -2,7 +2,7 @@
 #include "config.h"
 #include "hardware.h"
 #include "command_handler.h"
-#include "menu_manager.h"  
+#include "menu/menu_manager.h"  
 #include "time_utils.h"
 #include "alarm_handler.h"
 #include "audio_task.h"
