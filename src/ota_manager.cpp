@@ -198,6 +198,26 @@ bool otaEnable(uint32_t windowMs) {
         return false;
     }
 
+#ifndef OTA_PASSWORD
+    Serial.print("\n[OTA] В этой сборке OTA выключена: нет ota_password в secrets.ini");
+    return false;
+#else
+    // OTA — подфункция: любая неудача здесь только сообщается и ничего не блокирует.
+    const bool haveNetworks = (config.wifi_ssid[0] != '\0') || (config.wifi_ssid_2[0] != '\0');
+    if (!haveNetworks) {
+        Serial.print("\n[OTA] Сети WiFi не заданы (меню -> WiFi), OTA недоступна");
+        return false;
+    }
+
+    // Сначала WiFi, и только при успехе выключаем BLE. Раньше BLE выключался заранее и при
+    // неудаче включался снова — повторная инициализация BLE после deinit(true) вешала устройство.
+    if (!connectWifiForOta()) {
+        WiFi.disconnect(false, false);
+        g_wifiOwnedByOta = false;
+        Serial.print("\n[OTA] WiFi недоступен, OTA не запущена");
+        return false;
+    }
+
     g_bleWasEnabledBeforeOta = bleTerminalIsEnabled();
     if (g_bleWasEnabledBeforeOta) {
         Serial.print("\n[OTA] Временно выключаю BLE для стабильного OTA");
@@ -205,23 +225,6 @@ bool otaEnable(uint32_t windowMs) {
         delay(120);
     }
 
-    if (!connectWifiForOta()) {
-        Serial.print("\n[OTA] WiFi недоступен, OTA не запущен");
-        if (g_bleWasEnabledBeforeOta) {
-            bleTerminalEnable();
-            g_bleWasEnabledBeforeOta = false;
-        }
-        return false;
-    }
-
-#ifndef OTA_PASSWORD
-    Serial.print("\n[OTA] В этой сборке OTA выключена: нет ota_password в secrets.ini");
-    if (g_bleWasEnabledBeforeOta) {
-        bleTerminalEnable();
-        g_bleWasEnabledBeforeOta = false;
-    }
-    return false;
-#else
     constexpr const char* kOtaHostname = "Clockio-OTA";
     constexpr uint16_t kOtaPort = 3232;
     ArduinoOTA.setHostname(kOtaHostname);

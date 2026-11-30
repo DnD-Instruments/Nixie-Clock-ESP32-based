@@ -1,6 +1,7 @@
 #include "config.h"
 #include "timezone_manager.h"
 #include "menu/menu_manager.h"
+#include "console.h"
 #include <string.h>
 #include <ezTime.h>
 #include <WiFi.h>
@@ -852,8 +853,8 @@ void setupManualOffset() {
     Serial.print("\n> ");
     
     // Ожидаем ввод
-    while (!Serial.available()) { delay(100); }
-    String offsetStr = Serial.readStringUntil('\n');
+
+    String offsetStr = consoleWaitLine();
     offsetStr.trim();
     
     // Проверяем формат
@@ -870,8 +871,8 @@ void setupManualOffset() {
     Serial.print("\nШаг 2/2: Нужен переход на летнее/зимнее время (DST)?");
     Serial.print("\nВведите 'yes' или 'no': ");
     
-    while (!Serial.available()) { delay(100); }
-    String dstChoice = Serial.readStringUntil('\n');
+
+    String dstChoice = consoleWaitLine();
     dstChoice.trim();
     dstChoice.toLowerCase();
     
@@ -886,8 +887,8 @@ void setupManualOffset() {
         Serial.printf("\n\nДобавка к стандартному времени при DST (обычно +1):");
         Serial.printf("\n(Текущее стандартное: UTC%+d, DST будет: UTC%+d + добавка)", offset_hours, offset_hours);
         Serial.print("\nВведите добавку в часах: ");
-        while (!Serial.available()) { delay(100); }
-        String dstAddStr = Serial.readStringUntil('\n');
+    
+        String dstAddStr = consoleWaitLine();
         dstAddStr.trim();
         int8_t dst_add = (int8_t)dstAddStr.toInt();
         
@@ -905,8 +906,8 @@ void setupManualOffset() {
         Serial.print("\n(Последнее воскресенье марта 02:00 -> последнее воскресенье октября 03:00)");
         Serial.print("\nВведите 'yes' для стандартных правил, 'no' для ручной настройки: ");
         
-        while (!Serial.available()) { delay(100); }
-        String euroChoice = Serial.readStringUntil('\n');
+    
+        String euroChoice = consoleWaitLine();
         euroChoice.trim();
         euroChoice.toLowerCase();
         
@@ -932,8 +933,8 @@ void setupManualOffset() {
             // Запрашиваем параметры начала DST с валидацией и повторным вводом
             do {
                 Serial.print("\nМесяц (1-12): ");
-                while (!Serial.available()) { delay(100); }
-                manualPreset.dst_start_month = Serial.readStringUntil('\n').toInt();
+            
+                manualPreset.dst_start_month = consoleWaitLine().toInt();
                 if (manualPreset.dst_start_month < 1 || manualPreset.dst_start_month > 12) {
                     Serial.print("✖ Ошибка: Месяц должен быть от 1 до 12. Попробуйте снова.\n");
                 }
@@ -941,8 +942,8 @@ void setupManualOffset() {
             
             do {
                 Serial.print("Неделя (1-4, 5=последняя): ");
-                while (!Serial.available()) { delay(100); }
-                manualPreset.dst_start_week = Serial.readStringUntil('\n').toInt();
+            
+                manualPreset.dst_start_week = consoleWaitLine().toInt();
                 if (manualPreset.dst_start_week < 1 || manualPreset.dst_start_week > 5) {
                     Serial.print("✖ Ошибка: Неделя должна быть от 1 до 5. Попробуйте снова.\n");
                 }
@@ -950,8 +951,8 @@ void setupManualOffset() {
             
             do {
                 Serial.print("День недели (0=Вск, 1=Пнд, ..., 6=Сбт): ");
-                while (!Serial.available()) { delay(100); }
-                manualPreset.dst_start_dow = Serial.readStringUntil('\n').toInt();
+            
+                manualPreset.dst_start_dow = consoleWaitLine().toInt();
                 if (manualPreset.dst_start_dow < 0 || manualPreset.dst_start_dow > 6) {
                     Serial.print("✖ Ошибка: День недели должен быть от 0 до 6. Попробуйте снова.\n");
                 }
@@ -959,8 +960,8 @@ void setupManualOffset() {
             
             do {
                 Serial.print("Час перехода (0-23): ");
-                while (!Serial.available()) { delay(100); }
-                manualPreset.dst_start_hour = Serial.readStringUntil('\n').toInt();
+            
+                manualPreset.dst_start_hour = consoleWaitLine().toInt();
                 if (manualPreset.dst_start_hour < 0 || manualPreset.dst_start_hour > 23) {
                     Serial.print("✖ Ошибка: Час должен быть от 0 до 23. Попробуйте снова.\n");
                 }
@@ -970,8 +971,8 @@ void setupManualOffset() {
             
             do {
                 Serial.print("Месяц (1-12): ");
-                while (!Serial.available()) { delay(100); }
-                manualPreset.dst_end_month = Serial.readStringUntil('\n').toInt();
+            
+                manualPreset.dst_end_month = consoleWaitLine().toInt();
                 if (manualPreset.dst_end_month < 1 || manualPreset.dst_end_month > 12) {
                     Serial.print("✖ Ошибка: Месяц должен быть от 1 до 12. Попробуйте снова.\n");
                 }
@@ -979,8 +980,8 @@ void setupManualOffset() {
             
             do {
                 Serial.print("Неделя (1-4, 5=последняя): ");
-                while (!Serial.available()) { delay(100); }
-                manualPreset.dst_end_week = Serial.readStringUntil('\n').toInt();
+            
+                manualPreset.dst_end_week = consoleWaitLine().toInt();
                 if (manualPreset.dst_end_week < 1 || manualPreset.dst_end_week > 5) {
                     Serial.print("✖ Ошибка: Неделя должна быть от 1 до 5. Попробуйте снова.\n");
                 }
@@ -988,8 +989,8 @@ void setupManualOffset() {
             
             do {
                 Serial.print("День недели (0=Вск, 1=Пнд, ..., 6=Сбт): ");
-                while (!Serial.available()) { delay(100); }
-                manualPreset.dst_end_dow = Serial.readStringUntil('\n').toInt();
+            
+                manualPreset.dst_end_dow = consoleWaitLine().toInt();
                 if (manualPreset.dst_end_dow < 0 || manualPreset.dst_end_dow > 6) {
                     Serial.print("✖ Ошибка: День недели должен быть от 0 до 6. Попробуйте снова.\n");
                 }
@@ -997,8 +998,8 @@ void setupManualOffset() {
             
             do {
                 Serial.print("Час перехода (0-23): ");
-                while (!Serial.available()) { delay(100); }
-                manualPreset.dst_end_hour = Serial.readStringUntil('\n').toInt();
+            
+                manualPreset.dst_end_hour = consoleWaitLine().toInt();
                 if (manualPreset.dst_end_hour < 0 || manualPreset.dst_end_hour > 23) {
                     Serial.print("✖ Ошибка: Час должен быть от 0 до 23. Попробуйте снова.\n");
                 }
