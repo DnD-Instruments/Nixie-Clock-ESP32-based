@@ -171,10 +171,14 @@
   .bar i { height: 12px; border-radius: 2px; background: #2a1d15; }
   .bar i.on { background: var(--glow); box-shadow: 0 0 5px var(--glow); }
   .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
-  .ivl { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 14px; }
-  .ivl span { color: var(--muted); min-width: 92px; }
-  .ivl select { width: auto; padding: 7px 6px; }
-  .ivl .toggle { margin-left: auto; }
+  /* шкала, которую двигают пальцем: ручки — начало и конец интервала */
+  .track { position: relative; padding: 14px 11px; touch-action: none; user-select: none; cursor: pointer; }
+  .track .bar { pointer-events: none; }
+  .track .h { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
+              background: var(--glow-hi); border: 2px solid #1a0b04; box-shadow: 0 0 8px var(--glow); pointer-events: none; }
+  .track .h.drag { transform: scale(1.25); }
+  .schedtxt { display: flex; justify-content: space-between; align-items: baseline; }
+  .schedtxt span { color: var(--glow-hi); font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -312,16 +316,32 @@
       <div class="sched" id="schB"></div>
       <div class="row"><span>Приветствие при включении</span><label class="toggle"><input type="checkbox" id="startSnd" onchange="cmd('display','start_sound '+(this.checked?'on':'off'))"><b></b></label></div>
     </div>
-    <h2>Дисплей</h2>
+    <h2>Активность дисплея</h2>
+    <div class="card">
+      <div class="hint" style="margin-top:0">Когда лампы горят. Тяните ручки по шкале: слева — утренний интервал (до полудня), справа — вечерний. Ручки вместе — интервал выключен.</div>
+      <div class="sched" id="schW"></div>
+      <div class="sched" id="schH"></div>
+      <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
+    </div>
+    <h2>Индикация</h2>
     <div class="card">
       <div class="row"><span>Плавная смена цифр</span><b id="vFx">—</b></div>
       <input type="range" id="sFx" min="0" max="600" step="10" oninput="vFx.textContent=fxText(this.value)" onchange="cmd('','disp fx '+this.value)">
       <div class="row"><span>Автояркость</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
-      <div class="sched" id="schW"></div>
-      <div class="sched" id="schH"></div>
-      <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
-      <div class="row"><span>Пороги датчика света</span><b id="brTh">—</b></div>
-      <div class="btns"><button onclick="cmd('display','mbe')">Запомнить как макс.</button><button onclick="cmd('display','sbe')">Запомнить как мин.</button></div>
+      <button class="linkbtn" onclick="show('light')">Датчик света ›</button>
+    </div>
+  </section>
+
+  <!-- ДАТЧИК СВЕТА -->
+  <section id="light">
+    <button class="linkbtn" onclick="show('display')">← Звук и дисплей</button>
+    <h2>Датчик света</h2>
+    <div class="card">
+      <div class="row"><span>Автояркость</span><b id="bcTxt">—</b></div>
+      <div class="row"><span>Порог «темно» (мин.)</span><b id="brMin">—</b></div>
+      <div class="row"><span>Порог «светло» (макс.)</span><b id="brMax">—</b></div>
+      <div class="hint">Обучение: создайте нужное освещение в комнате и нажмите кнопку — часы запомнят текущий уровень датчика как порог.</div>
+      <div class="btns" style="margin-top:10px"><button onclick="cmd('display','sbe')">Сейчас темно → мин.</button><button onclick="cmd('display','mbe')">Сейчас светло → макс.</button></div>
     </div>
   </section>
 
@@ -515,7 +535,8 @@ function render() {
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
   $('startSnd').checked = s.sound.startup;
-  $('brTh').textContent = s.display.brMin + ' … ' + s.display.brMax;
+  $('brMin').textContent = s.display.brMin; $('brMax').textContent = s.display.brMax;
+  $('bcTxt').textContent = s.display.autoBright ? 'включена' : 'выключена';
   schedDisplay($('schW'), 'Будни', 'daw', s.display.workdays);
   schedDisplay($('schH'), 'Выходные', 'dah', s.display.holidays);
   // устройство
@@ -580,39 +601,68 @@ async function runConsole(e) {
   e.preventDefault(); const c = $('conIn').value.trim(); if (!c) return; $('conIn').value = ''; await cmd('', c);
 }
 
-// ---------- редактор интервалов (дисплей: до полудня + после полудня; бой: один интервал)
-// Интервал полуоткрытый [с, до): 8–23 — с 08:00 до 22:59. «с» = «до» — интервал выключен.
-const hourOpts = (from, to, val) => { let o = ''; for (let h = from; h <= to; h++) o += '<option value="' + h + '"' + (h === val ? ' selected' : '') + '>' + pad(h) + '</option>'; return o; };
+// ---------- шкала суток с ручками (бой: один интервал, можно через полночь;
+// дисплей: до полудня 0–12 и после полудня 12–24). Интервал полуоткрытый [с, до):
+// 18–23 — с 18:00 до 22:59. Ручки вместе — интервал выключен.
 const inIvl = (h, a, b) => a === b ? false : a < b ? (h >= a && h < b) : (h >= a || h < b);
-function barHtml(ivls) {
-  let c = ''; for (let h = 0; h < 24; h++) c += '<i class="' + (ivls.some(([a, b]) => inIvl(h, a, b)) ? 'on' : '') + '" title="' + pad(h) + ':00"></i>';
-  return '<div class="bar">' + c + '</div><div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>';
-}
-const busy = el => el.contains(document.activeElement);   // не перерисовывать, пока пользователь выбирает
-function schedDisplay(el, title, command, v) {
-  if (busy(el)) return;
-  const on1 = v[0] !== v[1], on2 = v[2] !== v[3];
-  el.innerHTML = '<b>' + title + '</b>' + barHtml([[v[0], v[1]], [v[2], v[3]]]) +
-    '<div class="ivl"><span>до полудня</span><select data-k="0">' + hourOpts(0, 12, on1 ? v[0] : 7) + '</select>–<select data-k="1">' + hourOpts(0, 12, on1 ? v[1] : 12) + '</select>' +
-    '<label class="toggle"><input type="checkbox" data-k="on1"' + (on1 ? ' checked' : '') + '><b></b></label></div>' +
-    '<div class="ivl"><span>после полудня</span><select data-k="2">' + hourOpts(12, 24, on2 ? v[2] : 12) + '</select>–<select data-k="3">' + hourOpts(12, 24, on2 ? v[3] : 23) + '</select>' +
-    '<label class="toggle"><input type="checkbox" data-k="on2"' + (on2 ? ' checked' : '') + '><b></b></label></div>';
-  el.onchange = () => {
-    const g = k => el.querySelector('[data-k="' + k + '"]');
-    let a = [+g(0).value, +g(1).value, +g(2).value, +g(3).value];
-    if (a[0] > a[1]) a[1] = a[0];
-    if (a[2] > a[3]) a[3] = a[2];
-    const p1 = g('on1').checked ? a[0] + '-' + a[1] : '0-0', p2 = g('on2').checked ? a[2] + '-' + a[3] : '12-12';
-    document.activeElement.blur();
-    cmd('display', command + ' ' + p1 + ' ' + p2);   // та же команда, что в терминале
+const ivlTxt = (a, b) => a === b ? 'выкл' : pad(a) + '–' + pad(b);
+function rangeTrack(el, title, v, bounds, wrap, toCmd) {
+  // v: значения ручек (часы), bounds: [мин, макс] для каждой ручки; пары ручек — (0,1), (2,3)
+  if (el._drag) return;                 // пользователь тянет — не перерисовываем из опроса
+  el._v = v.slice();
+  const pairs = [];
+  for (let i = 0; i < v.length; i += 2) pairs.push([i, i + 1]);
+  el.innerHTML = '<div class="schedtxt"><b>' + title + '</b><span></span></div><div class="track"><div class="bar">' +
+    '<i></i>'.repeat(24) + '</div>' + v.map(() => '<div class="h"></div>').join('') +
+    '</div><div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>';
+  const track = el.querySelector('.track'), cells = [...el.querySelectorAll('.bar i')], hs = [...el.querySelectorAll('.h')];
+  const draw = () => {
+    const x = el._v;
+    cells.forEach((c, h) => c.classList.toggle('on', pairs.some(([i, j]) => inIvl(h, x[i], x[j]))));
+    hs.forEach((d, i) => { d.style.left = 'calc(11px + (100% - 22px) * ' + (x[i] / 24) + ')'; });
+    el.querySelector('.schedtxt span').textContent = pairs.map(([i, j]) => ivlTxt(x[i], x[j])).join(', ');
   };
+  const hourAt = e => { const r = track.getBoundingClientRect();
+    return Math.max(0, Math.min(24, Math.round((e.clientX - r.left - 11) / (r.width - 22) * 24))); };
+  let active = -1;
+  track.onpointerdown = e => {
+    const h = hourAt(e), x = el._v;
+    // ближайшая ручка, в чьи пределы попадает точка; при равенстве — по направлению
+    let best = -1, bd = 99;
+    x.forEach((val, i) => {
+      if (h < bounds[i][0] || h > bounds[i][1]) return;
+      let d = Math.abs(val - h);
+      const mate = i % 2 ? i - 1 : i + 1;
+      if (x[mate] === val) d += (i % 2 ? (h < val ? .5 : 0) : (h > val ? .5 : 0));
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best < 0) return;
+    active = best; el._drag = true; track.setPointerCapture(e.pointerId); hs[active].classList.add('drag');
+    move(e);
+  };
+  const move = e => {
+    if (active < 0) return;
+    const x = el._v, i = active, mate = i % 2 ? i - 1 : i + 1;
+    let h = Math.max(bounds[i][0], Math.min(bounds[i][1], hourAt(e)));
+    if (!wrap) h = i % 2 ? Math.max(h, x[mate]) : Math.min(h, x[mate]);   // начало не правее конца
+    x[i] = h; draw();
+  };
+  track.onpointermove = move;
+  track.onpointerup = track.onpointercancel = () => {
+    if (active < 0) return;
+    hs[active].classList.remove('drag'); active = -1; el._drag = false;
+    cmd('display', toCmd(el._v));                                       // та же команда, что в терминале
+  };
+  draw();
+}
+function schedDisplay(el, title, command, v) {
+  const x = [v[0], v[1], v[2] === v[3] ? 12 : v[2], v[2] === v[3] ? 12 : v[3]];
+  if (v[0] === v[1]) { x[0] = 0; x[1] = 0; }
+  rangeTrack(el, title, x, [[0, 12], [0, 12], [12, 24], [12, 24]], false,
+    a => command + ' ' + a[0] + '-' + a[1] + ' ' + a[2] + '-' + a[3]);
 }
 function schedBell(el, from, to) {
-  if (busy(el)) return;
-  el.innerHTML = '<b>Часы боя</b>' + barHtml([[from, to]]) +
-    '<div class="ivl"><span>с</span><select data-k="a">' + hourOpts(0, 24, from) + '</select><span style="min-width:0">до</span><select data-k="b">' + hourOpts(0, 24, to) + '</select></div>' +
-    '<div class="hint">Через полночь тоже можно: 22–07. Весь день: 00–24.</div>';
-  el.onchange = () => { const a = el.querySelector('[data-k="a"]').value, b = el.querySelector('[data-k="b"]').value; document.activeElement.blur(); cmd('display', 'bta ' + a + '-' + b); };
+  rangeTrack(el, 'Часы боя', [from, to], [[0, 24], [0, 24]], true, a => 'bta ' + a[0] + '-' + a[1]);
 }
 
 // ---------- время и пояса
