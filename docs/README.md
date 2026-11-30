@@ -54,6 +54,7 @@ docs/
 ├── SOUND_NAMING.md             ← имена звуковых файлов
 ├── PLATFORM_PROFILE_NIXIE6_SPI.md ← профиль платформы Nixie 6 (SPI)
 ├── DISPLAY_*.md                ← переходы дисплея и кнопки, план ШИМ
+├── CONTRACT.md                 ← контракт обмена (ver, ERR UNSUPPORTED)
 ├── TODO.md                     ← список доработок
 └── technical/                  ← детальные справочники
     ├── TIME_MANAGER.md         ← ядро времени

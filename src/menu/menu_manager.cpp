@@ -600,6 +600,7 @@ void printQuickHelp() {
     Serial.println("  sync         - Синхронизировать с NTP");
     Serial.println("  antipoison / a - Антиотравление");
     Serial.println("  reset / rst  - Перезагрузить устройство");
+    Serial.println("  ver          - Версия ПО, контракта и идентичность (машиночитаемо)");
 
     Serial.println("\n  Работа с беспроводными интерфейсами:\n");
     Serial.println("  ota on/off   - Вкл/выкл OTA окно");
