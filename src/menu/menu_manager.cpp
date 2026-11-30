@@ -605,8 +605,6 @@ void printQuickHelp() {
     Serial.println("\n  Работа с беспроводными интерфейсами:\n");
     Serial.println("  ota on/off   - Вкл/выкл OTA окно");
     Serial.println("  ota status   - Статус OTA");
-    Serial.println("  bon / boff   - Вкл/выкл BLE терминал");
-    Serial.println("  bdbg on/off  - Отладка BLE приёма");
     Serial.println("  help / ?     - Это сообщение");
     Serial.println("==========================\n");
 }

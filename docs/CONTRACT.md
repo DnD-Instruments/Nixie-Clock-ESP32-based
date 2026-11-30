@@ -5,11 +5,10 @@
 
 ## Транспорт
 
-- USB-UART (CDC), 115200, строка завершается `\n`.
-- BLE, сервис Nordic UART (NUS): RX `6E400002-…` (запись), TX `6E400003-…` (уведомления).
-  Включается командой `bon`, выключается `boff`.
+- USB-UART (CDC), 115200, конец строки `\r`, `\n` или `\r\n`.
+- BLE убран (2026-11-30): настройка переходит в веб-интерфейс, см. [ROADMAP.md](ROADMAP.md).
 
-Команды — текстовые, те же в обоих транспортах. Полный перечень — [technical/MENU_COMMANDS_STRUCTURE.md](technical/MENU_COMMANDS_STRUCTURE.md),
+Команды — текстовые. Полный перечень — [technical/MENU_COMMANDS_STRUCTURE.md](technical/MENU_COMMANDS_STRUCTURE.md),
 дерево меню — [technical/MENU_TREE.md](technical/MENU_TREE.md).
 
 ## Обязательные элементы (с версии 1.0)

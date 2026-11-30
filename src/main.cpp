@@ -7,7 +7,6 @@
 #include "alarm_handler.h"
 #include "audio_task.h"
 #include "chime_scheduler.h"
-#include "ble_terminal.h"
 #include "ota_manager.h"
 #include "display/display_manager.h"
 #include "input_handler.h"
@@ -368,8 +367,6 @@ void setup() {
     printDS3231Temperature();
     printESP32Temperature();
 
-    // BLE включен по умолчанию (команды ble on/off остаются рабочими)
-    bleTerminalEnable();
     otaSetTransferStartCallback(onOtaTransferStartDisplayMarker);
     otaInit();
     
@@ -450,7 +447,6 @@ void loop() {
         handleCommand(command);
     }
 
-    bleTerminalProcess();
     otaProcess();
 
     // Во время активной OTA-передачи приоритет — сетевой стек/обработчик OTA.
@@ -458,16 +454,6 @@ void loop() {
     if (otaIsBusy()) {
         delay(2);
         return;
-    }
-
-    if (bleTerminalHasCommand()) {
-        String bleCommand = bleTerminalReadCommand();
-        bleCommand.trim();
-        if (bleCommand.length() > 0) {
-            bleTerminalLog(String("\n[Bluetooth] > ") + bleCommand + "\n");
-            handleCommand(bleCommand);
-            bleTerminalLog("[Bluetooth] OK\n");
-        }
     }
 
     const PlatformCapabilities& caps = platformGetCapabilities();
@@ -549,9 +535,6 @@ static void handlePowerFailExitScenario() {
 
     // 1) Останавливаем/деактивируем подсистемы с фоновыми задачами и активностью
     otaDisable();
-    if (bleTerminalIsEnabled()) {
-        bleTerminalDisable();
-    }
 
     if (g_displayRefreshTaskHandle != nullptr) {
         vTaskDelete(g_displayRefreshTaskHandle);

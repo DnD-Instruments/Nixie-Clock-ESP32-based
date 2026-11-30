@@ -5,7 +5,6 @@
 #include "hardware.h"
 #include "menu/menu_manager.h"
 #include "engineering_menu.h"
-#include "ble_terminal.h"
 #include "ota_manager.h"
 #include "audio_task.h"
 #include "runtime_counter.h"
@@ -39,18 +38,12 @@ static void printContractVersionLine() {
                   " serial=" + (id.unit_serial[0] ? id.unit_serial : "-") +
                   " profile=" + (b ? b->profile : "none");
     Serial.println(line);
-    if (bleTerminalIsEnabled()) {
-        bleTerminalLog(line + "\n");
-    }
 }
 
 // C2: неизвестная команда — стандартный ответ «не поддерживается», без смены состояния.
 static void printUnsupported(const String& command) {
     const String line = String("ERR UNSUPPORTED ") + command;
     Serial.println(line);
-    if (bleTerminalIsEnabled()) {
-        bleTerminalLog(line + "\n");
-    }
 }
 
 void handleCommand(String command) {
@@ -63,32 +56,8 @@ void handleCommand(String command) {
         return;
     }
 
-    // Управление BLE-монитором (доступно всегда, даже внутри меню)
-    if (command.equalsIgnoreCase("bon")) {
-        bleTerminalEnable();
-        bleTerminalLog("\n[BLE] enabled\n");
-        (void)audioPlaySfx(AudioSfxId::BleEnabled);
-        return;
-    }
-    if (command.equalsIgnoreCase("boff")) {
-        bleTerminalLog("\n[BLE] disabling...\n");
-        (void)audioPlaySfx(AudioSfxId::BleDisabled);
-        bleTerminalDisable();
-        return;
-    }
-    if (command.equalsIgnoreCase("bdbg on")) {
-        bleTerminalSetDebug(true);
-        bleTerminalLog("\n[BLE-DBG] ON\n");
-        return;
-    }
-    if (command.equalsIgnoreCase("bdbg off")) {
-        bleTerminalLog("\n[BLE-DBG] OFF\n");
-        bleTerminalSetDebug(false);
-        return;
-    }
     if (command.equalsIgnoreCase("reset") || command.equalsIgnoreCase("rst") || command.equalsIgnoreCase("reboot")) {
         Serial.println("\n[SYSTEM] Перезагрузка...");
-        bleTerminalLog("\n[BLE] rebooting...");
         (void)runtimeCounterSaveNow();
         delay(100);
         ESP.restart();
@@ -119,11 +88,6 @@ void handleCommand(String command) {
         return;
     }
 
-    // Дублируем команду в BLE, если он включен
-    if (bleTerminalIsEnabled() && command.length() > 0) {
-        bleTerminalLog(String("\n> ") + command + "\n");
-    }
-    
     // Если в режиме меню - передаём в менеджер меню
     if (inMenuMode) {
         switch (currentMenuState) {
