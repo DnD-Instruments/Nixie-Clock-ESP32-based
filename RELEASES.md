@@ -11,3 +11,4 @@
 | 2026-11-30 | 1.4.1-alpha | 1.0 | 801_0.1 | Runtime counters: storage diagnostics, refuse service mark without date |
 | 2026-11-30 | 1.5.0-alpha | 1.0 | 801_0.1 | Runtime counters CRC fix (counters persisted again), profiles table command |
 | 2026-11-30 | 1.5.1-alpha | 1.0 | 801_0.1 | Soft digit transition without jitter, duration 0-600 ms saved; diag removed |
+| 2026-11-30 | 1.6.0-alpha | 1.1 | 801_0.1 | Web interface: AP/STA network, web UI, journal, service, browser update, OTA always on; contract 1.1 |
