@@ -9,6 +9,10 @@
 #include "ota_manager.h"
 #include "audio_task.h"
 #include "runtime_counter.h"
+#include "identity.h"
+#include "platform_profile.h"
+#include "version.h"
+#include "version_config.h"
 #include <esp_system.h>
 
 // Объявляем внешние переменные
@@ -19,10 +23,45 @@ extern bool ds3231_available;
 extern void processSecondTick();
 extern void runAntiPoisonNow();
 
+// Контракт обмена (VERSIONING §9; описание — docs/CONTRACT.md).
+// C1: устройство объявляет версию контракта командой ver, доступной всегда (и внутри меню).
+// Строка машиночитаемая, ключ=значение через пробел; человеку — версия по VERSIONING §6.
+static void printContractVersionLine() {
+    const DeviceIdentity& id = identityGet();
+    char hw[16];
+    char mech[16];
+    identityFormatHw(id.hw_revision, hw, sizeof(hw));
+    identityFormatMech(id.mech_revision, mech, sizeof(mech));
+    const VariantBinding* b = platformGetBinding();
+    String line = String("VER contract=") + ((CFG_CONTRACT_VERSION >> 8) & 0xFF) + "." + (CFG_CONTRACT_VERSION & 0xFF) +
+                  " fw=" + FW_VERSION_STR + " build=" + FW_VERSION_FULL +
+                  " product=" + String(id.product_id) + " hw=" + hw + " mech=" + mech +
+                  " serial=" + (id.unit_serial[0] ? id.unit_serial : "-") +
+                  " profile=" + (b ? b->profile : "none");
+    Serial.println(line);
+    if (bleTerminalIsEnabled()) {
+        bleTerminalLog(line + "\n");
+    }
+}
+
+// C2: неизвестная команда — стандартный ответ «не поддерживается», без смены состояния.
+static void printUnsupported(const String& command) {
+    const String line = String("ERR UNSUPPORTED ") + command;
+    Serial.println(line);
+    if (bleTerminalIsEnabled()) {
+        bleTerminalLog(line + "\n");
+    }
+}
+
 void handleCommand(String command) {
     command.trim();
     String lowerCommand = command;
     lowerCommand.toLowerCase();
+
+    if (lowerCommand.equals("ver") || lowerCommand.equals("version")) {
+        printContractVersionLine();
+        return;
+    }
 
     // Управление BLE-монитором (доступно всегда, даже внутри меню)
     if (command.equalsIgnoreCase("bon")) {
@@ -160,6 +199,7 @@ void handleCommand(String command) {
         Serial.println("Время можно установить вручную или синхронизировать командой 'sync'");
     }
     else {
+        printUnsupported(command);
         Serial.println("Неизвестная команда. Введите 'help' для справки");
         Serial.println("Или введите 'menu' для входа в режим настройки");
         (void)audioPlaySfx(AudioSfxId::OperationError);
