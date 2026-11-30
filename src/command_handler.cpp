@@ -10,6 +10,7 @@
 #include "audio_task.h"
 #include "runtime_counter.h"
 #include "net_manager.h"
+#include "event_log.h"
 #include "display/nixie_6_spi.h"
 #include "identity.h"
 #include "platform_profile.h"
@@ -64,6 +65,19 @@ void handleCommand(String command) {
         (void)runtimeCounterSaveNow();
         delay(100);
         ESP.restart();
+        return;
+    }
+    // Журнал: log — последние ~16 КБ вывода, log err — ошибки и аварийные перезагрузки (флеш)
+    if (lowerCommand.equals("log")) {
+        eventLogPrintRecent();
+        return;
+    }
+    if (lowerCommand.equals("log err")) {
+        eventLogPrintErrors();
+        return;
+    }
+    if (lowerCommand.equals("log clear")) {
+        eventLogClearErrors();
         return;
     }
     if (lowerCommand.equals("net")) {

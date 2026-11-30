@@ -663,6 +663,10 @@ void printQuickHelp() {
     Console.println("  antipoison / a - Антиотравление");
     Console.println("  reset / rst  - Перезагрузить устройство");
     Console.println("  ver          - Версия ПО, контракта и идентичность (машиночитаемо)");
+    Console.println("  log          - Журнал: последние ~16 КБ вывода");
+    Console.println("  log err      - Ошибки и аварийные перезагрузки (хранятся во флеше)");
+    Console.println("  log clear    - Очистить журнал ошибок");
+    Console.println("  net          - Состояние сети и адрес веб-интерфейса");
 
     Console.println("\n  Работа с беспроводными интерфейсами:\n");
     Console.println("  ota on/off   - Вкл/выкл OTA окно");
