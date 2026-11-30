@@ -222,6 +222,7 @@ static void printCountersMenu() {
     Serial.print("\n╚═══════════════════════════════════════════════════════\n");
 
     Serial.println("\n1  Провести сервис");
+    Serial.println("diag  Диагностика хранения счётчиков");
     Serial.println("2  Сбросить все счётчики");
     Serial.println("3  Выход без изменений");
     printEngineeringSubmenuNavigation();
@@ -598,8 +599,19 @@ static bool handleCountersMenu(const String &command) {
         return true;
     }
 
+    if (cmd.equals("diag")) {
+        runtimeCounterPrintDiag();
+        Serial.print("> ");
+        return true;
+    }
+
     if (cmd.equals("1") || cmd.equals("service")) {
         uint32_t ymd = getCurrentLocalDateYmd();
+        if (ymd == 0) {
+            Serial.println("\n[COUNTERS] Ошибка: текущая дата неизвестна (время не установлено) - сервис не отмечен.");
+            printCountersMenu();
+            return true;
+        }
         if (runtimeCounterMarkService(ymd)) {
             Serial.println("\n[COUNTERS] Сервис отмечен.");
         } else {
