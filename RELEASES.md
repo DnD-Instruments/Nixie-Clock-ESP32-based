@@ -6,3 +6,4 @@
 | 2026-11-30 | 1.0.1-alpha | 1.0 | 801_0.1 | SQW false warning, hw menu numbering, runtime counters saved every 5 min and before reboots |
 | 2026-11-30 | 1.1.0-alpha | 1.0 | 801_0.1 | WiFi menu: select network by number from scan |
 | 2026-11-30 | 1.2.0-alpha | 1.0 | 801_0.1 | WiFi menu: test connection after saving network |
+| 2026-11-30 | 1.3.0-alpha | 1.0 | 801_0.1 | WiFi menu: w1/w2 <number> select network from scan, password prompt |
