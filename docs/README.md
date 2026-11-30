@@ -57,6 +57,7 @@ docs/
 ├── CONTRACT.md                 ← контракт обмена (ver, ERR UNSUPPORTED)
 ├── ROADMAP.md                  ← план: BLE убран, веб-интерфейс, граница веб/кабель
 ├── WEB_UI_SPEC.md              ← ТЗ веб-интерфейса (черновик), макет — web/mockup.html
+├── MENU_MAP.md                 ← карта меню: терминал ↔ веб (что есть, что добавить)
 ├── TODO.md                     ← список доработок
 └── technical/                  ← детальные справочники
     ├── TIME_MANAGER.md         ← ядро времени

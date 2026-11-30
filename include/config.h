@@ -184,6 +184,17 @@ extern Config config;
 extern Preferences preferences;
 extern NTPClient *timeClient;
 
+// Название режима боя часов: 0 — выкл, 1 — часовой, 2 — получасовой, 4 — четвертной
+inline const char* chimeModeName(uint8_t perHour) {
+    switch (perHour) {
+        case 0: return "выкл";
+        case 1: return "часовой";
+        case 2: return "получасовой";
+        case 4: return "четвертной";
+        default: return "?";
+    }
+}
+
 void initConfiguration();
 void setDefaultConfig();
 void saveConfig();

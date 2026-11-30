@@ -186,7 +186,7 @@
       <div class="row"><span>Бой часов</span><b id="vBell">—</b></div><input type="range" id="sBell" onchange="cmd('display','sbv '+this.value)" oninput="vBell.textContent=this.value+'%'">
       <div class="row"><span>Уведомления</span><b id="vNot">—</b></div><input type="range" id="sNot" onchange="cmd('display','snv '+this.value)" oninput="vNot.textContent=this.value+'%'">
       <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value)">
-        <option value="0">выкл</option><option value="1">раз в час</option><option value="2">2 в час</option><option value="4">4 в час</option></select></div>
+        <option value="1">часовой</option><option value="2">получасовой</option><option value="4">четвертной</option><option value="0">выкл</option></select></div>
       <div class="row"><span>Часы боя</span><input id="bta" style="width:110px" placeholder="08-22" onchange="cmd('display','bta '+this.value)"></div>
     </div>
     <h2>Дисплей</h2>

@@ -67,7 +67,7 @@
 - `set alarm volume 0...100` / `sav 0...100` — громкость будильника
 - `set bell volume 0...100` / `sbv 0...100` — громкость боя часов
 - `set notify volume 0...100` / `snv 0...100` — громкость уведомлений и SFX
-- `bells per hour 0|1|2|4` / `bph 0|1|2|4` — частота боя
+- `bells per hour 0|1|2|4` / `bph 1|2|4|0` (или `hour|half|quarter|off`) — бой: часовой, получасовой, четвертной, выкл
 - `bells time activity HH-HH` / `bta HH-HH` — интервал активности боя
 
 Если устройство поддерживает Nixie-дисплей:
