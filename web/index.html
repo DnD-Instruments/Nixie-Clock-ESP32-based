@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14110f">
+<title>Nixie</title>
+<style>
+  :root {
+    --bg: #14110f; --panel: #1f1a17; --line: #3a302a; --text: #f3e9df; --muted: #a8998b;
+    --glow: #ff8a3d; --glow-soft: #ff8a3d33; --ok: #7fd18b; --bad: #ff6b5e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 10px 14px; display: flex;
+           align-items: center; justify-content: space-between; }
+  header b { letter-spacing: .04em; }
+  header small { color: var(--muted); }
+  .net { font-size: 13px; color: var(--muted); }
+  .net i { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+           background: var(--ok); margin-right: 6px; }
+  main { max-width: 520px; margin: 0 auto; padding: 14px 14px 90px; }
+  section { display: none; }
+  section.on { display: block; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+       margin: 20px 0 8px; font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+          padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+         padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row span { color: var(--muted); }
+  .clock { text-align: center; padding: 22px 8px 16px; }
+  /* Лампы ИН-12А: форма катодов взята из 3D-модели индикатора (docs: Nixie_data/IN-12A) */
+  .tubes { display: flex; justify-content: center; align-items: center; gap: 4px; }
+  .tube { width: 15%; max-width: 62px; aspect-ratio: 12 / 22; border-radius: 40% 40% 34% 34% / 14% 14% 10% 10%;
+          background: radial-gradient(ellipse at 50% 45%, #2a160c 0%, #130b07 70%, #0b0705 100%);
+          border: 1px solid #3a2a20; box-shadow: inset 0 0 10px #000, inset 0 0 2px #6b4a35; position: relative; }
+  .tube svg { position: absolute; inset: 6% 8%; width: 84%; height: 88%; overflow: visible; }
+  .tube .cath { fill: none; stroke: #4a2a17; stroke-width: .32; opacity: .55; }
+  .tube .lit { fill: none; stroke: #ffb070; stroke-width: .34; stroke-linejoin: round;
+               filter: url(#glow); transition: opacity var(--fx, 150ms) linear; }
+  .tube .grid { stroke: #2b1d15; stroke-width: .12; }
+  .sep { display: flex; flex-direction: column; gap: 14px; }
+  .sep i { width: 6px; height: 6px; border-radius: 50%; background: #ff9a52;
+           box-shadow: 0 0 6px #ff7a2a, 0 0 12px #ff7a2a88; }
+  .date { color: var(--muted); margin-top: 8px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button, .btn { appearance: none; border: 1px solid var(--line); background: #2a231e;
+                 color: var(--text); border-radius: 12px; padding: 12px; font-size: 15px;
+                 width: 100%; }
+  button.primary { background: var(--glow); border-color: var(--glow); color: #1a0f07; font-weight: 600; }
+  input, select { width: 100%; background: #120f0d; color: var(--text); border: 1px solid var(--line);
+                  border-radius: 10px; padding: 11px; font-size: 16px; }
+  input[type=range] { padding: 0; accent-color: var(--glow); }
+  input[type=time] { width: auto; }
+  .toggle { position: relative; width: 48px; height: 28px; flex: none; }
+  .toggle input { display: none; }
+  .toggle b { position: absolute; inset: 0; border-radius: 28px; background: #3a302a; transition: .2s; }
+  .toggle b::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px;
+                     border-radius: 50%; background: var(--text); transition: .2s; }
+  .toggle input:checked + b { background: var(--glow); }
+  .toggle input:checked + b::after { left: 23px; }
+  .days { display: flex; gap: 6px; margin-top: 10px; }
+  .days label { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; border: 1px solid var(--line);
+                font-size: 13px; color: var(--muted); }
+  .days label.on { border-color: var(--glow); color: var(--glow); }
+  .net-item { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .net-item:last-child { border-bottom: 0; }
+  .num { color: var(--muted); width: 26px; font-variant-numeric: tabular-nums; }
+  .bars { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .net-item.sel { color: var(--glow); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .cmd { font: 12px ui-monospace, Consolas, monospace; color: var(--muted); background: #120f0d;
+         border-radius: 8px; padding: 6px 8px; margin-top: 8px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .console { font: 13px/1.45 ui-monospace, Consolas, monospace; background: #0c0a09;
+             border-radius: 10px; padding: 10px; height: 260px; overflow: auto; white-space: pre-wrap; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0f0c0b; border-top: 1px solid var(--line);
+        display: grid; grid-template-columns: repeat(5, 1fr); }
+  nav a { color: var(--muted); text-decoration: none; text-align: center; font-size: 11px; padding: 8px 2px 10px; }
+  nav a svg { display: block; width: 26px; height: 26px; margin: 0 auto 2px; fill: none; stroke: currentColor;
+              stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  nav a.on svg { filter: drop-shadow(0 0 3px var(--glow)); }
+  nav a.on { color: var(--glow); }
+  .banner { background: #3a1f12; border: 1px solid var(--glow); color: var(--text); border-radius: 12px;
+            padding: 12px; margin-bottom: 12px; font-size: 14px; }
+  .note { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; color: var(--muted);
+          font-size: 13px; margin: 14px 0; }
+  .net i.off { background: var(--bad); }
+  .toast { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%) translateY(20px); opacity: 0;
+           background: #2a231e; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; z-index: 5;
+           max-width: 92%; font-size: 14px; transition: .25s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  .toast.bad { border-color: var(--bad); color: var(--bad); }
+  .login { position: fixed; inset: 0; background: #000c; display: grid; place-items: center; z-index: 9; padding: 20px; }
+  .login form { width: 100%; max-width: 360px; }
+  [hidden] { display: none !important; }
+  .net-item { cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <div><b>NIXIE <span id="hProd">801</span></b><br><small id="hSub">…</small></div>
+  <div class="net" id="hNet"><i></i>…</div>
+</header>
+
+<main>
+  <div id="toast" class="toast"></div>
+
+  <!-- ГЛАВНАЯ -->
+  <section id="home" class="on">
+    <div class="card clock">
+      <div class="tubes" id="tubes"></div>
+      <div class="date" id="date">…</div>
+    </div>
+    <div class="card">
+      <div class="row"><span>Время UTC</span><b id="utc">…</b></div>
+      <div class="row"><span>Источник времени</span><b id="src">…</b></div>
+      <div class="row"><span>Синхронизация</span><b id="lastSync">…</b></div>
+      <div class="row"><span>Будильник 1</span><b id="nextA1">…</b></div>
+      <div class="row"><span>Будильник 2</span><b id="nextA2">…</b></div>
+    </div>
+    <div class="btns">
+      <button onclick="cmd('','sync')">Синхронизировать</button>
+      <button onclick="cmd('','a')">Антиотравление</button>
+    </div>
+  </section>
+
+  <!-- WIFI -->
+  <section id="wifi">
+    <div class="banner" id="apBanner" hidden>Нет подключения к сети. Часы работают как точка доступа
+      <b id="apName"></b> — выберите сеть, чтобы получать время из интернета.</div>
+    <h2>Доступные сети</h2>
+    <div class="card">
+      <div id="scanList"><div class="hint">Нажмите «Найти сети».</div></div>
+      <button style="margin-top:10px" onclick="scan()">Найти сети</button>
+    </div>
+    <div class="card" id="pick" hidden>
+      <div class="row"><span>Сеть</span><b id="pickName"></b></div>
+      <div style="margin:10px 0"><input type="password" id="pickPass" placeholder="Пароль"></div>
+      <div class="btns">
+        <button class="primary" onclick="saveNet(1)">Основная (1)</button>
+        <button onclick="saveNet(2)">Резервная (2)</button>
+      </div>
+    </div>
+    <h2>Сохранённые</h2>
+    <div class="card">
+      <div class="row"><span>Сеть 1</span><b id="ssid1">—</b></div>
+      <div class="row"><span>Сеть 2</span><b id="ssid2">—</b></div>
+      <div class="row"><span>Сейчас</span><b id="netNow">—</b></div>
+    </div>
+    <h2>NTP</h2>
+    <div class="card">
+      <input id="ntp1" style="margin-bottom:8px"><input id="ntp2" style="margin-bottom:8px"><input id="ntp3">
+      <button style="margin-top:10px" onclick="saveNtp()">Сохранить серверы</button>
+    </div>
+  </section>
+
+  <!-- БУДИЛЬНИКИ -->
+  <section id="alarms">
+    <h2>Будильник 1</h2>
+    <div class="card">
+      <div class="row"><input type="time" id="a1t" onchange="cmd('alarms','sal1 '+this.value)">
+        <label class="toggle"><input type="checkbox" id="a1on" onchange="cmd('alarms','al 1 '+(this.checked?'on':'off'))"><b></b></label></div>
+      <div class="row"><span>Режим</span><select id="a1mode" style="width:auto" onchange="cmd('alarms','a1m '+this.value)">
+        <option value="daily">Ежедневно</option><option value="once">Один раз</option></select></div>
+      <div class="row"><span>Мелодия №</span><input type="number" id="a1mel" min="1" max="99" style="width:90px" onchange="cmd('alarms','a1s '+this.value)"></div>
+    </div>
+    <h2>Будильник 2</h2>
+    <div class="card">
+      <div class="row"><input type="time" id="a2t" onchange="cmd('alarms','sal2 '+this.value)">
+        <label class="toggle"><input type="checkbox" id="a2on" onchange="cmd('alarms','al 2 '+(this.checked?'on':'off'))"><b></b></label></div>
+      <div class="days" id="a2days"></div>
+      <div class="row"><span>Мелодия №</span><input type="number" id="a2mel" min="1" max="99" style="width:90px" onchange="cmd('alarms','a2s '+this.value)"></div>
+    </div>
+  </section>
+
+  <!-- ЗВУК И ДИСПЛЕЙ -->
+  <section id="display">
+    <h2>Звук</h2>
+    <div class="card" id="soundCard">
+      <div class="row"><span>Будильник</span><b id="vAl">—</b></div><input type="range" id="sAl" onchange="cmd('display','sav '+this.value)" oninput="vAl.textContent=this.value+'%'">
+      <div class="row"><span>Бой часов</span><b id="vBell">—</b></div><input type="range" id="sBell" onchange="cmd('display','sbv '+this.value)" oninput="vBell.textContent=this.value+'%'">
+      <div class="row"><span>Уведомления</span><b id="vNot">—</b></div><input type="range" id="sNot" onchange="cmd('display','snv '+this.value)" oninput="vNot.textContent=this.value+'%'">
+      <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value)">
+        <option value="0">выкл</option><option value="1">раз в час</option><option value="2">2 в час</option><option value="4">4 в час</option></select></div>
+      <div class="row"><span>Часы боя</span><input id="bta" style="width:110px" placeholder="08-22" onchange="cmd('display','bta '+this.value)"></div>
+    </div>
+    <h2>Дисплей</h2>
+    <div class="card">
+      <div class="row"><span>Плавная смена цифр</span><b id="vFx">—</b></div>
+      <input type="range" id="sFx" min="0" max="600" step="10" oninput="vFx.textContent=fxText(this.value)" onchange="cmd('','disp fx '+this.value)">
+      <div class="row"><span>Автояркость</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
+      <div class="row"><span>Будни</span><input id="daw" style="width:160px" placeholder="07-09 18-23" onchange="cmd('display','daw '+this.value)"></div>
+      <div class="row"><span>Выходные</span><input id="dah" style="width:160px" placeholder="09-23" onchange="cmd('display','dah '+this.value)"></div>
+    </div>
+  </section>
+
+  <!-- ОБ УСТРОЙСТВЕ -->
+  <section id="about">
+    <div class="card" id="devCard"></div>
+    <h2>Консоль</h2>
+    <div class="card">
+      <div class="console" id="con"></div>
+      <form onsubmit="runConsole(event)" style="display:flex;gap:8px;margin-top:8px">
+        <input id="conIn" placeholder="команда терминала, например ver" autocapitalize="off" autocomplete="off">
+        <button style="width:auto">⏎</button>
+      </form>
+      <div class="hint">Те же команды, что в терминале. Инженерное меню и запись идентичности — только по кабелю.</div>
+    </div>
+  </section>
+</main>
+
+<div id="login" class="login" hidden>
+  <form class="card" onsubmit="login(event)">
+    <h2 style="margin-top:0">Вход</h2>
+    <input type="password" id="pw" placeholder="Пароль часов" autofocus>
+    <button class="primary" style="margin-top:10px">Войти</button>
+    <div class="hint" id="pwErr"></div>
+  </form>
+</div>
+
+<nav>
+  <a href="#home" class="on"><svg viewBox="0 0 24 24"><path d="M7 18V9a5 5 0 0 1 10 0v9"/><path d="M5.5 18h13"/><path d="M9 18v3M12 18v3M15 18v3"/><path d="M10 15V9.5a2 2 0 0 1 4 0V15"/><path d="M10 12.5h4"/></svg>Главная</a>
+  <a href="#wifi"><svg viewBox="0 0 24 24"><path d="M12 21V10"/><path d="M8.5 21h7"/><path d="M12 10 8 3M12 10l4-7"/><path d="M5.2 8.5a8 8 0 0 0 0 7M18.8 8.5a8 8 0 0 1 0 7"/><path d="M2.8 6.5a12 12 0 0 0 0 11M21.2 6.5a12 12 0 0 1 0 11"/></svg>WiFi</a>
+  <a href="#alarms"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2"/><path d="M4 7.5a3.2 3.2 0 0 1 4.5-4.2M20 7.5a3.2 3.2 0 0 0-4.5-4.2"/><path d="M7 20l-1.5 2M17 20l1.5 2"/><path d="M12 6V4.5"/></svg>Будильники</a>
+  <a href="#display"><svg viewBox="0 0 24 24"><path d="M3 10h3l9-6v16l-9-6H3z"/><path d="M6 10v4"/><path d="M18 9a4 4 0 0 1 0 6M20.5 6.5a8 8 0 0 1 0 11"/></svg>Звук/дисплей</a>
+  <a href="#about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 12l3-3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>Устройство</a>
+</nav>
+
+<svg width="0" height="0" style="position:absolute">
+  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <feGaussianBlur stdDeviation=".55" result="b1"/>
+    <feGaussianBlur stdDeviation="1.6" result="b2"/>
+    <feMerge><feMergeNode in="b2"/><feMergeNode in="b1"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</svg>
+
+<script>
+const IN12A = {"0":"M5.00 -3.50 4.90 -4.48 4.62 -5.41 4.16 -6.28 3.54 -7.04 2.78 -7.66 1.91 -8.12 0.98 -8.40 0.00 -8.50 -0.98 -8.40 -1.91 -8.12 -2.78 -7.66 -3.54 -7.04 -4.16 -6.28 -4.62 -5.41 -4.90 -4.48 -5.00 -3.50M-5.00 -3.50 -5.00 3.50M-5.00 3.50 -4.90 4.48 -4.62 5.41 -4.16 6.28 -3.54 7.04 -2.78 7.66 -1.91 8.12 -0.98 8.40 0.00 8.50 0.98 8.40 1.91 8.12 2.78 7.66 3.54 7.04 4.16 6.28 4.62 5.41 4.90 4.48 5.00 3.50M5.00 3.50 5.00 -3.50M5.50 -3.50 5.39 -4.60 5.25 -5.13 4.82 -6.15 4.19 -7.06 3.82 -7.46 2.95 -8.14 1.96 -8.64 0.90 -8.93M5.50 3.50 5.50 -3.50M0.90 8.93 1.96 8.64 2.47 8.42 3.40 7.82 4.19 7.06 4.53 6.62 5.06 5.65 5.39 4.60 5.50 3.50M-0.75 9.34 -0.97 9.78 -1.00 10.07 -0.93 10.37 -0.78 10.62 -0.56 10.83 -0.29 10.96 0.00 11.00 0.48 10.88 0.72 10.70 0.89 10.46 0.98 10.17 0.99 9.88 0.91 9.59 0.75 9.34M-5.50 3.50 -5.39 4.60 -5.25 5.13 -4.82 6.15 -4.19 7.06 -3.40 7.82 -2.47 8.42 -1.96 8.64 -0.90 8.93M-5.50 -3.50 -5.50 3.50M-0.90 -8.93 -1.44 -8.81 -2.47 -8.42 -3.40 -7.82 -4.19 -7.06 -4.82 -6.15 -5.06 -5.65 -5.39 -4.60 -5.50 -3.50M0.75 -9.34 0.97 -9.78 1.00 -10.07 0.93 -10.37 0.78 -10.62 0.56 -10.83 0.29 -10.96 0.00 -11.00 -0.48 -10.88 -0.72 -10.70 -0.89 -10.46 -0.98 -10.17 -0.99 -9.88 -0.91 -9.59 -0.75 -9.34","1":"M0.40 -9.08 0.65 -9.24 0.89 -9.55 0.99 -9.83 0.99 -10.13 0.86 -10.50 0.68 -10.74 0.34 -10.94 0.05 -11.00 -0.34 -10.94 -0.60 -10.80 -0.86 -10.50 -0.97 -10.23 -1.00 -9.93 -0.89 -9.55 -0.72 -9.31 -0.40 -9.08M0.25 8.85 0.25 -8.85M-0.40 9.08 -0.72 9.31 -0.89 9.55 -0.99 9.83 -0.99 10.13 -0.91 10.42 -0.68 10.74 -0.43 10.90 -0.05 11.00 0.25 10.97 0.60 10.80 0.81 10.59 0.97 10.23 1.00 9.93 0.89 9.55 0.65 9.24 0.40 9.08M-0.25 -8.85 -0.25 8.85","2":"M-0.80 9.40 -0.99 9.85 -0.99 10.14 -0.91 10.43 -0.60 10.80 -0.34 10.94 -0.05 11.00 0.24 10.97 0.52 10.86 0.86 10.51 0.97 10.24 1.00 9.95 0.94 9.66 0.80 9.40M-5.00 9.00 -1.00 9.00M-2.36 3.03 -2.88 3.42 -3.77 4.37 -4.44 5.48 -4.86 6.71 -5.00 8.00M-0.89 -8.92 -1.37 -8.81 -2.29 -8.44 -3.13 -7.90 -3.84 -7.21 -4.14 -6.81 -4.61 -5.94 -4.90 -4.99 -5.00 -4.00M0.75 -9.33 0.97 -9.77 1.00 -10.07 0.93 -10.36 0.78 -10.62 0.56 -10.83 0.30 -10.96 0.00 -11.00 -0.48 -10.88 -0.72 -10.70 -0.89 -10.45 -0.99 -10.17 -0.99 -9.87 -0.91 -9.58 -0.75 -9.33M1.00 9.00 5.00 9.00M2.52 -0.27 -2.36 3.03M-4.50 -4.00 -4.41 -4.90 -4.30 -5.34 -3.94 -6.17 -3.43 -6.91 -3.12 -7.24 -2.42 -7.80 -2.02 -8.02 -1.18 -8.34 -0.74 -8.44 0.16 -8.50 1.06 -8.37 1.49 -8.25 2.31 -7.86 3.03 -7.33 3.35 -7.01 3.88 -6.28 4.26 -5.46 4.38 -5.02 4.50 -4.13 4.43 -3.23 4.33 -2.79 4.00 -1.95 3.51 -1.19 3.21 -0.85 2.52 -0.27M2.80 0.14 3.56 -0.49 3.89 -0.86 4.18 -1.25 4.64 -2.13 4.80 -2.59 4.98 -3.56 5.00 -4.05 4.89 -5.03 4.77 -5.51 4.38 -6.42 4.12 -6.84 3.48 -7.59 2.71 -8.20 2.28 -8.45 1.84 -8.65 0.89 -8.92M-2.08 3.44 2.80 0.14M-4.48 7.50 -4.27 6.44 -3.87 5.44 -3.27 4.54 -2.91 4.13 -2.08 3.44M5.00 8.50 -4.48 8.50","3":"M-0.75 9.34 -0.97 9.78 -1.00 10.07 -0.93 10.37 -0.78 10.62 -0.56 10.83 -0.29 10.96 0.00 11.00 0.29 10.96 0.56 10.83 0.78 10.62 0.93 10.37 0.99 9.88 0.91 9.59 0.75 9.34M-5.05 5.68 -4.52 6.64 -4.18 7.07 -3.39 7.83 -2.46 8.42 -1.96 8.64 -0.90 8.93M-0.27 -1.49 0.22 -1.50 1.19 -1.36 2.12 -1.03 2.55 -0.80 2.96 -0.53 3.69 0.13 4.28 0.92 4.51 1.35 4.85 2.27 4.99 3.24 4.99 3.73 4.95 4.22 4.71 5.18 4.52 5.63 4.02 6.47 3.71 6.86 2.98 7.51 2.57 7.79 1.68 8.21 1.21 8.35 0.24 8.49 -0.74 8.44 -1.69 8.21 -2.15 8.02 -2.99 7.51 -3.37 7.20 -4.02 6.47 -4.30 6.06 -4.71 5.17M4.40 -8.50 -0.27 -1.49M-5.00 -8.50 4.40 -8.50M-1.00 -9.00 -5.00 -9.00M0.80 -9.40 0.99 -9.85 0.99 -10.14 0.91 -10.43 0.74 -10.67 0.52 -10.86 0.05 -11.00 -0.24 -10.97 -0.52 -10.86 -0.74 -10.67 -0.91 -10.43 -1.00 -9.95 -0.94 -9.66 -0.80 -9.40M5.00 -9.00 1.00 -9.00M0.64 -1.96 5.00 -8.50M0.90 8.93 1.94 8.65 2.91 8.16 3.36 7.86 4.15 7.11 4.48 6.69 5.02 5.75 5.36 4.72 5.50 3.64 5.49 3.10 5.30 2.03 4.91 1.02 4.33 0.11 3.58 -0.68 2.69 -1.30 1.70 -1.73 0.64 -1.96","4":"M-4.50 5.50 2.50 5.50M2.50 5.50 2.50 -7.50M2.50 -7.50 -0.27 -7.50M-0.27 -7.50 -4.50 4.09M-4.50 4.09 -4.50 5.50M3.00 9.00 3.00 6.00M1.16 9.84 2.84 9.23M0.72 9.31 0.40 9.08 0.12 9.01 -0.18 9.02 -0.55 9.16 -0.77 9.36 -0.96 9.71 -1.00 10.00 -0.92 10.39 -0.77 10.64 -0.46 10.89 -0.18 10.98 0.22 10.98 0.49 10.87 0.73 10.69 0.94 10.35 1.00 10.06M2.34 8.88 0.99 9.37M2.50 6.00 2.50 8.65M-5.00 6.00 2.50 6.00M-5.00 4.00 -5.00 6.00M-0.62 -8.00 -5.00 4.00M0.40 -9.08 0.72 -9.31 0.89 -9.55 0.99 -9.83 0.99 -10.13 0.91 -10.42 0.68 -10.74 0.43 -10.90 0.05 -11.00 -0.25 -10.97 -0.60 -10.80 -0.86 -10.50 -0.97 -10.23 -1.00 -9.93 -0.89 -9.55 -0.72 -9.31 -0.40 -9.08M3.00 -8.00 0.25 -8.00M3.00 5.50 3.00 -8.00M5.00 5.50 3.00 5.50M3.00 6.00 5.00 6.00","5":"M2.52 0.27 2.88 0.54 3.51 1.19 4.00 1.95 4.33 2.79 4.43 3.23 4.50 4.13 4.38 5.02 4.26 5.46 3.88 6.28 3.35 7.01 3.03 7.33 2.31 7.86 1.49 8.25 1.06 8.37 0.16 8.50 -0.74 8.44 -1.18 8.34 -2.02 8.02 -2.78 7.54 -3.12 7.24 -3.71 6.55 -4.14 5.76 -4.30 5.34 -4.41 4.90 -4.50 4.00M-2.36 -3.03 2.52 0.27M-5.00 -8.00 -4.86 -6.71 -4.69 -6.08 -4.14 -4.90 -3.35 -3.87 -2.36 -3.03M-1.00 -9.00 -5.00 -9.00M0.80 -9.40 0.99 -9.85 0.99 -10.14 0.91 -10.43 0.74 -10.67 0.52 -10.86 0.05 -11.00 -0.24 -10.97 -0.52 -10.86 -0.74 -10.67 -0.91 -10.43 -1.00 -9.95 -0.94 -9.66 -0.80 -9.40M5.00 -9.00 1.00 -9.00M-4.48 -8.50 5.00 -8.50M-2.08 -3.44 -2.91 -4.13 -3.59 -4.97 -4.10 -5.93 -4.27 -6.44 -4.48 -7.50M2.80 -0.14 -2.08 -3.44M0.89 8.92 1.84 8.65 2.28 8.45 2.71 8.20 3.48 7.59 3.82 7.23 4.38 6.42 4.59 5.97 4.89 5.03 4.97 4.55 4.98 3.56 4.91 3.07 4.64 2.13 4.43 1.68 3.89 0.86 3.56 0.49 2.80 -0.14M-0.75 9.33 -0.97 9.77 -1.00 10.07 -0.93 10.36 -0.78 10.62 -0.56 10.83 -0.30 10.96 0.00 11.00 0.48 10.88 0.72 10.70 0.89 10.45 0.99 10.17 0.99 9.87 0.91 9.58 0.75 9.33M-5.00 4.00 -4.98 4.50 -4.78 5.47 -4.39 6.39 -3.84 7.21 -3.50 7.57 -2.72 8.19 -1.84 8.65 -0.89 8.92","6":"M5.00 3.50 4.98 3.01 4.78 2.05 4.62 1.59 4.16 0.72 3.54 -0.04 2.78 -0.66 2.36 -0.91 1.45 -1.28 0.98 -1.40 0.00 -1.50 -0.49 -1.48 -1.45 -1.28 -2.36 -0.91 -3.17 -0.37 -3.87 0.33 -4.16 0.72 -4.62 1.59 -4.90 2.52 -5.00 3.50 -4.98 3.99 -4.78 4.95 -4.41 5.86 -4.16 6.28 -3.54 7.04 -2.78 7.66 -2.36 7.91 -1.45 8.28 -0.49 8.48 0.49 8.48 1.45 8.28 1.91 8.12 2.78 7.66 3.54 7.04 3.87 6.67 4.41 5.86 4.78 4.95 4.90 4.48 5.00 3.50M-3.58 -0.67 0.22 -8.94M0.90 8.93 1.95 8.64 2.93 8.15 3.38 7.84 4.17 7.08 4.80 6.19 5.24 5.18 5.47 4.11 5.48 3.02 5.27 1.94 5.09 1.42 4.58 0.46 3.89 -0.39 3.04 -1.08 2.07 -1.59 1.56 -1.78 1.02 -1.90 -0.07 -2.00 -1.15 -1.88 -1.68 -1.74 -2.69 -1.30 -3.58 -0.67M-0.75 9.34 -0.97 9.78 -1.00 10.07 -0.93 10.37 -0.78 10.62 -0.56 10.83 -0.29 10.96 0.00 11.00 0.48 10.88 0.72 10.70 0.89 10.46 0.98 10.17 0.99 9.88 0.91 9.59 0.75 9.34M-4.99 1.18 -5.35 2.24 -5.50 3.36 -5.41 4.48 -5.28 5.03 -4.86 6.07 -4.24 7.00 -3.44 7.79 -2.50 8.40 -1.98 8.63 -0.90 8.93M-0.35 -8.79 -4.99 1.18M0.36 -9.07 0.62 -9.21 0.82 -9.43 0.95 -9.69 1.00 -10.08 0.93 -10.37 0.72 -10.70 0.48 -10.88 0.11 -10.99 -0.19 -10.98 -0.55 -10.83 -0.77 -10.63 -0.96 -10.29 -1.00 -10.00 -0.92 -9.61 -0.77 -9.36 -0.46 -9.11","7":"M-1.00 -9.00 -5.00 -9.00M0.80 -9.40 0.99 -9.85 0.99 -10.14 0.91 -10.43 0.74 -10.67 0.52 -10.86 0.05 -11.00 -0.24 -10.97 -0.52 -10.86 -0.74 -10.67 -0.91 -10.43 -1.00 -9.95 -0.94 -9.66 -0.80 -9.40M5.00 -9.00 1.00 -9.00M0.30 8.81 5.00 -8.50M-0.39 9.08 -0.64 9.23 -0.84 9.45 -0.96 9.72 -0.99 10.11 -0.92 10.40 -0.69 10.72 -0.45 10.89 -0.07 11.00 0.22 10.98 0.58 10.82 0.79 10.61 0.97 10.26 1.00 9.97 0.91 9.58 0.75 9.34 0.43 9.10M4.48 -8.50 -0.24 8.91M-5.00 -8.50 4.48 -8.50","8":"M3.25 -5.25 3.19 -5.88 2.87 -6.78 2.30 -7.55 1.53 -8.12 0.63 -8.44 -0.32 -8.48 -1.24 -8.25 -2.06 -7.76 -2.51 -7.31 -3.00 -6.49 -3.19 -5.88 -3.23 -4.93 -3.11 -4.31 -2.70 -3.44 -2.30 -2.95 -1.53 -2.38 -0.94 -2.14 0.00 -2.00 0.63 -2.06 1.53 -2.38 2.06 -2.74 2.70 -3.44 3.11 -4.31 3.25 -5.25M5.00 3.50 4.98 3.01 4.78 2.05 4.41 1.14 4.16 0.72 3.87 0.33 3.17 -0.37 2.36 -0.91 1.45 -1.28 0.98 -1.40 0.00 -1.50 -0.49 -1.48 -1.45 -1.28 -2.36 -0.91 -3.17 -0.37 -3.87 0.33 -4.16 0.72 -4.62 1.59 -4.90 2.52 -5.00 3.50 -4.98 3.99 -4.78 4.95 -4.41 5.86 -4.16 6.28 -3.54 7.04 -2.78 7.66 -2.36 7.91 -1.45 8.28 -0.49 8.48 0.49 8.48 1.45 8.28 1.91 8.12 2.78 7.66 3.54 7.04 3.87 6.67 4.41 5.86 4.78 4.95 4.90 4.48 5.00 3.50M-0.75 9.34 -0.97 9.78 -1.00 10.07 -0.93 10.37 -0.78 10.62 -0.56 10.83 -0.29 10.96 0.00 11.00 0.48 10.88 0.72 10.70 0.89 10.46 0.98 10.17 0.99 9.88 0.91 9.59 0.75 9.34M-0.85 -8.90 -1.90 -8.48 -2.77 -7.78 -3.40 -6.84 -3.72 -5.76 -3.70 -4.64 -3.35 -3.57 -2.95 -2.93 -2.43 -2.39 -1.47 -1.80M0.73 -9.32 0.97 -9.74 1.00 -10.04 0.94 -10.33 0.81 -10.59 0.60 -10.80 0.34 -10.94 0.05 -11.00 -0.24 -10.97 -0.52 -10.86 -0.75 -10.67 -0.91 -10.42 -0.99 -10.14 -0.99 -9.84 -0.90 -9.56 -0.73 -9.32M1.47 -1.80 2.43 -2.39 3.17 -3.24 3.62 -4.27 3.74 -5.01 3.72 -5.76 3.40 -6.84 2.77 -7.78 1.90 -8.48 0.85 -8.90M0.90 8.93 1.44 8.81 2.46 8.42 2.94 8.15 3.81 7.47 4.52 6.63 5.06 5.66 5.25 5.15 5.47 4.07 5.50 3.52 5.39 2.42 5.07 1.37 4.54 0.40 3.84 -0.44 2.97 -1.13 2.50 -1.40 1.47 -1.80M-1.47 -1.80 -2.50 -1.40 -2.97 -1.13 -3.84 -0.44 -4.54 0.40 -4.83 0.87 -5.26 1.89 -5.47 2.97 -5.47 4.07 -5.39 4.61 -5.06 5.66 -4.81 6.16 -4.19 7.06 -3.81 7.47 -2.94 8.15 -1.96 8.64 -0.90 8.93","9":"M5.00 -3.50 4.98 -3.99 4.78 -4.95 4.62 -5.41 4.16 -6.28 3.87 -6.67 3.17 -7.37 2.36 -7.91 1.45 -8.28 0.49 -8.48 -0.49 -8.48 -0.98 -8.40 -1.91 -8.12 -2.36 -7.91 -3.17 -7.37 -3.54 -7.04 -4.16 -6.28 -4.62 -5.41 -4.78 -4.95 -4.98 -3.99 -4.98 -3.01 -4.90 -2.52 -4.62 -1.59 -4.16 -0.72 -3.54 0.04 -2.78 0.66 -2.36 0.91 -1.45 1.28 -0.49 1.48 0.49 1.48 0.98 1.40 1.45 1.28 2.36 0.91 3.17 0.37 3.87 -0.33 4.41 -1.14 4.78 -2.05 4.98 -3.01 5.00 -3.50M-0.36 9.07 -0.62 9.21 -0.82 9.43 -0.95 9.69 -1.00 10.08 -0.93 10.37 -0.72 10.70 -0.48 10.88 -0.11 10.99 0.19 10.98 0.55 10.83 0.77 10.63 0.96 10.29 1.00 10.00 0.92 9.61 0.77 9.36 0.46 9.11M3.58 0.67 -0.22 8.94M-0.90 -8.93 -1.95 -8.64 -2.93 -8.15 -3.80 -7.48 -4.17 -7.08 -4.80 -6.19 -5.24 -5.18 -5.47 -4.11 -5.48 -3.02 -5.40 -2.47 -5.09 -1.42 -4.58 -0.46 -3.89 0.39 -3.04 1.08 -2.57 1.36 -1.56 1.78 -0.48 1.98 0.07 2.00 1.15 1.88 2.20 1.54 2.69 1.30 3.58 0.67M0.75 -9.34 0.97 -9.78 1.00 -10.07 0.93 -10.37 0.78 -10.62 0.56 -10.83 0.29 -10.96 0.00 -11.00 -0.48 -10.88 -0.72 -10.70 -0.89 -10.46 -0.98 -10.17 -0.99 -9.88 -0.91 -9.59 -0.75 -9.34M4.99 -1.18 5.35 -2.24 5.50 -3.36 5.41 -4.48 5.28 -5.03 4.86 -6.07 4.24 -7.00 3.86 -7.42 2.98 -8.12 1.98 -8.63 0.90 -8.93M0.35 8.79 4.99 -1.18"};
+const STACK = ['3','8','9','4','5','2','6','1','0','7'];
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, '0');
+const WD = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+let S = null, clockBase = null, scanned = [], pickIdx = -1;
+
+// ---------- лампы ИН-12А
+function makeTube() {
+  const t = document.createElement('div'); t.className = 'tube';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-6.2 -11.6 12.4 23.2');
+  for (let y = -10; y <= 10; y += 2) { const l = document.createElementNS(NS, 'line');
+    l.setAttribute('x1', -5.8); l.setAttribute('x2', 5.8); l.setAttribute('y1', y); l.setAttribute('y2', y);
+    l.setAttribute('class', 'grid'); svg.appendChild(l); }
+  for (const d of [...STACK].reverse()) { const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', IN12A[d]); p.setAttribute('class', 'cath'); svg.appendChild(p); }
+  const lit = {};
+  for (const d of Object.keys(IN12A)) { const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', IN12A[d]); p.setAttribute('class', 'lit'); p.style.opacity = 0; svg.appendChild(p); lit[d] = p; }
+  t.appendChild(svg); t.cur = null;
+  t.show = d => { if (t.cur === d) return; if (t.cur !== null) lit[t.cur].style.opacity = 0; lit[d].style.opacity = 1; t.cur = d; };
+  return t;
+}
+const tubes = [];
+(() => { const box = $('tubes');
+  for (let i = 0; i < 6; i++) {
+    if (i === 2 || i === 4) { const s = document.createElement('div'); s.className = 'sep'; s.innerHTML = '<i></i><i></i>'; box.appendChild(s); }
+    const t = makeTube(); tubes.push(t); box.appendChild(t);
+  } })();
+
+// Время часов: берём из /api/state и ведём локально между опросами
+function renderClock() {
+  if (!clockBase) return;
+  const sec = clockBase.local + Math.floor((Date.now() - clockBase.at) / 1000);
+  const h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60, s = sec % 60;
+  const str = pad(h) + pad(m) + pad(s);
+  tubes.forEach((t, i) => t.show(str[i]));
+  const u = clockBase.utc + Math.floor((Date.now() - clockBase.at) / 1000);
+  $('utc').textContent = pad(Math.floor(u / 3600) % 24) + ':' + pad(Math.floor(u / 60) % 60) + ':' + pad(u % 60);
+}
+setInterval(renderClock, 200);
+const toSec = hms => { const [h, m, s] = hms.split(':').map(Number); return h * 3600 + m * 60 + s; };
+
+// ---------- API
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
+  if (r.status === 401) { $('login').hidden = false; throw new Error('auth'); }
+  return r.json();
+}
+function toast(text, bad) { const t = $('toast'); t.textContent = text; t.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 3500); }
+function log(line) { const c = $('con'); c.textContent += line + '\n'; c.scrollTop = c.scrollHeight; }
+async function cmd(menu, c) {
+  try {
+    const r = await api('/api/cmd', {menu, cmd: c});
+    const out = (r.out || '').replace(/\r/g, '').trim();
+    log('> ' + c + (out ? '\n' + out : ''));
+    toast(out.split('\n').filter(Boolean).slice(-1)[0] || c, !r.ok);
+    setTimeout(refresh, 400);
+    return r;
+  } catch (e) { if (e.message !== 'auth') toast('Нет связи с часами', true); }
+}
+async function login(e) {
+  e.preventDefault();
+  const r = await fetch('/api/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: $('pw').value})});
+  if (r.ok) { $('login').hidden = true; refresh(); } else { $('pwErr').textContent = 'Неверный пароль'; }
+}
+
+// ---------- отрисовка состояния
+const fxText = v => +v ? v + ' мс' : 'выкл';
+const setIf = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+function hm(a) { return pad(a.h) + ':' + pad(a.m); }
+function render() {
+  const s = S;
+  clockBase = {local: toSec(s.time.local), utc: toSec(s.time.utc), at: Date.now()};
+  renderClock();
+  $('hProd').textContent = String(s.device.product).padStart(3, '0');
+  $('hSub').textContent = (s.device.profile || 'нет профиля') + ' · ' + s.device.fw;
+  $('hNet').innerHTML = s.net.connected ? '<i></i>' + s.net.ssid + ' · ' + s.net.ip
+                                        : '<i class="off"></i>' + (s.net.ap ? 'точка доступа ' + s.net.apSsid : 'нет сети');
+  const off = s.time.offset >= 0 ? '+' + s.time.offset : s.time.offset;
+  $('date').textContent = WD[s.time.wday] + ', ' + s.time.date + ' · ' + s.time.tz + ' (UTC' + off + (s.time.dst ? ', летнее' : '') + ')';
+  $('src').textContent = s.time.source === 'DS3231' ? 'DS3231' + (s.time.autoSync ? ' + NTP' : '') : 'внутренние часы ESP32';
+  $('lastSync').textContent = s.time.syncing ? 'идёт…' : s.time.lastSync ? new Date(s.time.lastSync * 1000).toLocaleString('ru-RU') : 'не было';
+  const a = s.alarms;
+  $('nextA1').textContent = a[0].on ? hm(a[0]) + (a[0].once ? ' (один раз)' : ' (ежедневно)') : 'выкл';
+  $('nextA2').textContent = a[1].on ? hm(a[1]) : 'выкл';
+  // WiFi
+  $('apBanner').hidden = s.net.connected || !s.net.ap; $('apName').textContent = s.net.apSsid;
+  $('ssid1').textContent = s.net.ssid1 || '—'; $('ssid2').textContent = s.net.ssid2 || '—';
+  $('netNow').textContent = s.net.connected ? s.net.ssid + ', ' + s.net.rssi + ' dBm, ' + s.net.host + '.local' : 'нет подключения';
+  ['ntp1', 'ntp2', 'ntp3'].forEach((id, i) => setIf(id, s.net.ntp[i]));
+  // будильники
+  setIf('a1t', hm(a[0])); $('a1on').checked = a[0].on; setIf('a1mode', a[0].once ? 'once' : 'daily'); setIf('a1mel', a[0].melody);
+  setIf('a2t', hm(a[1])); $('a2on').checked = a[1].on; setIf('a2mel', a[1].melody);
+  renderDays(a[1].days);
+  // звук и дисплей
+  $('soundCard').style.opacity = s.sound.enabled ? 1 : .45;
+  setIf('sAl', s.sound.alarm); $('vAl').textContent = s.sound.alarm + '%';
+  setIf('sBell', s.sound.bell); $('vBell').textContent = s.sound.bell + '%';
+  setIf('sNot', s.sound.notify); $('vNot').textContent = s.sound.notify + '%';
+  setIf('bph', s.sound.bph); setIf('bta', pad(s.sound.bellFrom) + '-' + pad(s.sound.bellTo));
+  setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
+  $('bc').checked = s.display.autoBright;
+  const iv = (x) => pad(x[0]) + '-' + pad(x[1]) + (x[2] || x[3] ? ' ' + pad(x[2]) + '-' + pad(x[3]) : '');
+  setIf('daw', iv(s.display.workdays)); setIf('dah', iv(s.display.holidays));
+  // устройство
+  const d = s.device, rows = [
+    ['Изделие', String(d.product).padStart(3, '0')], ['Плата / механика', d.hw + ' / ' + d.mech],
+    ['Серийный номер', d.pin || '— (образец)'], ['Профиль', d.profile || 'не найден'], ['Идентичность', d.identity],
+    ['Прошивка', d.fw], ['Сборка', d.build], ['Контракт', d.contract],
+    ['Моточасы', Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60)],
+    ['Последний сервис', d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан'],
+    ['Включений', d.boots], ['Работает', Math.floor(d.uptime / 3600) + ' ч ' + Math.floor(d.uptime / 60) % 60 + ' мин'],
+    ['Свободная память', Math.round(d.heap / 1024) + ' КБ']];
+  $('devCard').innerHTML = rows.map(r => '<div class="row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
+}
+function renderDays(mask) {
+  const box = $('a2days'); if (box.children.length === 0) {
+    ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].forEach((n, i) => { const l = document.createElement('label'); l.textContent = n;
+      l.onclick = () => { l.classList.toggle('on'); const sel = [...box.children].map((c, k) => c.classList.contains('on') ? k + 1 : 0).filter(Boolean);
+        cmd('alarms', 'a2d ' + (sel.length ? sel.join(',') : '1,2,3,4,5,6,7')); };
+      box.appendChild(l); }); }
+  [...box.children].forEach((l, i) => l.classList.toggle('on', !!(mask & (1 << i))));
+}
+async function refresh() {
+  try { S = await api('/api/state'); render(); } catch (e) { if (e.message !== 'auth') $('hNet').innerHTML = '<i class="off"></i>нет связи с часами'; }
+}
+
+// ---------- WiFi
+async function scan() {
+  $('scanList').innerHTML = '<div class="hint">Поиск…</div>';
+  try { scanned = await api('/api/wifi/scan'); } catch (e) { return; }
+  const bars = r => r > -55 ? '▂▄▆█' : r > -67 ? '▂▄▆' : r > -78 ? '▂▄' : '▂';
+  $('scanList').innerHTML = scanned.length ? scanned.map((n, i) =>
+    '<div class="net-item" onclick="pick(' + i + ')"><span class="num">' + (i + 1) + '</span>' + esc(n.ssid) +
+    '<span class="bars">' + bars(n.rssi) + (n.open ? ' открытая' : ' 🔒') + '</span></div>').join('') : '<div class="hint">Сетей не найдено</div>';
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function pick(i) {
+  pickIdx = i; $('pick').hidden = false; $('pickName').textContent = scanned[i].ssid;
+  $('pickPass').value = ''; $('pickPass').hidden = scanned[i].open;
+  document.querySelectorAll('.net-item').forEach((el, k) => el.classList.toggle('sel', k === i));
+}
+function saveNet(slot) {
+  if (pickIdx < 0) return;
+  const n = scanned[pickIdx], p = $('pickPass').value;
+  if (!n.open && !p) { toast('Введите пароль', true); return; }
+  // та же команда, что в терминале: wifi "<SSID>" <пароль> (сеть 1) / wifi2 … (сеть 2)
+  cmd('wifi', (slot === 1 ? 'wifi' : 'wifi2') + ' "' + n.ssid + '" ' + p);
+  toast('Сохранено, подключаюсь… результат появится в консоли и в шапке');
+}
+async function saveNtp() {
+  for (const i of [1, 2, 3]) { const v = $('ntp' + i).value.trim(); if (v && v !== S.net.ntp[i - 1]) await cmd('wifi', 'set ntp' + i + ' ' + v); }
+}
+async function runConsole(e) {
+  e.preventDefault(); const c = $('conIn').value.trim(); if (!c) return; $('conIn').value = ''; await cmd('', c);
+}
+
+// ---------- навигация
+const show = id => {
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
+  window.scrollTo(0, 0);
+};
+document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.getAttribute('href').slice(1)); }));
+
+refresh().then(() => { if (S && !S.net.connected && S.net.ap) show('wifi'); });   // точка доступа — сразу WiFi
+setInterval(() => { if (!document.hidden && $('login').hidden) refresh(); }, 3000);
+</script>
+
+</body>
+</html>

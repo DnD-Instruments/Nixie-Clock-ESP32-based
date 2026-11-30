@@ -15,6 +15,7 @@
 #include "platform_profile.h"
 #include "runtime_counter.h"
 #include "net_manager.h"
+#include "web_server.h"
 #include "console.h"
 #include <esp_system.h>
 
@@ -367,6 +368,7 @@ void setup() {
     platformResolveProfile();
     nixie6SetTransitionDurationMs(config.soft_transition_ms);
     netInit();   // WiFi постоянно: подключение в фоне или точка доступа
+    webInit();   // веб-интерфейс: http://nixie-xxxx.local/
     displayManager.begin();
     initNTPClient();
     checkTimeSource(); 
@@ -454,6 +456,7 @@ void loop() {
     }
 
     netProcess();
+    webProcess();
     otaProcess();
 
     // Во время активной OTA-передачи приоритет — сетевой стек/обработчик OTA.
