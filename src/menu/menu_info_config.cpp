@@ -148,7 +148,8 @@ void printInfoMenu() {
     };
 
     Serial.println("\n=== Системная информация ===\n");
-    Serial.printf("Версия ПО: %s\n", FIRMWARE_VERSION);
+    Serial.printf("Версия ПО: %s\n", FW_VERSION_STR);
+    Serial.printf("Сборка: %s\n", FW_VERSION_FULL);
     Serial.printf("Серийный номер устройства: %s\n", config.serial_number);
 
     char lastServiceDate[24];
