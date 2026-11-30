@@ -144,6 +144,9 @@ void printTimeMenu() {
     Console.println("  tz auto / tza      - Автоматическое определение пояса");
     Console.println("  tz manual / tzm    - Отключить автоопределение");
     Console.println("  tz check / tzc     - Сравнить правила DST (ezTime vs таблица)");
+    Console.println("  tz set <Region/City> - Выбрать зону по имени (без списка)");
+    Console.println("  tz presets         - Список зон (по строке на зону)");
+    Console.println("  tz offset <ч> [dst <доб> [правила]] - Ручная зона без диалога, напр.: tz offset +2 dst 1");
 
     printMappingMenuCommands();  //Управление меню
 }
@@ -272,6 +275,64 @@ void handleTimeMenu(String command) {
             // Используем новую функцию из timezone_manager
             ::listAvailableTimezones();
             tz_list_state = 1;  // Активируем режим выбора зоны
+            return;
+        }
+        // --- Без диалога (для веба и скриптов) ---
+        // tz set <Region/City> — выбрать зону из таблицы
+        if (cmdLower.startsWith("tz set ")) {
+            String name = command.substring(7);
+            name.trim();
+            if (setTimezone(name.c_str())) {
+                Console.printf("\n[TZ] Установлена зона: %s\n", name.c_str());
+                onTimezoneActivated();
+            } else {
+                Console.printf("\nERR зона не найдена: %s\n", name.c_str());
+            }
+            tz_list_state = 0;
+            return;
+        }
+        // tz presets — список зон одной строкой на зону (TZ <№> <имя> <std> <dst> <название>)
+        if (cmdLower.equals("tz presets")) {
+            printTimezonePresetsMachine();
+            tz_list_state = 0;
+            return;
+        }
+        // tz offset <std> [dst <добавка> [eu | <8 чисел правил>]]
+        //   tz offset +3              — UTC+3 без летнего времени
+        //   tz offset +2 dst 1        — UTC+2, летом +1, европейские правила
+        //   tz offset +2 dst 1 3 5 0 2 10 5 0 3 — свои правила (мес нед день час ×2)
+        if (cmdLower.startsWith("tz offset ")) {
+            String args = cmdLower.substring(10);
+            args.trim();
+            long v[12]; int n = 0; bool dst = false; int dstAt = -1;
+            while (args.length() && n < 12) {
+                const int sp = args.indexOf(' ');
+                String tok = sp < 0 ? args : args.substring(0, sp);
+                args = sp < 0 ? String("") : args.substring(sp + 1);
+                args.trim();
+                if (tok == "dst") { dst = true; dstAt = n; continue; }
+                if (tok == "eu") continue;
+                v[n++] = tok.toInt();
+            }
+            bool ok = n >= 1;
+            int8_t stdOff = ok ? static_cast<int8_t>(v[0]) : 0;
+            int8_t add = 0;
+            uint8_t rules[8];
+            const uint8_t* rp = nullptr;
+            if (ok && dst) {
+                ok = dstAt == 1 && n >= 2;
+                if (ok) add = static_cast<int8_t>(v[1]);
+                if (ok && n == 10) { for (int i = 0; i < 8; ++i) rules[i] = static_cast<uint8_t>(v[2 + i]); rp = rules; }
+                else if (ok && n != 2) ok = false;
+            } else if (ok && n != 1) {
+                ok = false;
+            }
+            if (ok && setManualTimezone(stdOff, add, rp)) {
+                Console.printf("\n[TZ] Ручная зона: UTC%+d%s\n", stdOff, add ? ", летнее время" : ", без летнего времени");
+            } else {
+                Console.println("\nERR формат: tz offset <-12..14> [dst <добавка> [мес нед день час мес нед день час]]");
+            }
+            tz_list_state = 0;
             return;
         }
         if (cmdLower.equals("tz auto") || cmdLower.equals("tza")) {

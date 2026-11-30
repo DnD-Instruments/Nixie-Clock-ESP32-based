@@ -56,4 +56,6 @@ bool compareDSTRulesWithEzTime(const TimezonePreset* preset, int startYear, int 
 bool savePosixOverride(const char* tz_name);
 bool clearPosixOverrideIfZone(const char* tz_name);
 bool getEzTimeData(time_t utc, int8_t &offset_hours, bool &dst_active);
-void setupManualOffset();  // Ручная настройка смещения
+void setupManualOffset();  // Ручная настройка смещения (пошаговый диалог в терминале)
+bool setManualTimezone(int8_t std, int8_t dstAdd, const uint8_t* rules);  // без диалога (tz offset)
+void printTimezonePresetsMachine();  // tz presets
