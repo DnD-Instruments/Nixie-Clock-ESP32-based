@@ -299,7 +299,7 @@ void printConfigMenu() {
     Console.printf("  • Громкость будильника: %u%%\n", static_cast<unsigned>(config.alarm_volume));
     Console.printf("  • Громкость боя: %u%%\n", static_cast<unsigned>(config.chime_volume));
     Console.printf("  • Громкость уведомлений: %u%%\n", static_cast<unsigned>(config.notification_volume));
-    Console.printf("  • Бой в час: %u\n", static_cast<unsigned>(config.chimes_per_hour));
+    Console.printf("  • Бой: %s\n", chimeModeName(config.chimes_per_hour));
     Console.printf("  • Активность боя: %u-%u\n",
                   static_cast<unsigned>(config.chime_active_start_hour),
                   static_cast<unsigned>(config.chime_active_end_hour));

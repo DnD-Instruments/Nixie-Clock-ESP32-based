@@ -188,7 +188,7 @@ void printDisplayMenu() {
         Console.printf("\n║ Громкость будильника: %3u%%", static_cast<unsigned>(config.alarm_volume));
         Console.printf("\n║ Громкость боя:        %3u%%", static_cast<unsigned>(config.chime_volume));
         Console.printf("\n║ Громк. уведомлений:   %3u%%", static_cast<unsigned>(config.notification_volume));
-        Console.printf("\n║ Бой в час:            %u", static_cast<unsigned>(config.chimes_per_hour));
+        Console.printf("\n║ Бой:                  %s", chimeModeName(config.chimes_per_hour));
         Console.printf("\n║ Активность боя:       %u-%u", static_cast<unsigned>(config.chime_active_start_hour), static_cast<unsigned>(config.chime_active_end_hour));
         Console.printf("\n║ Приветствие:          %s", config.startup_sound_enabled ? "on" : "off");
     } else {
@@ -215,7 +215,7 @@ void printDisplayMenu() {
         Console.println("  set notify volume / snv 0...100     - Уровень прочих уведомлений (BLE/SFX)");
 
         Console.println("\nНастройка боя:");
-        Console.println("  bells per hour / bph 0|1|2|4        - 4=четвертной, 2=половинный, 1=часовой, 0=выкл");
+        Console.println("  bells per hour / bph 0|1|2|4        - бой: 1=часовой, 2=получасовой, 4=четвертной, 0=выкл");
         Console.println("  bells time activity / bta HH-HH     - Активность боя (полуинтервал [start,end))");
         Console.println("\nПриветственная мелодия:");
         Console.println("  start_sound on/off                     - Вкл/выкл приветственную мелодию при старте");
@@ -314,13 +314,19 @@ void handleDisplayMenu(String command) {
             arg = lower.substring(15);
         }
         arg.trim();
-        int v = arg.toInt();
+        // число (0|1|2|4) или название: off / hour / half / quarter
+        int v = -1;
+        if (arg == "off") v = 0;
+        else if (arg == "hour") v = 1;
+        else if (arg == "half") v = 2;
+        else if (arg == "quarter") v = 4;
+        else if (arg.length() == 1 && isDigit(arg[0])) v = arg.toInt();
         if (!(v == 0 || v == 1 || v == 2 || v == 4)) {
-            Console.println("Неверное значение. Допустимо только: 0, 1, 2 или 4");
+            Console.println("Неверное значение. Бой: 1 (hour) — часовой, 2 (half) — получасовой, 4 (quarter) — четвертной, 0 (off) — выкл");
         } else {
             config.chimes_per_hour = static_cast<uint8_t>(v);
             saveConfig();
-            Console.printf("Бой в час установлен: %u\n", static_cast<unsigned>(config.chimes_per_hour));
+            Console.printf("Бой установлен: %s\n", chimeModeName(config.chimes_per_hour));
         }
         printDisplayMenu();
         return;
