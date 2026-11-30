@@ -224,7 +224,6 @@ static void printCountersMenu() {
     Serial.print("\n╚═══════════════════════════════════════════════════════\n");
 
     Serial.println("\n1  Провести сервис");
-    Serial.println("diag  Диагностика хранения счётчиков");
     Serial.println("2  Сбросить все счётчики");
     Serial.println("3  Выход без изменений");
     printEngineeringSubmenuNavigation();
@@ -629,12 +628,6 @@ static bool handleCountersMenu(const String &command) {
 
     if (cmd.equals("help") || cmd.equals("?")) {
         printCountersMenu();
-        return true;
-    }
-
-    if (cmd.equals("diag")) {
-        runtimeCounterPrintDiag();
-        Serial.print("> ");
         return true;
     }
 
