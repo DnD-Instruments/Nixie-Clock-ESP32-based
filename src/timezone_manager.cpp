@@ -837,6 +837,88 @@ bool getEzTimeData(time_t utc, int8_t &offset_hours, bool &dst_active) {
 
 // ========== РУЧНАЯ НАСТРОЙКА СМЕЩЕНИЯ ==========
 
+// Сохранить ручную зону (manualPreset) в конфиг и применить — общий хвост диалога (100)
+// и прямой команды tz offset.
+static void applyManualPreset() {
+    // Сохраняем настройки в config
+    strcpy(config.time_config.timezone_name, "MANUAL");
+    config.time_config.automatic_localtime = false;
+    
+    // Сохраняем параметры ручной зоны в config
+    config.time_config.manual_std_offset = manualPreset.std_offset;
+    config.time_config.manual_dst_offset = manualPreset.dst_offset;
+    config.time_config.manual_dst_start_month = manualPreset.dst_start_month;
+    config.time_config.manual_dst_start_week = manualPreset.dst_start_week;
+    config.time_config.manual_dst_start_dow = manualPreset.dst_start_dow;
+    config.time_config.manual_dst_start_hour = manualPreset.dst_start_hour;
+    config.time_config.manual_dst_end_month = manualPreset.dst_end_month;
+    config.time_config.manual_dst_end_week = manualPreset.dst_end_week;
+    config.time_config.manual_dst_end_dow = manualPreset.dst_end_dow;
+    config.time_config.manual_dst_end_hour = manualPreset.dst_end_hour;
+    
+    // Активируем ручной preset
+    manualPresetActive = true;
+    
+    // Пересчитываем текущее смещение
+    time_t now = time(nullptr);
+    bool dst_now = calculateDSTStatus(now, &manualPreset);
+    config.time_config.current_offset = dst_now ? manualPreset.dst_offset : manualPreset.std_offset;
+    config.time_config.current_dst_active = dst_now;
+    
+    saveConfig();
+    
+    Console.print("\n\n╭────────────────────────────────────────────────────────╮");
+    Console.print("\n│                 ✅ НАСТРОЙКА ЗАВЕРШЕНА                 │");
+    Console.print("\n╰────────────────────────────────────────────────────────╯");
+    Console.printf("\nРежим: Ручная настройка");
+    Console.printf("\nСтандартное смещение: UTC%+d", manualPreset.std_offset);
+    if (manualPreset.dst_start_month > 0) {
+        Console.printf("\nDST смещение: UTC%+d", manualPreset.dst_offset);
+        Console.printf("\nТекущее смещение: UTC%+d (DST: %s)", 
+                     config.time_config.current_offset,
+                     config.time_config.current_dst_active ? "ON" : "OFF");
+    } else {
+        Console.printf("\nТекущее смещение: UTC%+d (DST не используется)", config.time_config.current_offset);
+    }
+    Console.print("\n\n");
+}
+
+// Ручная зона без диалога (для команды tz offset и веба).
+// std — стандартное смещение, ч; dstAdd — добавка летнего времени, ч (0 — без DST);
+// rules — 8 чисел правил DST (мес, нед, день, час начала; мес, нед, день, час окончания)
+// или nullptr — европейские правила (посл. вс марта 02:00 -> посл. вс октября 03:00).
+bool setManualTimezone(int8_t std, int8_t dstAdd, const uint8_t* rules) {
+    if (std < -12 || std > 14 || std + dstAdd < -12 || std + dstAdd > 14) return false;
+    manualPreset.std_offset = std;
+    if (dstAdd == 0) {
+        manualPreset.dst_offset = std;
+        manualPreset.dst_start_month = manualPreset.dst_start_week = manualPreset.dst_start_dow = manualPreset.dst_start_hour = 0;
+        manualPreset.dst_end_month = manualPreset.dst_end_week = manualPreset.dst_end_dow = manualPreset.dst_end_hour = 0;
+    } else {
+        const uint8_t eu[8] = {3, 5, 0, 2, 10, 5, 0, 3};
+        const uint8_t* r = rules ? rules : eu;
+        if (r[0] < 1 || r[0] > 12 || r[1] < 1 || r[1] > 5 || r[2] > 6 || r[3] > 23 ||
+            r[4] < 1 || r[4] > 12 || r[5] < 1 || r[5] > 5 || r[6] > 6 || r[7] > 23) return false;
+        manualPreset.dst_offset = std + dstAdd;
+        manualPreset.dst_start_month = r[0]; manualPreset.dst_start_week = r[1];
+        manualPreset.dst_start_dow = r[2]; manualPreset.dst_start_hour = r[3];
+        manualPreset.dst_end_month = r[4]; manualPreset.dst_end_week = r[5];
+        manualPreset.dst_end_dow = r[6]; manualPreset.dst_end_hour = r[7];
+    }
+    applyManualPreset();
+    return true;
+}
+
+// Машиночитаемый список зон: TZ <№> <имя> <std> <dst> <название>
+void printTimezonePresetsMachine() {
+    const uint8_t n = getPresetsCount();
+    for (uint8_t i = 0; i < n; ++i) {
+        const TimezonePreset* p = getPresetByIndex(i);
+        Console.printf("TZ %u %s %d %d %s\n", static_cast<unsigned>(i + 1), p->zone_name,
+                       p->std_offset, p->dst_offset, p->display_name);
+    }
+}
+
 void setupManualOffset() {
     Console.print("\n╭────────────────────────────────────────────────────────╮");
     Console.print("\n│            РУЧНАЯ НАСТРОЙКА СМЕЩЕНИЯ ОТ UTC            │");
@@ -1020,47 +1102,7 @@ void setupManualOffset() {
         Console.print("\n✓ DST не используется\n");
     }
     
-    // Сохраняем настройки в config
-    strcpy(config.time_config.timezone_name, "MANUAL");
-    config.time_config.automatic_localtime = false;
-    
-    // Сохраняем параметры ручной зоны в config
-    config.time_config.manual_std_offset = manualPreset.std_offset;
-    config.time_config.manual_dst_offset = manualPreset.dst_offset;
-    config.time_config.manual_dst_start_month = manualPreset.dst_start_month;
-    config.time_config.manual_dst_start_week = manualPreset.dst_start_week;
-    config.time_config.manual_dst_start_dow = manualPreset.dst_start_dow;
-    config.time_config.manual_dst_start_hour = manualPreset.dst_start_hour;
-    config.time_config.manual_dst_end_month = manualPreset.dst_end_month;
-    config.time_config.manual_dst_end_week = manualPreset.dst_end_week;
-    config.time_config.manual_dst_end_dow = manualPreset.dst_end_dow;
-    config.time_config.manual_dst_end_hour = manualPreset.dst_end_hour;
-    
-    // Активируем ручной preset
-    manualPresetActive = true;
-    
-    // Пересчитываем текущее смещение
-    time_t now = time(nullptr);
-    bool dst_now = calculateDSTStatus(now, &manualPreset);
-    config.time_config.current_offset = dst_now ? manualPreset.dst_offset : manualPreset.std_offset;
-    config.time_config.current_dst_active = dst_now;
-    
-    saveConfig();
-    
-    Console.print("\n\n╭────────────────────────────────────────────────────────╮");
-    Console.print("\n│                 ✅ НАСТРОЙКА ЗАВЕРШЕНА                 │");
-    Console.print("\n╰────────────────────────────────────────────────────────╯");
-    Console.printf("\nРежим: Ручная настройка");
-    Console.printf("\nСтандартное смещение: UTC%+d", manualPreset.std_offset);
-    if (manualPreset.dst_start_month > 0) {
-        Console.printf("\nDST смещение: UTC%+d", manualPreset.dst_offset);
-        Console.printf("\nТекущее смещение: UTC%+d (DST: %s)", 
-                     config.time_config.current_offset,
-                     config.time_config.current_dst_active ? "ON" : "OFF");
-    } else {
-        Console.printf("\nТекущее смещение: UTC%+d (DST не используется)", config.time_config.current_offset);
-    }
-    Console.print("\n\n");
+    applyManualPreset();
 }
 
 // ========== ДИАГНОСТИКА DST ПРАВИЛ ==========
