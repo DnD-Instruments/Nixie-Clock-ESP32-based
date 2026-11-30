@@ -137,14 +137,14 @@ static void printHardwareMenu() {
 
     if (configurable) {
         Serial.println("Набор модулей (макет - модули подключаются по факту сборки):");
-        Serial.println("6  audio <1/0>   - Наличие аудиоподсистемы (I2S/SD) и всех ф-й звука");
-        Serial.println("7  <1/2/3>       - button / enc / enc+button");
-        Serial.println("8  IR <1/0>      - Наличие датчика движения");
+        Serial.println("1  audio <1/0>   - Наличие аудиоподсистемы (I2S/SD) и всех ф-й звука");
+        Serial.println("2  <1/2/3>       - button / enc / enc+button");
+        Serial.println("3  IR <1/0>      - Наличие датчика движения");
     } else {
         Serial.println("Набор модулей задан платой (профиль) и не меняется.");
     }
-    Serial.println("9  Light sens cal- Калибровка датчика освещения");
-    Serial.println("10 disp fx on|off- эффект мягкой смены цифр (только NIXIE clock)");
+    Serial.println("4  Light sens cal- Калибровка датчика освещения");
+    Serial.println("5  disp fx on|off- эффект мягкой смены цифр (только NIXIE clock)");
     printEngineeringSubmenuNavigation();
     Serial.print("> ");
 }
@@ -280,6 +280,7 @@ static bool handleIdentityMenu(const String &command) {
             return true;
         }
         Serial.println("\n[ID] Идентичность записана. Перезагрузка для применения профиля...");
+        (void)runtimeCounterSaveNow();
         delay(300);
         ESP.restart();
         return true;
@@ -305,7 +306,7 @@ static bool handleHardwareMenu(const String &command) {
     // Модули переключаются только на макете (или без профиля - для диагностики).
     {
         const VariantBinding* b = platformGetBinding();
-        const bool moduleCmd = cmd.startsWith("6 ") || cmd.startsWith("7 ") || cmd.startsWith("8 ") ||
+        const bool moduleCmd = cmd.startsWith("1 ") || cmd.startsWith("2 ") || cmd.startsWith("3 ") ||
                                cmd.startsWith("audio") || cmd.startsWith("ir ") ||
                                cmd.equals("button") || cmd.equals("enc") || cmd.equals("enc+button");
         if (moduleCmd && b != nullptr && !b->modules_configurable) {
@@ -315,7 +316,7 @@ static bool handleHardwareMenu(const String &command) {
         }
     }
 
-    if (cmd.equals("6 1") || cmd.equals("audio 1")) {
+    if (cmd.equals("1 1") || cmd.equals("audio 1")) {
         config.audio_module_enabled = true;
         saveConfig();
         platformRefreshCapabilities();
@@ -327,7 +328,7 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.equals("6 0") || cmd.equals("audio 0")) {
+    if (cmd.equals("1 0") || cmd.equals("audio 0")) {
         config.audio_module_enabled = false;
         config.alarm1.enabled = false;
         config.alarm2.enabled = false;
@@ -341,7 +342,7 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.equals("7 1") || cmd.equals("button")) {
+    if (cmd.equals("2 1") || cmd.equals("button")) {
         config.ui_control_mode = UI_CONTROL_BUTTON_ONLY;
         saveConfig();
         Serial.println("\n[HW] Управление: КНОПКА");
@@ -349,7 +350,7 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.equals("7 2") || cmd.equals("enc")) {
+    if (cmd.equals("2 2") || cmd.equals("enc")) {
         config.ui_control_mode = UI_CONTROL_ENCODER_ONLY;
         saveConfig();
         Serial.println("\n[HW] Управление: ЭНКОДЕР");
@@ -357,7 +358,7 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.equals("7 3") || cmd.equals("enc+button")) {
+    if (cmd.equals("2 3") || cmd.equals("enc+button")) {
         config.ui_control_mode = UI_CONTROL_ENCODER_BUTTON;
         saveConfig();
         Serial.println("\n[HW] Управление: ЭНКОДЕР + КНОПКА");
@@ -365,7 +366,7 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.equals("8 1") || cmd.equals("ir 1")) {
+    if (cmd.equals("3 1") || cmd.equals("ir 1")) {
         config.ir_sensor_enabled = true;
         saveConfig();
         Serial.println("\n[HW] IR датчик движения: ВКЛЮЧЕНО");
@@ -373,7 +374,7 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.equals("8 0") || cmd.equals("ir 0")) {
+    if (cmd.equals("3 0") || cmd.equals("ir 0")) {
         config.ir_sensor_enabled = false;
         saveConfig();
         Serial.println("\n[HW] IR датчик движения: ОТКЛЮЧЕНО");
@@ -381,26 +382,26 @@ static bool handleHardwareMenu(const String &command) {
         return true;
     }
 
-    if (cmd.equals("9") || cmd.equals("light sens cal")) {
+    if (cmd.equals("4") || cmd.equals("light sens cal")) {
         Serial.println("\n[HW] Калибровка датчика освещения: -=В разработке=-");
         Serial.print("> ");
         return true;
     }
 
-    if (cmd.equals("disp fx on") || cmd.equals("disp fx off") || cmd.startsWith("10 ")) {
+    if (cmd.equals("disp fx on") || cmd.equals("disp fx off") || cmd.startsWith("5 ")) {
         bool parsed = false;
         bool enable = false;
 
-        if (cmd.equals("disp fx on") || cmd.equals("10 on") || cmd.equals("10 disp fx on")) {
+        if (cmd.equals("disp fx on") || cmd.equals("5 on") || cmd.equals("5 disp fx on")) {
             parsed = true;
             enable = true;
-        } else if (cmd.equals("disp fx off") || cmd.equals("10 off") || cmd.equals("10 disp fx off")) {
+        } else if (cmd.equals("disp fx off") || cmd.equals("5 off") || cmd.equals("5 disp fx off")) {
             parsed = true;
             enable = false;
         }
 
         if (!parsed) {
-            Serial.println("\n[DISP][FX] Ошибка: используйте '10 disp fx on' или '10 disp fx off'");
+            Serial.println("\n[DISP][FX] Ошибка: используйте '5 on' или '5 off'");
             Serial.print("> ");
             return true;
         }
