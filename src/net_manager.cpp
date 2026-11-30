@@ -1,0 +1,237 @@
+#include "console_io.h"
+#include "net_manager.h"
+
+#include "config.h"
+#include "identity.h"
+
+#include <WiFi.h>
+#include <DNSServer.h>
+#include <ESPmDNS.h>
+
+namespace {
+
+enum class NetState : uint8_t {
+    NoNetworks,    // сети не заданы — работает только точка доступа
+    Connecting,    // идёт попытка подключения к слоту g_slot
+    Connected,
+    RetryWait      // обе сети не ответили — ждём и пробуем снова
+};
+
+constexpr uint32_t kConnectTimeoutMs = 15000;
+constexpr uint32_t kRetryPeriodMs = 60000;
+constexpr uint32_t kApOffDelayMs = 60000;  // после подключения точка доступа гаснет через минуту
+
+NetState g_state = NetState::NoNetworks;
+uint8_t g_slot = 1;
+uint8_t g_firstSlot = 1;
+uint32_t g_deadline = 0;
+bool g_reportResult = false;     // печатать результат (после смены сети пользователем)
+volatile uint8_t g_lastReason = 0;
+bool g_apActive = false;
+uint32_t g_apOffAt = 0;
+bool g_mdnsStarted = false;
+DNSServer g_dns;
+char g_hostname[24] = "nixie";
+char g_apSsid[32] = "Nixie";
+
+const char* slotSsid(uint8_t slot) { return slot == 1 ? config.wifi_ssid : config.wifi_ssid_2; }
+const char* slotPass(uint8_t slot) { return slot == 1 ? config.wifi_pass : config.wifi_pass_2; }
+bool slotConfigured(uint8_t slot) { return slotSsid(slot)[0] != '\0'; }
+bool anyConfigured() { return slotConfigured(1) || slotConfigured(2); }
+
+const char* reasonText(uint8_t reason) {
+    switch (reason) {
+        case WIFI_REASON_NO_AP_FOUND: return "сеть не найдена (вне зоны или неверный SSID)";
+        case WIFI_REASON_AUTH_FAIL:
+        case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_802_1X_AUTH_FAILED: return "неверный пароль";
+        case WIFI_REASON_ASSOC_FAIL:
+        case WIFI_REASON_AUTH_EXPIRE: return "точка доступа не приняла подключение";
+        case 0: return "нет ответа за отведённое время";
+        default: return "ошибка подключения";
+    }
+}
+
+bool reasonIsFinal(uint8_t r) {
+    return r == WIFI_REASON_NO_AP_FOUND || r == WIFI_REASON_AUTH_FAIL ||
+           r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || r == WIFI_REASON_HANDSHAKE_TIMEOUT;
+}
+
+void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
+    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+        g_lastReason = info.wifi_sta_disconnected.reason;
+    }
+}
+
+void startAp() {
+    if (g_apActive) return;
+    WiFi.mode(anyConfigured() ? WIFI_AP_STA : WIFI_AP);
+#ifdef OTA_PASSWORD
+    const bool ok = WiFi.softAP(g_apSsid, OTA_PASSWORD);  // пароль экземпляра — пока общий из secrets.ini
+#else
+    const bool ok = WiFi.softAP(g_apSsid);
+#endif
+    if (!ok) {
+        Console.print("\n[NET][ERR] Не удалось поднять точку доступа");
+        return;
+    }
+    g_dns.setErrorReplyCode(DNSReplyCode::NoError);
+    g_dns.start(53, "*", WiFi.softAPIP());   // портал: любое имя -> часы
+    g_apActive = true;
+    g_apOffAt = 0;
+    Console.printf("\n[NET] Точка доступа %s, адрес http://%s/", g_apSsid, WiFi.softAPIP().toString().c_str());
+}
+
+void stopAp() {
+    if (!g_apActive) return;
+    g_dns.stop();
+    WiFi.softAPdisconnect(true);
+    WiFi.mode(WIFI_STA);
+    g_apActive = false;
+    Console.print("\n[NET] Точка доступа выключена (есть подключение к сети)");
+}
+
+void startMdns() {
+    if (g_mdnsStarted) return;
+    if (MDNS.begin(g_hostname)) {
+        MDNS.addService("http", "tcp", 80);
+        g_mdnsStarted = true;
+    }
+}
+
+void beginSlot(uint8_t slot) {
+    g_slot = slot;
+    g_lastReason = 0;
+    WiFi.disconnect(false, false);
+    delay(20);
+    WiFi.begin(slotSsid(slot), slotPass(slot));
+    g_deadline = millis() + kConnectTimeoutMs;
+    g_state = NetState::Connecting;
+    Console.printf("\n[NET] Подключение к сети %u: %s", static_cast<unsigned>(slot), slotSsid(slot));
+}
+
+// следующий слот после неудачи; false — слоты исчерпаны
+bool nextSlot() {
+    const uint8_t other = (g_slot == 1) ? 2 : 1;
+    if (other != g_firstSlot && slotConfigured(other)) {
+        beginSlot(other);
+        return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+void netInit() {
+    // Имена из MAC: nixie-3f2a.local и точка доступа Nixie-801-3F2A
+    uint8_t mac[6] = {0};
+    WiFi.macAddress(mac);
+    snprintf(g_hostname, sizeof(g_hostname), "nixie-%02x%02x", mac[4], mac[5]);
+    snprintf(g_apSsid, sizeof(g_apSsid), "Nixie-%03u-%02X%02X",
+             static_cast<unsigned>(identityGet().product_id), mac[4], mac[5]);
+
+    WiFi.persistent(false);       // учётные данные храним сами (config), не в NVS драйвера
+    WiFi.setAutoReconnect(true);
+    WiFi.setHostname(g_hostname);
+    WiFi.onEvent(onWifiEvent, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
+
+    if (anyConfigured()) {
+        g_firstSlot = slotConfigured(1) ? 1 : 2;
+        beginSlot(g_firstSlot);
+    } else {
+        g_state = NetState::NoNetworks;
+        Console.print("\n[NET] Сети WiFi не заданы — открываю точку доступа для настройки");
+        startAp();
+    }
+}
+
+void netProcess() {
+    if (g_apActive) {
+        g_dns.processNextRequest();
+    }
+
+    const uint32_t now = millis();
+    switch (g_state) {
+        case NetState::NoNetworks:
+            if (anyConfigured()) {          // сеть задали — пробуем
+                g_firstSlot = slotConfigured(1) ? 1 : 2;
+                beginSlot(g_firstSlot);
+            }
+            break;
+
+        case NetState::Connecting:
+            if (WiFi.status() == WL_CONNECTED) {
+                g_state = NetState::Connected;
+                Console.printf("\n[NET] ПОДКЛЮЧЕНО: %s, IP %s, сигнал %d dBm, http://%s.local/",
+                               slotSsid(g_slot), WiFi.localIP().toString().c_str(), WiFi.RSSI(), g_hostname);
+                startMdns();
+                if (g_apActive) g_apOffAt = now + kApOffDelayMs;
+                g_reportResult = false;
+            } else if (static_cast<int32_t>(now - g_deadline) >= 0 || reasonIsFinal(g_lastReason)) {
+                Console.printf("\n[NET] НЕ ПОДКЛЮЧИЛОСЬ к %s: %s (код %u)", slotSsid(g_slot),
+                               reasonText(g_lastReason), static_cast<unsigned>(g_lastReason));
+                if (!nextSlot()) {
+                    WiFi.disconnect(false, false);
+                    g_state = NetState::RetryWait;
+                    g_deadline = now + kRetryPeriodMs;
+                    g_reportResult = false;
+                    startAp();
+                }
+            }
+            break;
+
+        case NetState::Connected:
+            if (WiFi.status() != WL_CONNECTED) {
+                Console.print("\n[NET] Связь с сетью потеряна, переподключаюсь");
+                g_firstSlot = g_slot;
+                beginSlot(g_slot);
+            } else if (g_apActive && g_apOffAt != 0 && static_cast<int32_t>(now - g_apOffAt) >= 0 &&
+                       WiFi.softAPgetStationNum() == 0) {
+                stopAp();
+            }
+            break;
+
+        case NetState::RetryWait:
+            if (!anyConfigured()) {
+                g_state = NetState::NoNetworks;
+            } else if (static_cast<int32_t>(now - g_deadline) >= 0 && WiFi.softAPgetStationNum() == 0) {
+                // пока к точке доступа кто-то подключён (настраивает), не переключаем радио
+                g_firstSlot = slotConfigured(1) ? 1 : 2;
+                beginSlot(g_firstSlot);
+            }
+            break;
+    }
+}
+
+void netReconnect(uint8_t slot) {
+    if (!slotConfigured(slot)) slot = slotConfigured(1) ? 1 : 2;
+    if (!slotConfigured(slot)) return;
+    g_firstSlot = slot;
+    g_reportResult = true;
+    beginSlot(slot);
+}
+
+void netApOn() { startAp(); }
+
+bool netIsConnected() { return WiFi.status() == WL_CONNECTED; }
+bool netIsApActive() { return g_apActive; }
+const char* netHostname() { return g_hostname; }
+const char* netApSsid() { return g_apSsid; }
+String netIpString() { return netIsConnected() ? WiFi.localIP().toString() : String(); }
+String netApIpString() { return g_apActive ? WiFi.softAPIP().toString() : String(); }
+int netRssi() { return netIsConnected() ? WiFi.RSSI() : 0; }
+String netConnectedSsid() { return netIsConnected() ? WiFi.SSID() : String(); }
+
+void netPrintStatus() {
+    Console.printf("\n[NET] Сеть: %s", netIsConnected() ? "подключено" : "нет подключения");
+    if (netIsConnected()) {
+        Console.printf(" — %s, IP %s, %d dBm, http://%s.local/", WiFi.SSID().c_str(),
+                       WiFi.localIP().toString().c_str(), WiFi.RSSI(), g_hostname);
+    }
+    Console.printf("\n[NET] Точка доступа: %s", g_apActive ? g_apSsid : "выкл");
+    if (g_apActive) Console.printf(", http://%s/", WiFi.softAPIP().toString().c_str());
+    Console.println();
+}

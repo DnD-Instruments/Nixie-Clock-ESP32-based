@@ -4,6 +4,7 @@
 #include "config.h"
 #include "time_utils.h"
 #include "ota_manager.h"
+#include "net_manager.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -75,96 +76,6 @@ static bool resolveScannedNetwork(const String& token, String& ssidOut, bool& op
     return true;
 }
 
-// ---------- Проверочное подключение после ввода сети ----------
-static volatile bool wifiTestInProgress = false;
-static volatile uint8_t g_lastDisconnectReason = 0;
-static uint8_t g_testSlot = 1;
-
-static void onWifiTestEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
-    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
-        g_lastDisconnectReason = info.wifi_sta_disconnected.reason;
-    }
-}
-
-static const char* wifiFailReasonText(uint8_t reason, wl_status_t st) {
-    switch (reason) {
-        case WIFI_REASON_NO_AP_FOUND: return "сеть не найдена (вне зоны или неверный SSID)";
-        case WIFI_REASON_AUTH_FAIL:
-        case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
-        case WIFI_REASON_HANDSHAKE_TIMEOUT:
-        case WIFI_REASON_802_1X_AUTH_FAILED: return "неверный пароль";
-        case WIFI_REASON_ASSOC_FAIL:
-        case WIFI_REASON_AUTH_EXPIRE: return "точка доступа не приняла подключение";
-        default: break;
-    }
-    if (st == WL_NO_SSID_AVAIL) return "сеть не найдена (вне зоны или неверный SSID)";
-    if (st == WL_CONNECT_FAILED) return "ошибка подключения (вероятно, неверный пароль)";
-    return "нет ответа за отведённое время";
-}
-
-static void wifiTestTask(void* param) {
-    (void)param;
-    const char* ssid = (g_testSlot == 1) ? config.wifi_ssid : config.wifi_ssid_2;
-    const char* pass = (g_testSlot == 1) ? config.wifi_pass : config.wifi_pass_2;
-
-    Console.printf("\n[WiFi] Проверка подключения к '%s'...\n", ssid);
-    g_lastDisconnectReason = 0;
-    const wifi_event_id_t evId = WiFi.onEvent(onWifiTestEvent, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-
-    WiFi.mode(WIFI_STA);
-    WiFi.disconnect(false, false);
-    delay(50);
-    WiFi.begin(ssid, pass);
-
-    const uint32_t deadline = millis() + 15000UL;
-    wl_status_t st = WiFi.status();
-    while (millis() < deadline) {
-        st = WiFi.status();
-        if (st == WL_CONNECTED) break;
-        // Неверный пароль / нет сети — драйвер сообщает причину, дальше ждать незачем
-        if (g_lastDisconnectReason == WIFI_REASON_AUTH_FAIL ||
-            g_lastDisconnectReason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
-            g_lastDisconnectReason == WIFI_REASON_HANDSHAKE_TIMEOUT ||
-            g_lastDisconnectReason == WIFI_REASON_NO_AP_FOUND) {
-            break;
-        }
-        delay(200);
-    }
-
-    if (st == WL_CONNECTED) {
-        Console.printf("[WiFi] ПОДКЛЮЧЕНО: '%s', IP %s, сигнал %d dBm\n",
-                      ssid, WiFi.localIP().toString().c_str(), WiFi.RSSI());
-    } else {
-        Console.printf("[WiFi] НЕ ПОДКЛЮЧИЛОСЬ к '%s': %s (код %u). Данные сохранены — проверьте и введите снова\n",
-                      ssid, wifiFailReasonText(g_lastDisconnectReason, st),
-                      static_cast<unsigned>(g_lastDisconnectReason));
-    }
-
-    // Проверка не держит WiFi: им пользуются синхронизация и OTA, когда им нужно
-    WiFi.removeEvent(evId);
-    WiFi.disconnect(false, false);
-    wifiTestInProgress = false;
-    Console.print("> ");
-    vTaskDelete(NULL);
-}
-
-static void startWifiTest(uint8_t slot) {
-    if (wifiTestInProgress || wifiScanInProgress) {
-        Console.println("[WiFi] Проверка подключения отложена: идёт сканирование или другая проверка");
-        return;
-    }
-    if (otaIsEnabled() || isSyncInProgress()) {
-        Console.println("[WiFi] Проверка подключения пропущена: WiFi сейчас занят (OTA или синхронизация)");
-        return;
-    }
-    g_testSlot = slot;
-    wifiTestInProgress = true;
-    if (xTaskCreatePinnedToCore(wifiTestTask, "wifi_test", 6144, NULL, 1, NULL, 0) != pdPASS) {
-        wifiTestInProgress = false;
-        Console.println("[WiFi] Ошибка запуска проверки подключения");
-    }
-}
-
 // Запись сети в слот 1 (основная) или 2 (резервная) + проверочное подключение.
 static void storeWifiCredentials(uint8_t slot, const String& ssid, const String& password) {
     char* ssidDst = (slot == 1) ? config.wifi_ssid : config.wifi_ssid_2;
@@ -182,12 +93,25 @@ static void storeWifiCredentials(uint8_t slot, const String& ssid, const String&
                   slot == 1 ? "сеть 1" : "сеть 2, резервная", ssidDst);
     saveConfig();
     Console.println("WiFi настройки сохранены во flash");
-    startWifiTest(slot);
+    netReconnect(slot);   // подключение с отчётом: ПОДКЛЮЧЕНО / НЕ ПОДКЛЮЧИЛОСЬ + причина
 }
 
 // wifi / wifi2 <SSID> <пароль> — ручной ввод
 static void setWifiCredentialsManual(uint8_t slot, String args) {
     args.trim();
+    // SSID с пробелами — в кавычках: wifi "My Net" пароль
+    if (args.startsWith("\"")) {
+        const int q = args.indexOf('"', 1);
+        if (q < 0) {
+            Console.println("Не закрыта кавычка в имени сети");
+            return;
+        }
+        String quoted = args.substring(1, q);
+        String pass = args.substring(q + 1);
+        pass.trim();
+        storeWifiCredentials(slot, quoted, pass);
+        return;
+    }
     const int spaceIdx = args.indexOf(' ');
     if (spaceIdx == -1) {
         Console.println("Нужно указать SSID и пароль. Выбор из списка: wifi scan, затем w1 <номер> / w2 <номер>");
