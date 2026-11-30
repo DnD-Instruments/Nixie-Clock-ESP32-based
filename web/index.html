@@ -7,8 +7,8 @@
 <title>Nixie</title>
 <style>
   :root {
-    --bg: #0b0807; --panel: #16100d; --line: #33231b; --text: #f6e8dc; --muted: #a8968a;
-    --glow: #ff6a1a; --glow-hi: #ffb978; --glow-soft: #ff6a1a33; --ok: #8fd49a; --bad: #ff6b5e;
+    --bg: #0b0807; --panel: #16100d; --line: #35241a; --text: #f6e6d6; --muted: #a8937f;
+    --glow: #ff7e0f; --glow-hi: #ffb867; --glow-soft: #ff7e0f33; --ok: #8fd49a; --bad: #ff6b5e;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
@@ -33,12 +33,15 @@
   .row:last-child { border-bottom: 0; }
   .row span { color: var(--muted); }
   .clock { text-align: center; padding: 22px 8px 16px; }
-  /* Лампы ИН-12А — шрифт IN12A Nixie (Host/Docs/design/in12a-nixie-font): цифры восстановлены
-     по катодам из STEP, свечение — четыре слоя одного символа, сетка анода — отдельный слой */
+  /* Лампы ИН-12А — шрифт IN12A Nixie SemiBold (Host/Docs/design/in12a-nixie-semi-bolt-font):
+     цифры по катодам из STEP, жгут 1.23 мм; свечение — четыре слоя одного символа, сетка анода
+     отдельным слоем; цвета свечения — переменные --c-* в .nixie */
 /* IN-12A nixie digit — слои: violet-ореол → оранжевый ореол → bloom → ядро → (сетка) */
+
 @font-face {
   font-family: "IN12A Nixie";
-  src: url("data:font/woff;base64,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") format("woff");
+  src: url("data:font/woff;base64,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") format("woff");
+  font-weight: 600;
   font-display: block;
 }
 
@@ -47,6 +50,14 @@
 .nixie {
   --glow: 1;          /* 0…1.5 сила оранжевого ореола */
   --violet: 1;        /* 0…2   ртутный фиолетовый ореол */
+  /* Цвета (оранжевая палитра). Прежняя, более светлая:
+     --c-halo:#ff4210; --c-bloom:#ff7a2a; --c-bloom-edge:#ff6a1c; --c-core:#fff2e0; --c-core-edge:#ffc184; */
+  --c-halo: #ff5a00;
+  --c-bloom: #ff7e0f;
+  --c-bloom-edge: #ff6f00;
+  --c-core: #ffb867;
+  --c-core-edge: #ff9330;
+  font-weight: 600;   /* 400 = Regular (0.82 мм), 600 = SemiBold (1.23 мм) */
   position: relative;
   width: .8em; height: 1.4em;
   font-family: "IN12A Nixie", monospace;
@@ -64,10 +75,10 @@
 
 .nixie .halo-v { color: transparent; -webkit-text-stroke: .16em rgba(140, 70, 255, .55); filter: blur(.17em);
                  mix-blend-mode: screen; opacity: min(1, calc(.5 * var(--glow) * var(--violet))); }
-.nixie .halo-o { color: transparent; -webkit-text-stroke: .07em #ff4210; filter: blur(.07em);
+.nixie .halo-o { color: transparent; -webkit-text-stroke: .07em var(--c-halo); filter: blur(.07em);
                  mix-blend-mode: screen; opacity: min(1, calc(.8 * var(--glow))); }
-.nixie .bloom  { color: #ff7a2a; -webkit-text-stroke: .025em #ff6a1c; filter: blur(.018em); mix-blend-mode: screen; }
-.nixie .core   { color: #fff2e0; -webkit-text-stroke: .008em #ffc184; paint-order: stroke fill; }
+.nixie .bloom  { color: var(--c-bloom); -webkit-text-stroke: .025em var(--c-bloom-edge); filter: blur(.018em); mix-blend-mode: screen; }
+.nixie .core   { color: var(--c-core); -webkit-text-stroke: .008em var(--c-core-edge); paint-order: stroke fill; }
 
 /* Сетка анода — отдельный неподвижный слой поверх цифр */
 .nixie .mesh {
@@ -88,15 +99,15 @@
   .nixie .digit { transition-duration: var(--fx, 140ms); }
   .sep { display: flex; flex-direction: column; gap: .25em; }
   .sep i { width: .07em; height: .07em; min-width: 5px; min-height: 5px; border-radius: 50%; background: var(--glow-hi);
-           box-shadow: 0 0 6px 2px var(--glow), 0 0 16px 5px rgba(255, 90, 20, .45); transition: opacity 160ms; }
+           box-shadow: 0 0 6px 2px #ff6f00, 0 0 16px 5px rgba(255, 110, 0, .45); transition: opacity 160ms; }
   .sep.off i { opacity: .12; }
   .date { color: var(--muted); margin-top: 8px; }
   .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   button, .btn { appearance: none; border: 1px solid var(--line); background: #2a231e;
                  color: var(--text); border-radius: 12px; padding: 12px; font-size: 15px;
                  width: 100%; }
-  button.primary { background: linear-gradient(#ff8a3a, var(--glow)); border-color: var(--glow); color: #1a0b04; font-weight: 600;
-                   box-shadow: 0 0 10px #ff6a1a55; }
+  button.primary { background: linear-gradient(#ff9a3c, var(--glow)); border-color: var(--glow); color: #1a0b04; font-weight: 600;
+                   box-shadow: 0 0 10px #ff7e0f55; }
   input, select { width: 100%; background: #120f0d; color: var(--text); border: 1px solid var(--line);
                   border-radius: 10px; padding: 11px; font-size: 16px; }
   input[type=range] { padding: 0; accent-color: var(--glow); }
