@@ -15,6 +15,3 @@ uint32_t runtimeCounterGetUnsavedSeconds();
 uint32_t runtimeCounterGetLastServiceDate();  // YYYYMMDD, 0 = не задано
 uint64_t runtimeCounterGetLastServiceRunSeconds();
 float runtimeCounterGetLastServiceMotorHours();
-
-// Диагностика хранения: какой раздел, что лежит в слотах A/B, заполненность NVS.
-void runtimeCounterPrintDiag();
