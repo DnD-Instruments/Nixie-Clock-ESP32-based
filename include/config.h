@@ -4,9 +4,11 @@
 #include <Arduino.h>
 #include <NTPClient.h>
 
-// Версии и размеры буферов
-// MCU.HW_VARIANT.RELEASE_TYPE.BUILD_DATE
-#define FIRMWARE_VERSION "1.A0.3.260715"
+// Версия прошивки — генерируется из device_card.json (стандарт VERSIONING §10, §14):
+// FW_VERSION_STR / FW_VERSION_FULL / FW_PRODUCT_ID — в version.h (build/generated).
+#include "version.h"
+
+// Размеры буферов
 
 #define TIME_BUF_SIZE 64
 #define TZ_BUF_SIZE 60

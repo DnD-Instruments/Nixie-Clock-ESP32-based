@@ -1,0 +1,30 @@
+{
+  "card_format": 1,
+  "image": {
+    "product_code": "nixie6",
+    "product_id": "0x0321",
+    "platform": "esp32",
+    "description": "Clock firmware for ESP32-S3 (home: 801 SIX IN-12; shared by clocks family)"
+  },
+  "firmware": {
+    "version": "1.0.0",
+    "maturity": "alpha"
+  },
+  "contract_version": "1.0",
+  "profiles": [
+    {
+      "name": "801_0.1",
+      "product_id": "0x0321",
+      "hw_revision": "0.1",
+      "mech_revision": "0",
+      "crypto_scheme": 0,
+      "state": "ACTIVE"
+    }
+  ],
+  "withdrawn_profiles": [],
+  "outputs": {
+    "version_config_h": "include/version_config.h",
+    "profiles_json": "config/profiles.json",
+    "hw_compat_json": "config/hw_compat.json"
+  }
+}
