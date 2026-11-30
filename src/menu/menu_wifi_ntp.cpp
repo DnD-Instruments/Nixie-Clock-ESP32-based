@@ -11,8 +11,8 @@ namespace {
 
 static volatile bool wifiScanInProgress = false;
 
-// Результат последнего сканирования — для выбора сети по номеру (wifi <N> <пароль>).
-constexpr int kMaxScanNetworks = 20;
+// Результат последнего сканирования — для выбора сети по номеру (w1 <N> / w2 <N>).
+constexpr int kMaxScanNetworks = 50;
 static String g_scanSsid[kMaxScanNetworks];
 static bool g_scanOpen[kMaxScanNetworks];
 static volatile int g_scanCount = 0;
@@ -47,9 +47,10 @@ static void wifiScanTask(void* param) {
         Serial.println("[WiFi] Нет доступных сетей");
     } else {
         Serial.printf("[WiFi] Найдено сетей: %d\n", count);
-        Serial.println("Выбор по номеру: wifi <номер> <пароль>  - основная сеть (сеть 1)");
-        Serial.println("                 wifi2 <номер> <пароль> - резервная сеть (сеть 2)");
-        Serial.println("Для открытой сети пароль не нужен: wifi <номер>");
+        Serial.println("\nВыбор сети из списка:");
+        Serial.println("  w1 <номер>  - записать в основную сеть (сеть 1), например: w1 18");
+        Serial.println("  w2 <номер>  - записать в резервную сеть (сеть 2), например: w2 3");
+        Serial.println("После выбора часы попросят пароль (для открытой сети - не попросят).");
     }
 
     g_scanCount = count;
@@ -163,36 +164,14 @@ static void startWifiTest(uint8_t slot) {
     }
 }
 
-// wifi / wifi2: «<SSID> <пароль>» или «<номер из сканирования> [пароль]».
-static void setWifiCredentials(uint8_t slot, String args) {
-    args.trim();
-    const int spaceIdx = args.indexOf(' ');
-    const String first = (spaceIdx == -1) ? args : args.substring(0, spaceIdx);
-    String password = (spaceIdx == -1) ? String("") : args.substring(spaceIdx + 1);
-    password.trim();
-
-    String ssid;
-    bool open = false;
-    if (resolveScannedNetwork(first, ssid, open)) {
-        if (password.length() == 0 && !open) {
-            Serial.printf("Сеть '%s' защищена — укажите пароль: %s %s <пароль>\n",
-                          ssid.c_str(), slot == 1 ? "wifi" : "wifi2", first.c_str());
-            return;
-        }
-    } else {
-        if (spaceIdx == -1) {
-            Serial.println("Нужно указать SSID и пароль (или номер сети после 'wifi scan')");
-            return;
-        }
-        ssid = first;
-    }
-
+// Запись сети в слот 1 (основная) или 2 (резервная) + проверочное подключение.
+static void storeWifiCredentials(uint8_t slot, const String& ssid, const String& password) {
     char* ssidDst = (slot == 1) ? config.wifi_ssid : config.wifi_ssid_2;
     char* passDst = (slot == 1) ? config.wifi_pass : config.wifi_pass_2;
     const size_t ssidSize = sizeof(config.wifi_ssid);
     const size_t passSize = sizeof(config.wifi_pass);
-    if (ssid.length() >= ssidSize || password.length() >= passSize) {
-        Serial.printf("Слишком длинные SSID или пароль (максимум %u и %u символов)\n",
+    if (ssid.length() == 0 || ssid.length() >= ssidSize || password.length() >= passSize) {
+        Serial.printf("Недопустимая длина SSID или пароля (SSID 1..%u, пароль до %u символов)\n",
                       static_cast<unsigned>(ssidSize - 1), static_cast<unsigned>(passSize - 1));
         return;
     }
@@ -203,6 +182,64 @@ static void setWifiCredentials(uint8_t slot, String args) {
     saveConfig();
     Serial.println("WiFi настройки сохранены во flash");
     startWifiTest(slot);
+}
+
+// wifi / wifi2 <SSID> <пароль> — ручной ввод
+static void setWifiCredentialsManual(uint8_t slot, String args) {
+    args.trim();
+    const int spaceIdx = args.indexOf(' ');
+    if (spaceIdx == -1) {
+        Serial.println("Нужно указать SSID и пароль. Выбор из списка: wifi scan, затем w1 <номер> / w2 <номер>");
+        return;
+    }
+    String ssid = args.substring(0, spaceIdx);
+    String password = args.substring(spaceIdx + 1);
+    ssid.trim();
+    password.trim();
+    storeWifiCredentials(slot, ssid, password);
+}
+
+// Выбор сети из сканирования: w1 <номер> / w2 <номер>. Пароль — следующей строкой.
+static uint8_t g_pendingSlot = 0;   // 0 — пароль не ожидается
+static String g_pendingSsid;
+
+static void selectScannedNetwork(uint8_t slot, String token) {
+    token.trim();
+    String ssid;
+    bool open = false;
+    if (g_scanCount <= 0) {
+        Serial.println("Список сетей пуст: сначала выполните 'wifi scan'");
+        return;
+    }
+    if (!resolveScannedNetwork(token, ssid, open)) {
+        Serial.printf("Нет сети с номером '%s' в списке (1..%d). Пример: w%u 3\n",
+                      token.c_str(), static_cast<int>(g_scanCount), static_cast<unsigned>(slot));
+        return;
+    }
+    if (open) {
+        Serial.printf("Сеть '%s' открытая, пароль не нужен\n", ssid.c_str());
+        storeWifiCredentials(slot, ssid, String(""));
+        return;
+    }
+    g_pendingSlot = slot;
+    g_pendingSsid = ssid;
+    Serial.printf("Сеть '%s' -> %s.\nВведите пароль (пустая строка или 'cancel' - отмена):\n> ",
+                  ssid.c_str(), slot == 1 ? "сеть 1 (основная)" : "сеть 2 (резервная)");
+}
+
+// true — строка была паролем для выбранной сети (или отменой)
+static bool handlePendingPassword(const String& line) {
+    if (g_pendingSlot == 0) return false;
+    const uint8_t slot = g_pendingSlot;
+    const String ssid = g_pendingSsid;
+    g_pendingSlot = 0;
+    g_pendingSsid = "";
+    if (line.length() == 0 || line.equalsIgnoreCase("cancel")) {
+        Serial.println("Выбор сети отменён");
+        return true;
+    }
+    storeWifiCredentials(slot, ssid, line);
+    return true;
 }
 
 } // namespace
@@ -229,9 +266,10 @@ void printWifiMenu() {
 
     Serial.println("\nКоманды:");
     Serial.println("  wifi scan     - Сканировать доступные сети");
-    Serial.println("  wifi [SSID] [PASSWORD] - Данные основной сети WIFI (сеть 1)");
-    Serial.println("  wifi2 [SSID] [PASSWORD] - Данные резервной сети WIFI (сеть 2)");
-    Serial.println("  wifi <N> [PASSWORD] / wifi2 <N> [PASSWORD] - Сеть по номеру из 'wifi scan'");
+    Serial.println("  w1 <номер>    - Основная сеть (сеть 1) из списка 'wifi scan', пароль следом");
+    Serial.println("  w2 <номер>    - Резервная сеть (сеть 2) из списка 'wifi scan', пароль следом");
+    Serial.println("  wifi [SSID] [PASSWORD] - Данные основной сети WIFI вручную (сеть 1)");
+    Serial.println("  wifi2 [SSID] [PASSWORD] - Данные резервной сети WIFI вручную (сеть 2)");
     Serial.println("  set ntp1 <SERVER> - Задать NTP сервер 1");
     Serial.println("  set ntp2 <SERVER> - Задать NTP сервер 2");
     Serial.println("  set ntp3 <SERVER> - Задать NTP сервер 3");
@@ -240,7 +278,16 @@ void printWifiMenu() {
 }
 
 void handleWifiMenu(String command) {
+    // Ожидается пароль к сети, выбранной w1/w2: строка целиком — пароль (до общих команд меню)
+    if (handlePendingPassword(command)) return;
     if (handleCommonMenuCommands(command, printWifiMenu)) return;
+
+    String lower = command;
+    lower.toLowerCase();
+    if (lower.startsWith("w1 ") || lower.startsWith("w2 ")) {
+        selectScannedNetwork(lower[1] == '1' ? 1 : 2, command.substring(3));
+        return;
+    }
     else if (command.equals("wifi scan")) {
         if (wifiScanInProgress) {
             Serial.println("[WiFi] Сканирование уже выполняется...");
@@ -265,10 +312,10 @@ void handleWifiMenu(String command) {
         }
     }
     else if (command.startsWith("wifi ")) {
-        setWifiCredentials(1, command.substring(5));
+        setWifiCredentialsManual(1, command.substring(5));
     }
     else if (command.startsWith("wifi2 ")) {
-        setWifiCredentials(2, command.substring(6));
+        setWifiCredentialsManual(2, command.substring(6));
     }
     else if (command.startsWith("set ntp1 ") || command.startsWith("set ntp2 ") || command.startsWith("set ntp3 ") || command.startsWith("set ntp ")) {
         uint8_t index = 1;
