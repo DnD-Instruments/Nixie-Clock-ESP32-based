@@ -525,56 +525,12 @@ static void wifiSyncTask(void* param) {
     bool success = false;
     uint8_t networkNum = 0;
 
-    // --- Шаг 1: Инициализация WiFi ---
-    // Даём другим задачам завершить текущие операции перед тяжёлой инициализацией
-    delay(500);
-    
-    // Статические буферы WiFi — избегаем проблем с PSRAM (OPI)
-    WiFi.useStaticBuffers(true);
-    
-    Console.print("\n[WiFi] WiFi.mode(STA)...");
-    WiFi.mode(WIFI_STA);
-    delay(200);
-    Console.print("\n[WiFi] WiFi.STA: OK");
-
-    // --- Шаг 2: Подключение к сети 1 ---
-    Console.print("\n[WiFi] Подключение к сети 1");
-    WiFi.begin(syncSsid1, syncPass1);
-
-    int attempts = 0;
-    while (WiFi.status() != WL_CONNECTED && attempts < 30) {
-        delay(300);
-        Console.print(".");
-        attempts++;
-    }
-
+    // WiFi принадлежит сетевому менеджеру (net_manager) и включён постоянно:
+    // синхронизация только пользуется подключением, радио не трогает.
     if (WiFi.status() == WL_CONNECTED) {
         networkNum = 1;
-        Console.printf("\n[WiFi] Подключено к %s (сеть 1)", syncSsid1);
     } else {
-        Console.print("\n[WiFi] Не удалось подключиться к сети 1");
-        
-        // --- Шаг 3: Попытка сети 2 (если настроена) ---
-        if (strlen(syncSsid2) > 0) {
-            Console.print("\n[WiFi] Подключение к сети 2");
-            WiFi.disconnect(false);
-            delay(100);
-            WiFi.begin(syncSsid2, syncPass2);
-
-            attempts = 0;
-            while (WiFi.status() != WL_CONNECTED && attempts < 30) {
-                delay(300);
-                Console.print(".");
-                attempts++;
-            }
-
-            if (WiFi.status() == WL_CONNECTED) {
-                networkNum = 2;
-                Console.printf("\n[WiFi] Подключено к %s (сеть 2)", syncSsid2);
-            } else {
-                Console.print("\n[WiFi] Не удалось подключиться к сети 2");
-            }
-        }
+        Console.print("\n[SYNC] Нет подключения к сети WiFi — синхронизация невозможна");
     }
 
     // --- Шаг 4: NTP синхронизация ---
@@ -584,30 +540,9 @@ static void wifiSyncTask(void* param) {
 
         success = trySyncWithNtpServers(syncForceFlag, syncAutoEnabledSnapshot, syncPreferredNtpIndex);
 
-        // Если не удалось через сеть 1 — попробовать через сеть 2
-        if (!success && networkNum == 1 && strlen(syncSsid2) > 0) {
-            Console.print("\n[NTP] Попытка через сеть 2...");
-            WiFi.disconnect(false);
-            delay(100);
-            WiFi.begin(syncSsid2, syncPass2);
-
-            attempts = 0;
-            while (WiFi.status() != WL_CONNECTED && attempts < 30) {
-                delay(300);
-                Console.print(".");
-                attempts++;
-            }
-
-            if (WiFi.status() == WL_CONNECTED) {
-                success = trySyncWithNtpServers(syncForceFlag, syncAutoEnabledSnapshot, syncPreferredNtpIndex);
-            }
-        }
     }
 
     // --- Шаг 5: Завершение ---
-    Console.print("\n[WiFi] Отключение...");
-    WiFi.disconnect(true);
-    WiFi.mode(WIFI_OFF);
 
     if (!success) {
         blinkError(3);

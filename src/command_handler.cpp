@@ -9,6 +9,8 @@
 #include "ota_manager.h"
 #include "audio_task.h"
 #include "runtime_counter.h"
+#include "net_manager.h"
+#include "display/nixie_6_spi.h"
 #include "identity.h"
 #include "platform_profile.h"
 #include "version.h"
@@ -62,6 +64,34 @@ void handleCommand(String command) {
         (void)runtimeCounterSaveNow();
         delay(100);
         ESP.restart();
+        return;
+    }
+    if (lowerCommand.equals("net")) {
+        netPrintStatus();
+        return;
+    }
+    if (lowerCommand.equals("ap on")) {
+        netApOn();
+        return;
+    }
+    // Длительность плавной смены цифр — доступна и вне инженерного меню (для веба)
+    if (lowerCommand.startsWith("disp fx ")) {
+        String arg = lowerCommand.substring(8);
+        arg.trim();
+        long ms = arg.equals("on") ? 150 : arg.equals("off") ? 0 : -1;
+        if (ms < 0 && arg.length() > 0 && arg.length() <= 3) {
+            bool digits = true;
+            for (size_t i = 0; i < arg.length(); ++i) digits = digits && isDigit(arg[i]);
+            if (digits) ms = arg.toInt();
+        }
+        if (ms < 0 || ms > NIXIE6_TRANSITION_MAX_MS) {
+            Console.printf("ERR disp fx: 0..%d\n", NIXIE6_TRANSITION_MAX_MS);
+            return;
+        }
+        config.soft_transition_ms = static_cast<uint16_t>(ms);
+        nixie6SetTransitionDurationMs(config.soft_transition_ms);
+        saveConfig();
+        Console.printf("[DISP][FX] Мягкая смена цифр: %ld мс\n", ms);
         return;
     }
     if (lowerCommand.startsWith("ota on")) {

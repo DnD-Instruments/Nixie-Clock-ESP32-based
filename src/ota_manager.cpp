@@ -8,6 +8,7 @@
 #include "platform_profile.h"
 #include "profiles.h"
 #include "runtime_counter.h"
+#include "net_manager.h"
 
 #include <WiFi.h>
 #include <ArduinoOTA.h>
@@ -25,61 +26,12 @@ size_t g_otaImageSize = 0;
 void (*g_otaTransferStartCallback)() = nullptr;
 
 bool connectWifiForOta() {
-    if (WiFi.status() == WL_CONNECTED) {
-        g_wifiOwnedByOta = false;
+    // WiFi принадлежит сетевому менеджеру (net_manager): OTA только пользуется подключением
+    g_wifiOwnedByOta = false;
+    if (netIsConnected()) {
         return true;
     }
-
-    WiFi.mode(WIFI_STA);
-    WiFi.setSleep(false);
-    WiFi.disconnect(true);
-    delay(50);
-
-    struct Cred {
-        const char* ssid;
-        const char* pass;
-        const char* label;
-    };
-
-    Cred creds[2] = {
-        {config.wifi_ssid, config.wifi_pass, "1"},
-        {config.wifi_ssid_2, config.wifi_pass_2, "2"}
-    };
-
-    const uint32_t overallDeadline = millis() + OTA_CONNECT_TIMEOUT_MS;
-
-    for (const auto& c : creds) {
-        if (!c.ssid || c.ssid[0] == '\0') {
-            continue;
-        }
-
-        const uint32_t attemptDeadline = millis() + OTA_CONNECT_TIMEOUT_MS / 2UL;
-        Console.printf("\n[OTA] -> [WiFi] Подключение к сети %s: %s", c.label, c.ssid);
-        WiFi.begin(c.ssid, c.pass);
-
-        while (WiFi.status() != WL_CONNECTED && millis() < attemptDeadline) {
-            delay(200);
-            Console.print(".");
-            yield();
-        }
-
-        if (WiFi.status() == WL_CONNECTED) {
-            g_wifiOwnedByOta = true;
-            Console.printf("\n[OTA] -> [WiFi] Подключено к: %s", c.ssid);
-            return true;
-        }
-
-        Console.printf("\n[OTA] -> [WiFi] Сеть %s недоступна, пробуем следующую", c.ssid);
-        WiFi.disconnect(true);
-        delay(100);
-
-        if (millis() >= overallDeadline) {
-            break;
-        }
-    }
-
-    g_wifiOwnedByOta = false;
-    Console.print("\n[OTA] -> [WiFi] Нет доступной WiFi для OTA. Прерываем запуск.");
+    Console.print("\n[OTA] Нет подключения к сети WiFi");
     return false;
 }
 
@@ -212,8 +164,6 @@ bool otaEnable(uint32_t windowMs) {
     }
 
     if (!connectWifiForOta()) {
-        WiFi.disconnect(false, false);
-        g_wifiOwnedByOta = false;
         Console.print("\n[OTA] WiFi недоступен, OTA не запущена");
         return false;
     }
