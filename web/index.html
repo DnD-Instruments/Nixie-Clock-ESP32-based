@@ -163,6 +163,18 @@
             padding: 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; margin-top: 10px; }
   button.danger { border-color: var(--bad); color: var(--bad); }
   progress { width: 100%; accent-color: var(--glow); margin-top: 8px; }
+  /* Редактор интервалов: шкала суток + выбор часов. Интервалы полуоткрытые [с, до). */
+  .sched { padding: 8px 0 4px; border-bottom: 1px solid var(--line); }
+  .sched:last-child { border-bottom: 0; }
+  .sched > b { display: block; font-weight: 500; margin-bottom: 6px; }
+  .bar { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; }
+  .bar i { height: 12px; border-radius: 2px; background: #2a1d15; }
+  .bar i.on { background: var(--glow); box-shadow: 0 0 5px var(--glow); }
+  .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
+  .ivl { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 14px; }
+  .ivl span { color: var(--muted); min-width: 92px; }
+  .ivl select { width: auto; padding: 7px 6px; }
+  .ivl .toggle { margin-left: auto; }
 </style>
 </head>
 <body>
@@ -297,7 +309,7 @@
       <div class="row"><span>Уведомления</span><b id="vNot">—</b></div><input type="range" id="sNot" onchange="cmd('display','snv '+this.value)" oninput="vNot.textContent=this.value+'%'">
       <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value)">
         <option value="1">часовой</option><option value="2">получасовой</option><option value="4">четвертной</option><option value="0">выкл</option></select></div>
-      <div class="row"><span>Часы боя</span><input id="bta" style="width:110px" placeholder="08-22" onchange="cmd('display','bta '+this.value)"></div>
+      <div class="sched" id="schB"></div>
       <div class="row"><span>Приветствие при включении</span><label class="toggle"><input type="checkbox" id="startSnd" onchange="cmd('display','start_sound '+(this.checked?'on':'off'))"><b></b></label></div>
     </div>
     <h2>Дисплей</h2>
@@ -305,8 +317,8 @@
       <div class="row"><span>Плавная смена цифр</span><b id="vFx">—</b></div>
       <input type="range" id="sFx" min="0" max="600" step="10" oninput="vFx.textContent=fxText(this.value)" onchange="cmd('','disp fx '+this.value)">
       <div class="row"><span>Автояркость</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
-      <div class="row"><span>Будни</span><input id="daw" style="width:160px" placeholder="07-09 18-23" onchange="cmd('display','daw '+this.value)"></div>
-      <div class="row"><span>Выходные</span><input id="dah" style="width:160px" placeholder="09-23" onchange="cmd('display','dah '+this.value)"></div>
+      <div class="sched" id="schW"></div>
+      <div class="sched" id="schH"></div>
       <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
       <div class="row"><span>Пороги датчика света</span><b id="brTh">—</b></div>
       <div class="btns"><button onclick="cmd('display','mbe')">Запомнить как макс.</button><button onclick="cmd('display','sbe')">Запомнить как мин.</button></div>
@@ -497,14 +509,15 @@ function render() {
   setIf('sAl', s.sound.alarm); $('vAl').textContent = s.sound.alarm + '%';
   setIf('sBell', s.sound.bell); $('vBell').textContent = s.sound.bell + '%';
   setIf('sNot', s.sound.notify); $('vNot').textContent = s.sound.notify + '%';
-  setIf('bph', s.sound.bph); setIf('bta', pad(s.sound.bellFrom) + '-' + pad(s.sound.bellTo));
+  setIf('bph', s.sound.bph);
+  schedBell($('schB'), s.sound.bellFrom, s.sound.bellTo);
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
   $('startSnd').checked = s.sound.startup;
   $('brTh').textContent = s.display.brMin + ' … ' + s.display.brMax;
-  const iv = (x) => pad(x[0]) + '-' + pad(x[1]) + (x[2] || x[3] ? ' ' + pad(x[2]) + '-' + pad(x[3]) : '');
-  setIf('daw', iv(s.display.workdays)); setIf('dah', iv(s.display.holidays));
+  schedDisplay($('schW'), 'Будни', 'daw', s.display.workdays);
+  schedDisplay($('schH'), 'Выходные', 'dah', s.display.holidays);
   // устройство
   const d = s.device, rows = [
     ['Изделие', String(d.product).padStart(3, '0')], ['Плата / механика', d.hw + ' / ' + d.mech],
@@ -512,7 +525,7 @@ function render() {
     ['Прошивка', d.fw], ['Сборка', d.build], ['Контракт', d.contract],
     ['Моточасы', Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60)],
     ['Последний сервис', d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан'],
-    ['Включений', d.boots], ['Работает', Math.floor(d.uptime / 3600) + ' ч ' + Math.floor(d.uptime / 60) % 60 + ' мин'],
+    ['Включений', d.boots], ['После сброса', Math.floor(d.uptime / 3600) + ' ч ' + Math.floor(d.uptime / 60) % 60 + ' мин'],
     ['Свободная память', Math.round(d.heap / 1024) + ' КБ'],
     ['Температура ESP32 / DS3231', (d.tEsp ? d.tEsp.toFixed(1) : '—') + ' / ' + (d.tRtc > -100 ? d.tRtc.toFixed(1) : '—') + ' °C'],
     ['Раздел прошивки', d.part]];
@@ -565,6 +578,41 @@ async function saveNtp() {
 }
 async function runConsole(e) {
   e.preventDefault(); const c = $('conIn').value.trim(); if (!c) return; $('conIn').value = ''; await cmd('', c);
+}
+
+// ---------- редактор интервалов (дисплей: до полудня + после полудня; бой: один интервал)
+// Интервал полуоткрытый [с, до): 8–23 — с 08:00 до 22:59. «с» = «до» — интервал выключен.
+const hourOpts = (from, to, val) => { let o = ''; for (let h = from; h <= to; h++) o += '<option value="' + h + '"' + (h === val ? ' selected' : '') + '>' + pad(h) + '</option>'; return o; };
+const inIvl = (h, a, b) => a === b ? false : a < b ? (h >= a && h < b) : (h >= a || h < b);
+function barHtml(ivls) {
+  let c = ''; for (let h = 0; h < 24; h++) c += '<i class="' + (ivls.some(([a, b]) => inIvl(h, a, b)) ? 'on' : '') + '" title="' + pad(h) + ':00"></i>';
+  return '<div class="bar">' + c + '</div><div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>';
+}
+const busy = el => el.contains(document.activeElement);   // не перерисовывать, пока пользователь выбирает
+function schedDisplay(el, title, command, v) {
+  if (busy(el)) return;
+  const on1 = v[0] !== v[1], on2 = v[2] !== v[3];
+  el.innerHTML = '<b>' + title + '</b>' + barHtml([[v[0], v[1]], [v[2], v[3]]]) +
+    '<div class="ivl"><span>до полудня</span><select data-k="0">' + hourOpts(0, 12, on1 ? v[0] : 7) + '</select>–<select data-k="1">' + hourOpts(0, 12, on1 ? v[1] : 12) + '</select>' +
+    '<label class="toggle"><input type="checkbox" data-k="on1"' + (on1 ? ' checked' : '') + '><b></b></label></div>' +
+    '<div class="ivl"><span>после полудня</span><select data-k="2">' + hourOpts(12, 24, on2 ? v[2] : 12) + '</select>–<select data-k="3">' + hourOpts(12, 24, on2 ? v[3] : 23) + '</select>' +
+    '<label class="toggle"><input type="checkbox" data-k="on2"' + (on2 ? ' checked' : '') + '><b></b></label></div>';
+  el.onchange = () => {
+    const g = k => el.querySelector('[data-k="' + k + '"]');
+    let a = [+g(0).value, +g(1).value, +g(2).value, +g(3).value];
+    if (a[0] > a[1]) a[1] = a[0];
+    if (a[2] > a[3]) a[3] = a[2];
+    const p1 = g('on1').checked ? a[0] + '-' + a[1] : '0-0', p2 = g('on2').checked ? a[2] + '-' + a[3] : '12-12';
+    document.activeElement.blur();
+    cmd('display', command + ' ' + p1 + ' ' + p2);   // та же команда, что в терминале
+  };
+}
+function schedBell(el, from, to) {
+  if (busy(el)) return;
+  el.innerHTML = '<b>Часы боя</b>' + barHtml([[from, to]]) +
+    '<div class="ivl"><span>с</span><select data-k="a">' + hourOpts(0, 24, from) + '</select><span style="min-width:0">до</span><select data-k="b">' + hourOpts(0, 24, to) + '</select></div>' +
+    '<div class="hint">Через полночь тоже можно: 22–07. Весь день: 00–24.</div>';
+  el.onchange = () => { const a = el.querySelector('[data-k="a"]').value, b = el.querySelector('[data-k="b"]').value; document.activeElement.blur(); cmd('display', 'bta ' + a + '-' + b); };
 }
 
 // ---------- время и пояса
