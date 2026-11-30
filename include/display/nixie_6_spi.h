@@ -134,10 +134,15 @@ private:
     uint16_t transitionDurationMs_ = 150;
     Nixie6Frame transitionFrom_{};
     Nixie6Frame transitionTo_{};
+    // Накопитель доли нового кадра (‰): на каждом выводе прибавляем текущую долю, при
+    // переполнении показываем новый кадр. Пропорция точна при любом периоде обслуживания.
+    mutable uint16_t ditherAcc_ = 0;
 };
 
 // Глобальные runtime-настройки soft-transition для Nixie6.
 void nixie6SetSoftTransitionEnabled(bool enabled);
 bool nixie6IsSoftTransitionEnabled();
+// 0 — без плавной смены (мгновенно); иначе длительность, мс (до NIXIE6_TRANSITION_MAX_MS).
+#define NIXIE6_TRANSITION_MAX_MS 600
 void nixie6SetTransitionDurationMs(uint16_t durationMs);
 uint16_t nixie6GetTransitionDurationMs();

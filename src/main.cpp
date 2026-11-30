@@ -9,6 +9,7 @@
 #include "chime_scheduler.h"
 #include "ota_manager.h"
 #include "display/display_manager.h"
+#include "display/nixie_6_spi.h"
 #include "input_handler.h"
 #include "platform_profile.h"
 #include "runtime_counter.h"
@@ -362,6 +363,7 @@ void setup() {
     // Без профиля — безопасный режим (COMPATIBILITY §5, P3; MEMORY_PROTECTION §4 п. 4).
     identityInit();
     platformResolveProfile();
+    nixie6SetTransitionDurationMs(config.soft_transition_ms);
     displayManager.begin();
     initNTPClient();
     checkTimeSource(); 

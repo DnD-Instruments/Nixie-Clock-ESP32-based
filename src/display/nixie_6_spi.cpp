@@ -8,8 +8,6 @@ namespace {
 constexpr uint16_t DATA_SETUP_US = 1;
 constexpr uint16_t SCK_HIGH_US = 1;
 constexpr uint16_t LATCH_PULSE_US = 1;
-constexpr uint16_t TRANSITION_SLOT_US = 500;  // 2 кГц мигания при смешивании кадров
-constexpr uint8_t TRANSITION_SLOTS = 10;
 
 // Назначение битов служебного байта (MSB -> LSB):
 // b7: Reserve
@@ -105,9 +103,12 @@ bool nixie6IsSoftTransitionEnabled() {
 }
 
 void nixie6SetTransitionDurationMs(uint16_t durationMs) {
-    if (durationMs < 40) durationMs = 40;
-    if (durationMs > 500) durationMs = 500;
-    g_transitionDurationMs = durationMs;
+    if (durationMs > NIXIE6_TRANSITION_MAX_MS) durationMs = NIXIE6_TRANSITION_MAX_MS;
+    // 0 — смена без перехода; ненулевая длительность включает переход
+    g_softTransitionEnabled = (durationMs > 0);
+    if (durationMs > 0) {
+        g_transitionDurationMs = durationMs;
+    }
 }
 
 uint16_t nixie6GetTransitionDurationMs() {
@@ -680,6 +681,7 @@ void Nixie6SpiDriver::maybeStartTimeTransition(const tm& previousTm, const tm& n
     transitionFrom_ = prevOut;
     transitionTo_ = nextOut;
     transitionStartMs_ = nowMs;
+    ditherAcc_ = 0;
     transitionActive_ = true;
 }
 
@@ -694,14 +696,18 @@ Nixie6Frame Nixie6SpiDriver::frameForOutputNow(uint32_t nowMs) const {
         return transitionTo_;
     }
 
-    // Линейный рост доли нового кадра: 1/10 -> 10/10 за transitionDurationMs.
-    uint8_t newSlots = static_cast<uint8_t>(1 + (elapsed * (TRANSITION_SLOTS - 1)) / transitionDurationMs_);
-    if (newSlots > TRANSITION_SLOTS) {
-        newSlots = TRANSITION_SLOTS;
+    // Доля нового кадра растёт линейно 0 -> 1000 ‰ за transitionDurationMs.
+    // Раньше кадр выбирался по micros() ступенями 0,5 мс, а обслуживание шло раз в ~1 мс:
+    // работала половина ступеней и пропорция «плавала» с дрожанием тика — было видно дрожание.
+    // Теперь — накопление доли (дизеринг): на каждом выводе прибавляем долю, при переполнении
+    // выводим новый кадр. Средняя яркость точно следует доле при любом периоде вызова.
+    const uint16_t share = static_cast<uint16_t>((elapsed * 1000UL) / transitionDurationMs_);
+    ditherAcc_ = static_cast<uint16_t>(ditherAcc_ + share);
+    if (ditherAcc_ >= 1000) {
+        ditherAcc_ = static_cast<uint16_t>(ditherAcc_ - 1000);
+        return transitionTo_;
     }
-
-    const uint32_t slot = (micros() / TRANSITION_SLOT_US) % TRANSITION_SLOTS;
-    return (slot < newSlots) ? transitionTo_ : transitionFrom_;
+    return transitionFrom_;
 }
 
 void Nixie6SpiDriver::writeBit(bool value) {
