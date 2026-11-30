@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "menu/menu_manager.h"
 
 #include "config.h"
@@ -147,9 +148,9 @@ void printInfoMenu() {
                  static_cast<unsigned long long>(minutes));
     };
 
-    Serial.println("\n=== Системная информация ===\n");
-    Serial.printf("Версия ПО: %s\n", FW_VERSION_STR);
-    Serial.printf("Сборка: %s\n", FW_VERSION_FULL);
+    Console.println("\n=== Системная информация ===\n");
+    Console.printf("Версия ПО: %s\n", FW_VERSION_STR);
+    Console.printf("Сборка: %s\n", FW_VERSION_FULL);
     {
         // Идентичность — человеку сокращённо (VERSIONING §6)
         const DeviceIdentity& id = identityGet();
@@ -158,10 +159,10 @@ void printInfoMenu() {
         identityFormatHw(id.hw_revision, hw, sizeof(hw));
         identityFormatMech(id.mech_revision, mech, sizeof(mech));
         const VariantBinding* b = platformGetBinding();
-        Serial.printf("Изделие: %03u, плата %s, механика %s\n",
+        Console.printf("Изделие: %03u, плата %s, механика %s\n",
                       static_cast<unsigned>(id.product_id), hw, mech);
-        Serial.printf("Серийный номер (PIN): %s\n", id.unit_serial[0] ? id.unit_serial : "нет (макет/образец)");
-        Serial.printf("Профиль: %s; идентичность: %s\n",
+        Console.printf("Серийный номер (PIN): %s\n", id.unit_serial[0] ? id.unit_serial : "нет (макет/образец)");
+        Console.printf("Профиль: %s; идентичность: %s\n",
                       b ? b->profile : "НЕ НАЙДЕН - безопасный режим", identityStateName(identityState()));
     }
 
@@ -171,42 +172,42 @@ void printInfoMenu() {
     formatYmd(runtimeCounterGetLastServiceDate(), lastServiceDate, sizeof(lastServiceDate));
     formatHm(runtimeCounterGetTotalRunSeconds(), totalHm, sizeof(totalHm));
     formatHm(runtimeCounterGetLastServiceRunSeconds(), serviceHm, sizeof(serviceHm));
-    Serial.printf("\nКоличество включений: %lu\n", static_cast<unsigned long>(runtimeCounterGetBootCount()));
-    Serial.printf("Моточасы: %s (ЧЧ:ММ)\n", totalHm);
-    Serial.printf("Дата последнего сервиса: %s\n", lastServiceDate);
-    Serial.printf("Кол-во моточасов при посл. сервисе: %s (ЧЧ:ММ)\n", serviceHm);
+    Console.printf("\nКоличество включений: %lu\n", static_cast<unsigned long>(runtimeCounterGetBootCount()));
+    Console.printf("Моточасы: %s (ЧЧ:ММ)\n", totalHm);
+    Console.printf("Дата последнего сервиса: %s\n", lastServiceDate);
+    Console.printf("Кол-во моточасов при посл. сервисе: %s (ЧЧ:ММ)\n", serviceHm);
 
-    Serial.printf("\nТип часов: %s\n", getClockTypeLabelForInfo());
+    Console.printf("\nТип часов: %s\n", getClockTypeLabelForInfo());
     if (config.clock_type == CLOCK_TYPE_NIXIE && config.clock_digits == 6) {
-        Serial.printf("Режим вывода Nix 6: %s\n", getNix6OutputModeLabelForInfo());
+        Console.printf("Режим вывода Nix 6: %s\n", getNix6OutputModeLabelForInfo());
     }
-    Serial.printf("Аудио/будильник: %s\n", config.audio_module_enabled ? "Есть" : "Нет");
-    Serial.printf("Ручное управление: %s\n", platformUiControlModeName(config.ui_control_mode));
-    Serial.printf("Источник времени: %s",
+    Console.printf("Аудио/будильник: %s\n", config.audio_module_enabled ? "Есть" : "Нет");
+    Console.printf("Ручное управление: %s\n", platformUiControlModeName(config.ui_control_mode));
+    Console.printf("Источник времени: %s",
                   currentTimeSource == EXTERNAL_DS3231 ? "DS3231" : "Внутренний RTC");
     printDS3231Temperature();
 
-    Serial.printf("\nWiFi SSID: %s\n", config.wifi_ssid);
-    Serial.printf("NTP сервер 1: %s\n", config.ntp_server_1);
-    Serial.printf("NTP сервер 2: %s\n", config.ntp_server_2);
-    Serial.printf("NTP сервер 3: %s\n", config.ntp_server_3);
+    Console.printf("\nWiFi SSID: %s\n", config.wifi_ssid);
+    Console.printf("NTP сервер 1: %s\n", config.ntp_server_1);
+    Console.printf("NTP сервер 2: %s\n", config.ntp_server_2);
+    Console.printf("NTP сервер 3: %s\n", config.ntp_server_3);
 
-    Serial.println("\n\n=== Информация о ESP32 ===");
+    Console.println("\n\n=== Информация о ESP32 ===");
 
     String chipModel = ESP.getChipModel();
-    Serial.printf("\nESP-ROM: %s", chipModel.c_str());
-    Serial.printf("\nModule: %s", "ESP32-S3-WROOM-1");
-    Serial.printf("\nCPU Частота: %d MHz\n", ESP.getCpuFreqMHz());
+    Console.printf("\nESP-ROM: %s", chipModel.c_str());
+    Console.printf("\nModule: %s", "ESP32-S3-WROOM-1");
+    Console.printf("\nCPU Частота: %d MHz\n", ESP.getCpuFreqMHz());
     float cpuTemp = getESP32Temperature();
     if (cpuTemp > -100.0f) {
-        Serial.printf("CPU Температура: %.1f°C\n", cpuTemp);
+        Console.printf("CPU Температура: %.1f°C\n", cpuTemp);
     } else {
-        Serial.print("CPU Температура: недоступна\n");
+        Console.print("CPU Температура: недоступна\n");
     }
 
-    Serial.printf("IDF версия: %s\n", esp_get_idf_version());
-    Serial.printf("Cores: %d\n", ESP.getChipCores());
-    Serial.printf("Revision: %d\n", ESP.getChipRevision());
+    Console.printf("IDF версия: %s\n", esp_get_idf_version());
+    Console.printf("Cores: %d\n", ESP.getChipCores());
+    Console.printf("Revision: %d\n", ESP.getChipRevision());
 
     uint32_t flashSize = ESP.getFlashChipSize();
     uint32_t sketchSize = ESP.getSketchSize();
@@ -235,16 +236,16 @@ void printInfoMenu() {
     }
     esp_partition_iterator_release(it);
 
-    Serial.printf("\nFlash Size: %lu MB\n", static_cast<unsigned long>(flashSize / (1024 * 1024)));
-    Serial.printf("OTA volume: %.2f MB\n", otaVolume / (1024.0 * 1024.0));
-    Serial.printf("Application volume: %.2f MB\n", appVolume / (1024.0 * 1024.0));
-    Serial.printf("Sketch size: %.2f MB\n", sketchSize / (1024.0 * 1024.0));
-    Serial.printf("App free space: %.2f MB\n", appFree / (1024.0 * 1024.0));
+    Console.printf("\nFlash Size: %lu MB\n", static_cast<unsigned long>(flashSize / (1024 * 1024)));
+    Console.printf("OTA volume: %.2f MB\n", otaVolume / (1024.0 * 1024.0));
+    Console.printf("Application volume: %.2f MB\n", appVolume / (1024.0 * 1024.0));
+    Console.printf("Sketch size: %.2f MB\n", sketchSize / (1024.0 * 1024.0));
+    Console.printf("App free space: %.2f MB\n", appFree / (1024.0 * 1024.0));
 
     float appUsage = (appVolume > 0) ? ((sketchSize * 100.0f) / appVolume) : 0.0f;
-    Serial.printf("App usage: %.1f%%\n", appUsage);
-    Serial.printf("Total APP partitions: %.2f MB\n", totalAppPartitions / (1024.0 * 1024.0));
-    Serial.printf("Total DATA partitions: %.2f MB\n", totalDataPartitions / (1024.0 * 1024.0));
+    Console.printf("App usage: %.1f%%\n", appUsage);
+    Console.printf("Total APP partitions: %.2f MB\n", totalAppPartitions / (1024.0 * 1024.0));
+    Console.printf("Total DATA partitions: %.2f MB\n", totalDataPartitions / (1024.0 * 1024.0));
 
     printMappingMenuCommands();
 }
@@ -256,14 +257,14 @@ void handleInfoMenu(String command) {
 
     if (handleCommonMenuCommands(cmdLower, printInfoMenu)) return;
     else {
-        Serial.println("Неизвестная команда. Введите 'help' для справки");
+        Console.println("Неизвестная команда. Введите 'help' для справки");
     }
 }
 
 // ======================= МЕНЮ КОНФИГУРАЦИИ (уровень 2) =======================
 
 void printConfigMenu() {
-    Serial.println("\n=== ТЕКУЩАЯ КОНФИГУРАЦИЯ ===");
+    Console.println("\n=== ТЕКУЩАЯ КОНФИГУРАЦИЯ ===");
     auto formatDays = [](uint8_t mask) {
         if (mask == 0) return String("нет");
         const char* names[7] = {"Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"};
@@ -277,29 +278,29 @@ void printConfigMenu() {
         return out;
     };
 
-    Serial.println();
-    Serial.printf("  • Сеть 1: %s\n", strlen(config.wifi_ssid) ? config.wifi_ssid : "(не установлена)");
-    Serial.printf("  • Сеть 2: %s\n", strlen(config.wifi_ssid_2) ? config.wifi_ssid_2 : "(не установлена)");
-    Serial.printf("  • NTP сервер 1: %s\n", strlen(config.ntp_server_1) ? config.ntp_server_1 : "(не установлен)");
-    Serial.printf("  • NTP сервер 2: %s\n", strlen(config.ntp_server_2) ? config.ntp_server_2 : "(не установлен)");
-    Serial.printf("  • NTP сервер 3: %s\n", strlen(config.ntp_server_3) ? config.ntp_server_3 : "(не установлен)");
-    Serial.printf("  • Часовой пояс: %s\n", strlen(config.time_config.timezone_name) ? config.time_config.timezone_name : "(не установлен)");
-    Serial.printf("  • Автосинхронизация по UTC: %s\n",
+    Console.println();
+    Console.printf("  • Сеть 1: %s\n", strlen(config.wifi_ssid) ? config.wifi_ssid : "(не установлена)");
+    Console.printf("  • Сеть 2: %s\n", strlen(config.wifi_ssid_2) ? config.wifi_ssid_2 : "(не установлена)");
+    Console.printf("  • NTP сервер 1: %s\n", strlen(config.ntp_server_1) ? config.ntp_server_1 : "(не установлен)");
+    Console.printf("  • NTP сервер 2: %s\n", strlen(config.ntp_server_2) ? config.ntp_server_2 : "(не установлен)");
+    Console.printf("  • NTP сервер 3: %s\n", strlen(config.ntp_server_3) ? config.ntp_server_3 : "(не установлен)");
+    Console.printf("  • Часовой пояс: %s\n", strlen(config.time_config.timezone_name) ? config.time_config.timezone_name : "(не установлен)");
+    Console.printf("  • Автосинхронизация по UTC: %s\n",
                   config.time_config.auto_sync_enabled ? "ВКЛЮЧЕНА" : "ОТКЛЮЧЕНА");
     if (config.time_config.automatic_localtime && config.time_config.auto_sync_enabled) {
-        Serial.print("  • Локальное время: ИНТЕРНЕТ + проверка актуальности таблицы\n");
+        Console.print("  • Локальное время: ИНТЕРНЕТ + проверка актуальности таблицы\n");
     } else if (config.time_config.automatic_localtime && !config.time_config.auto_sync_enabled) {
-        Serial.print("  • Локальное время: ТАБЛИЦА (т.к. автосинхронизация отключена)\n");
+        Console.print("  • Локальное время: ТАБЛИЦА (т.к. автосинхронизация отключена)\n");
     } else {
-        Serial.print("  • Локальное время: ТАБЛИЦА / НОВОЕ ПРАВИЛО DST - если есть\n");
+        Console.print("  • Локальное время: ТАБЛИЦА / НОВОЕ ПРАВИЛО DST - если есть\n");
     }
-    Serial.printf("  • Аудио/будильник: %s\n", config.audio_module_enabled ? "Есть" : "Нет");
-    Serial.printf("  • Ручное управление: %s\n", platformUiControlModeName(config.ui_control_mode));
-    Serial.printf("  • Громкость будильника: %u%%\n", static_cast<unsigned>(config.alarm_volume));
-    Serial.printf("  • Громкость боя: %u%%\n", static_cast<unsigned>(config.chime_volume));
-    Serial.printf("  • Громкость уведомлений: %u%%\n", static_cast<unsigned>(config.notification_volume));
-    Serial.printf("  • Бой в час: %u\n", static_cast<unsigned>(config.chimes_per_hour));
-    Serial.printf("  • Активность боя: %u-%u\n",
+    Console.printf("  • Аудио/будильник: %s\n", config.audio_module_enabled ? "Есть" : "Нет");
+    Console.printf("  • Ручное управление: %s\n", platformUiControlModeName(config.ui_control_mode));
+    Console.printf("  • Громкость будильника: %u%%\n", static_cast<unsigned>(config.alarm_volume));
+    Console.printf("  • Громкость боя: %u%%\n", static_cast<unsigned>(config.chime_volume));
+    Console.printf("  • Громкость уведомлений: %u%%\n", static_cast<unsigned>(config.notification_volume));
+    Console.printf("  • Бой в час: %u\n", static_cast<unsigned>(config.chimes_per_hour));
+    Console.printf("  • Активность боя: %u-%u\n",
                   static_cast<unsigned>(config.chime_active_start_hour),
                   static_cast<unsigned>(config.chime_active_end_hour));
 
@@ -318,24 +319,24 @@ void printConfigMenu() {
                                        config.display_holiday_active_end_hour_2,
                                        displayIntervalsHolidays,
                                        sizeof(displayIntervalsHolidays));
-        Serial.printf("  • Автояркость: %s\n", config.brightness_control_enabled ? "ВКЛЮЧЕНА" : "ОТКЛЮЧЕНА");
-        Serial.printf("  • Порог max яркости: %u\n", static_cast<unsigned>(config.brightness_sensor_max));
-        Serial.printf("  • Порог min яркости: %u\n", static_cast<unsigned>(config.brightness_sensor_min));
-        Serial.printf("  • Активность дисплея (будни): %s\n", displayIntervalsWorkdays);
-        Serial.printf("  • Активность дисплея (выходные): %s\n", displayIntervalsHolidays);
-        Serial.printf("  • Фильтр датчика освещения: samples=%u, adc=%u-bit\n",
+        Console.printf("  • Автояркость: %s\n", config.brightness_control_enabled ? "ВКЛЮЧЕНА" : "ОТКЛЮЧЕНА");
+        Console.printf("  • Порог max яркости: %u\n", static_cast<unsigned>(config.brightness_sensor_max));
+        Console.printf("  • Порог min яркости: %u\n", static_cast<unsigned>(config.brightness_sensor_min));
+        Console.printf("  • Активность дисплея (будни): %s\n", displayIntervalsWorkdays);
+        Console.printf("  • Активность дисплея (выходные): %s\n", displayIntervalsHolidays);
+        Console.printf("  • Фильтр датчика освещения: samples=%u, adc=%u-bit\n",
                       static_cast<unsigned>(config.light_filter_samples),
                       static_cast<unsigned>(config.light_sensor_resolution_bits));
     }
 
     if (isAlarmFeatureEnabled()) {
-        Serial.printf("  • Будильник 1: %s %02d:%02d, мелодия %d, %s\n",
+        Console.printf("  • Будильник 1: %s %02d:%02d, мелодия %d, %s\n",
                       config.alarm1.enabled ? "ВКЛ" : "ВЫКЛ",
                       config.alarm1.hour,
                       config.alarm1.minute,
                       config.alarm1.melody,
                       config.alarm1.once ? "once" : "daily");
-        Serial.printf("  • Будильник 2: %s %02d:%02d, мелодия %d, дни: %s\n",
+        Console.printf("  • Будильник 2: %s %02d:%02d, мелодия %d, дни: %s\n",
                       config.alarm2.enabled ? "ВКЛ" : "ВЫКЛ",
                       config.alarm2.hour,
                       config.alarm2.minute,
@@ -343,7 +344,7 @@ void printConfigMenu() {
                       formatDays(config.alarm2.days_mask).c_str());
     }
 
-    Serial.println("\n   default  - Сбросить к настройкам по умолчанию");
+    Console.println("\n   default  - Сбросить к настройкам по умолчанию");
 
     printMappingMenuCommands();
 }
@@ -363,27 +364,27 @@ void handleConfigMenu(String command) {
         if (lower.equals("y") || lower.equals("yes")) {
             setDefaultConfig();
             saveConfig();
-            Serial.println("Конфигурация сброшена к настройкам по умолчанию.");
+            Console.println("Конфигурация сброшена к настройкам по умолчанию.");
             configDefaultConfirmPending = false;
             printConfigMenu();
             return;
         }
         if (lower.equals("n") || lower.equals("no")) {
-            Serial.println("Сброс отменён.");
+            Console.println("Сброс отменён.");
             configDefaultConfirmPending = false;
             printConfigMenu();
             return;
         }
 
-        Serial.println("Подтвердите действие: y/n");
+        Console.println("Подтвердите действие: y/n");
         return;
     }
 
     if (lower.equals("default")) {
         configDefaultConfirmPending = true;
-        Serial.println("Сбросить конфигурацию к настройкам по умолчанию? - y/n");
+        Console.println("Сбросить конфигурацию к настройкам по умолчанию? - y/n");
         return;
     }
 
-    Serial.println("Неизвестная команда. Введите 'help' для справки");
+    Console.println("Неизвестная команда. Введите 'help' для справки");
 }

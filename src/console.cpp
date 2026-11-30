@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "console.h"
 
 namespace {
@@ -5,25 +6,25 @@ constexpr uint32_t kLineTimeoutMs = 2000;  // строка, начатая в т
 }
 
 String consoleReadLine() {
-    if (!Serial.available()) {
+    if (!Console.available()) {
         return String();
     }
 
     String line;
     const uint32_t started = millis();
     while (millis() - started < kLineTimeoutMs) {
-        if (!Serial.available()) {
+        if (!Console.available()) {
             delay(1);
             continue;
         }
-        const int c = Serial.read();
+        const int c = Console.read();
         if (c == '\r' || c == '\n') {
             // "\r\n" / "\n\r" — забираем парный символ, чтобы не получить пустую строку следом
             delay(2);
-            if (Serial.available()) {
-                const int next = Serial.peek();
+            if (Console.available()) {
+                const int next = Console.peek();
                 if ((c == '\r' && next == '\n') || (c == '\n' && next == '\r')) {
-                    Serial.read();
+                    Console.read();
                 }
             }
             break;
@@ -32,13 +33,13 @@ String consoleReadLine() {
     }
 
     // Ответ — всегда с новой строки: PuTTY по Enter возвращает курсор в начало той же строки
-    Serial.print("\r\n");
+    Console.print("\r\n");
     line.trim();
     return line;
 }
 
 String consoleWaitLine() {
-    while (!Serial.available()) {
+    while (!Console.available()) {
         delay(20);
     }
     return consoleReadLine();

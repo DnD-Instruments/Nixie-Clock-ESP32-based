@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "command_handler.h"
 #include "config.h"
 #include "time_utils.h"
@@ -37,13 +38,13 @@ static void printContractVersionLine() {
                   " product=" + String(id.product_id) + " hw=" + hw + " mech=" + mech +
                   " serial=" + (id.unit_serial[0] ? id.unit_serial : "-") +
                   " profile=" + (b ? b->profile : "none");
-    Serial.println(line);
+    Console.println(line);
 }
 
 // C2: неизвестная команда — стандартный ответ «не поддерживается», без смены состояния.
 static void printUnsupported(const String& command) {
     const String line = String("ERR UNSUPPORTED ") + command;
-    Serial.println(line);
+    Console.println(line);
 }
 
 void handleCommand(String command) {
@@ -57,7 +58,7 @@ void handleCommand(String command) {
     }
 
     if (command.equalsIgnoreCase("reset") || command.equalsIgnoreCase("rst") || command.equalsIgnoreCase("reboot")) {
-        Serial.println("\n[SYSTEM] Перезагрузка...");
+        Console.println("\n[SYSTEM] Перезагрузка...");
         (void)runtimeCounterSaveNow();
         delay(100);
         ESP.restart();
@@ -65,9 +66,9 @@ void handleCommand(String command) {
     }
     if (lowerCommand.startsWith("ota on")) {
         if (otaEnable()) {
-            Serial.println("\n[OTA] Режим обновления активирован");
+            Console.println("\n[OTA] Режим обновления активирован");
         } else {
-            Serial.println("\n[OTA] WiFi недоступен; OTA не активирован");
+            Console.println("\n[OTA] WiFi недоступен; OTA не активирован");
         }
         return;
     }
@@ -77,9 +78,9 @@ void handleCommand(String command) {
     }
     if (lowerCommand.startsWith("ota status")) {
         if (otaIsEnabled()) {
-            Serial.printf("[OTA] ON, окно: %lu сек\n", static_cast<unsigned long>(otaSecondsLeft()));
+            Console.printf("[OTA] ON, окно: %lu сек\n", static_cast<unsigned long>(otaSecondsLeft()));
         } else {
-            Serial.println("[OTA] OFF");
+            Console.println("[OTA] OFF");
         }
         return;
     }
@@ -119,7 +120,7 @@ void handleCommand(String command) {
     }
     else if (command.equals("sync")) {
         if (otaIsEnabled()) {
-            Serial.println("[SYNC] Заблокировано: OTA активен");
+            Console.println("[SYNC] Заблокировано: OTA активен");
             return;
         }
         syncTimeAsync(true);
@@ -154,18 +155,18 @@ void handleCommand(String command) {
     else if (command.equalsIgnoreCase("auto sync en") || command.equalsIgnoreCase("ASE")) {
         config.time_config.auto_sync_enabled = true;
         saveConfig();
-        Serial.println("\nАвтоматическая синхронизация времени ВКЛЮЧЕНА");
+        Console.println("\nАвтоматическая синхронизация времени ВКЛЮЧЕНА");
     }
     else if (command.equalsIgnoreCase("auto sync dis") || command.equalsIgnoreCase("ASD")) {
         config.time_config.auto_sync_enabled = false;
         saveConfig();
-        Serial.println("\nАвтоматическая синхронизация времени ОТКЛЮЧЕНА");
-        Serial.println("Время можно установить вручную или синхронизировать командой 'sync'");
+        Console.println("\nАвтоматическая синхронизация времени ОТКЛЮЧЕНА");
+        Console.println("Время можно установить вручную или синхронизировать командой 'sync'");
     }
     else {
         printUnsupported(command);
-        Serial.println("Неизвестная команда. Введите 'help' для справки");
-        Serial.println("Или введите 'menu' для входа в режим настройки");
+        Console.println("Неизвестная команда. Введите 'help' для справки");
+        Console.println("Или введите 'menu' для входа в режим настройки");
         (void)audioPlaySfx(AudioSfxId::OperationError);
     }
 }

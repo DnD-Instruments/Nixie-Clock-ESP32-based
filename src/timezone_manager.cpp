@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "config.h"
 #include "timezone_manager.h"
 #include "menu/menu_manager.h"
@@ -316,7 +317,7 @@ bool compareDSTRulesWithEzTime(const TimezonePreset* preset, int startYear, int 
 
         if (!getEzTimeTransitionsForYear(year, ez_trans, ez_count)) {
             if (printDetails) {
-                Serial.printf("\n[TZ] ⚠️  ezTime не готов для сравнения переходов (%d год)", year);
+                Console.printf("\n[TZ] ⚠️  ezTime не готов для сравнения переходов (%d год)", year);
             }
             return true;
         }
@@ -337,28 +338,28 @@ bool compareDSTRulesWithEzTime(const TimezonePreset* preset, int startYear, int 
         all_match = all_match && year_match;
 
         if (printDetails) {
-            Serial.printf("\n║ Переходы DST (%d):", year);
+            Console.printf("\n║ Переходы DST (%d):", year);
             if (ez_count == 0) {
-                Serial.print("\n║   ezTime:  DST не используется");
+                Console.print("\n║   ezTime:  DST не используется");
             } else {
                 char buf1[32];
                 char buf2[32];
                 formatUtcTime(ez_trans[0], buf1, sizeof(buf1));
                 formatUtcTime(ez_trans[1], buf2, sizeof(buf2));
-                Serial.printf("\n║   ezTime:  %s | %s", buf1, buf2);
+                Console.printf("\n║   ezTime:  %s | %s", buf1, buf2);
             }
 
             if (table_count == 0) {
-                Serial.print("\n║   Таблица: DST не используется");
+                Console.print("\n║   Таблица: DST не используется");
             } else {
                 char buf1[32];
                 char buf2[32];
                 formatUtcTime(table_trans[0], buf1, sizeof(buf1));
                 formatUtcTime(table_trans[1], buf2, sizeof(buf2));
-                Serial.printf("\n║   Таблица: %s | %s", buf1, buf2);
+                Console.printf("\n║   Таблица: %s | %s", buf1, buf2);
             }
 
-            Serial.printf("\n║   Итог: %s", year_match ? "СОВПАДАЮТ" : "РАСХОЖДЕНИЕ");
+            Console.printf("\n║   Итог: %s", year_match ? "СОВПАДАЮТ" : "РАСХОЖДЕНИЕ");
         }
     }
 
@@ -394,22 +395,22 @@ bool initTimezone() {
         manualPreset.dst_end_hour = config.time_config.manual_dst_end_hour;
         manualPresetActive = true;
         
-        Serial.printf("\n[TZ] Инициализация: Ручная настройка (UTC%+d)", manualPreset.std_offset);
+        Console.printf("\n[TZ] Инициализация: Ручная настройка (UTC%+d)", manualPreset.std_offset);
         if (manualPreset.dst_start_month > 0) {
-            Serial.printf(" / DST: UTC%+d", manualPreset.dst_offset);
+            Console.printf(" / DST: UTC%+d", manualPreset.dst_offset);
         }
-        Serial.print("\n[TZ] Режим: Ручная настройка (offline)");
+        Console.print("\n[TZ] Режим: Ручная настройка (offline)");
         return true;
     }
     
     // Находим preset для этой локации
     const TimezonePreset* preset = findPresetByLocation(config.time_config.timezone_name);
     if (!preset) {
-        Serial.printf("\n[TZ] Предупреждение: локация '%s' не найдена в таблице\n", config.time_config.timezone_name);
+        Console.printf("\n[TZ] Предупреждение: локация '%s' не найдена в таблице\n", config.time_config.timezone_name);
         return false;
     }
     
-    Serial.printf("\n[TZ] Инициализация: %s", preset->display_name);
+    Console.printf("\n[TZ] Инициализация: %s", preset->display_name);
 
     ezTimeAvailable = false;
     return true;
@@ -443,7 +444,7 @@ time_t utcToLocal(time_t utc) {
         }
         
         // ezTime недоступен - переключаемся на локальную таблицу
-        Serial.print("\n[TZ] ⚠️  ezTime недоступен (нет интернета?), переключение на локальную таблицу");
+        Console.print("\n[TZ] ⚠️  ezTime недоступен (нет интернета?), переключение на локальную таблицу");
     }
 
     // === РЕЖИМ 1b: Офлайн POSIX правила (если есть) ===
@@ -492,7 +493,7 @@ time_t utcToLocal(time_t utc) {
             // Fallback: возвращаем UTC без изменений
             if (strcmp(missingPresetWarnedZone, config.time_config.timezone_name) != 0) {
                 strlcpy(missingPresetWarnedZone, config.time_config.timezone_name, sizeof(missingPresetWarnedZone));
-                Serial.print("\n[TZ] Ошибка: preset не найден, используется UTC");
+                Console.print("\n[TZ] Ошибка: preset не найден, используется UTC");
             }
             config.time_config.current_offset = 0;
             config.time_config.current_dst_active = false;
@@ -534,7 +535,7 @@ time_t localToUtc(time_t local) {
             return utc;
         }
         
-        Serial.print("\n[TZ] ⚠️  ezTime недоступен, fallback на локальную таблицу");
+        Console.print("\n[TZ] ⚠️  ezTime недоступен, fallback на локальную таблицу");
     }
 
     // === РЕЖИМ 1b: Офлайн POSIX правила (если есть) ===
@@ -596,7 +597,7 @@ bool setTimezone(const char* tz_name) {
     // Проверяем, есть ли этот пояс в таблице
     const TimezonePreset* preset = findPresetByLocation(tz_name);
     if (!preset) {
-        Serial.printf("\n[TZ] Ошибка: географическая зона '%s' не найдена в таблице", tz_name);
+        Console.printf("\n[TZ] Ошибка: географическая зона '%s' не найдена в таблице", tz_name);
         return false;
     }
     
@@ -604,7 +605,7 @@ bool setTimezone(const char* tz_name) {
     strncpy(config.time_config.timezone_name, tz_name, sizeof(config.time_config.timezone_name));
     config.time_config.timezone_name[sizeof(config.time_config.timezone_name)-1] = '\0';
     
-    Serial.printf("\n[TZ] Данные о времени найдены в таблице: %s", preset->display_name);
+    Console.printf("\n[TZ] Данные о времени найдены в таблице: %s", preset->display_name);
 
     // Любая неручная зона включает автоматический режим и автосинхронизацию
     if (strcmp(tz_name, "MANUAL") != 0) {
@@ -622,8 +623,8 @@ bool setTimezone(const char* tz_name) {
 bool setTimezoneOffset(int8_t offset) {
     // Эта функция оставлена для совместимости, но не рекомендуется
     // Лучше использовать setTimezone() с конкретной локацией
-    Serial.printf("\n[TZ] Предупреждение: setTimezoneOffset устарела, используйте setTimezone()");
-    Serial.printf("\n[TZ] Ручное смещение UTC%+d установлено", offset);
+    Console.printf("\n[TZ] Предупреждение: setTimezoneOffset устарела, используйте setTimezone()");
+    Console.printf("\n[TZ] Ручное смещение UTC%+d установлено", offset);
     
     // Отключаем ezTime и автоматический режим
     ezTimeAvailable = false;
@@ -637,63 +638,63 @@ bool setTimezoneOffset(int8_t offset) {
 // ========== ФУНКЦИИ ОТЛАДКИ ==========
 
 void printTimezoneInfo() {
-    Serial.print("\n╔═══════════════════════════════════════════════════════");
-    Serial.print("\n║                  ТЕКУЩИЕ НАСТРОЙКИ");
-    Serial.print("\n╠═══════════════════════════════════════════════════════");
+    Console.print("\n╔═══════════════════════════════════════════════════════");
+    Console.print("\n║                  ТЕКУЩИЕ НАСТРОЙКИ");
+    Console.print("\n╠═══════════════════════════════════════════════════════");
     
     // Текущая географическая зона
     const TimezonePreset* preset = findPresetByLocation(config.time_config.timezone_name);
     if (preset) {
-        Serial.printf("\n║ Географическая зона: %s", preset->zone_name);
-        Serial.printf("\n║ Базовое смещение: UTC%+d", preset->std_offset);
+        Console.printf("\n║ Географическая зона: %s", preset->zone_name);
+        Console.printf("\n║ Базовое смещение: UTC%+d", preset->std_offset);
         
         // Информация о DST
         if (preset->dst_start_month > 0 && preset->dst_offset != preset->std_offset) {
-            Serial.print("\n║ Переход на летнее/зимнее время: используется");
+            Console.print("\n║ Переход на летнее/зимнее время: используется");
             
             // Показываем текущее время (летнее/зимнее)
             if (config.time_config.current_dst_active) {
-                Serial.printf("\n║ Текущее время: летнее (UTC%+d)", config.time_config.current_offset);
+                Console.printf("\n║ Текущее время: летнее (UTC%+d)", config.time_config.current_offset);
             } else {
-                Serial.printf("\n║ Текущее время: зимнее (UTC%+d)", config.time_config.current_offset);
+                Console.printf("\n║ Текущее время: зимнее (UTC%+d)", config.time_config.current_offset);
             }
         } else {
-            Serial.print("\n║ Переход на летнее/зимнее время: не используется");
+            Console.print("\n║ Переход на летнее/зимнее время: не используется");
         }
     } else {
         // Проверяем, это ручная настройка или действительно ошибка
         if (strcmp(config.time_config.timezone_name, "MANUAL") == 0) {
-            Serial.print("\n║ Географическая зона: Ручная настройка");
-            Serial.printf("\n║ Текущее смещение: UTC%+d", config.time_config.current_offset);
+            Console.print("\n║ Географическая зона: Ручная настройка");
+            Console.printf("\n║ Текущее смещение: UTC%+d", config.time_config.current_offset);
             if (config.time_config.current_dst_active) {
-                Serial.print("\n║ DST: Активен (летнее время)");
+                Console.print("\n║ DST: Активен (летнее время)");
             } else {
-                Serial.print("\n║ DST: Неактивен (стандартное время)");
+                Console.print("\n║ DST: Неактивен (стандартное время)");
             }
         } else {
-            Serial.printf("\n║ Географическая зона: %s", config.time_config.timezone_name);
-            Serial.print("\n║ ОШИБКА: Географическая зона не найдена в таблице");
+            Console.printf("\n║ Географическая зона: %s", config.time_config.timezone_name);
+            Console.print("\n║ ОШИБКА: Географическая зона не найдена в таблице");
         }
     }
 
-    Serial.printf("\n║ Автосинхронизация по UTC: %s", config.time_config.auto_sync_enabled ? "ВКЛЮЧЕНА" : "ОТКЛЮЧЕНА");
+    Console.printf("\n║ Автосинхронизация по UTC: %s", config.time_config.auto_sync_enabled ? "ВКЛЮЧЕНА" : "ОТКЛЮЧЕНА");
     if (config.time_config.automatic_localtime && config.time_config.auto_sync_enabled) {
-        Serial.print("\n║ Локальное время: ИНТЕРНЕТ + проверка актуальности таблицы");
+        Console.print("\n║ Локальное время: ИНТЕРНЕТ + проверка актуальности таблицы");
     } else if (config.time_config.automatic_localtime && !config.time_config.auto_sync_enabled) {
-        Serial.print("\n║ Локальное время: ТАБЛИЦА ( т.к. автосинхронизация отключена)");
+        Console.print("\n║ Локальное время: ТАБЛИЦА ( т.к. автосинхронизация отключена)");
     } else {
-        Serial.print("\n║ Локальное время: ТАБЛИЦА / НОВОЕ ПРАВИЛО DST - если есть");
+        Console.print("\n║ Локальное время: ТАБЛИЦА / НОВОЕ ПРАВИЛО DST - если есть");
     }
     
-    Serial.print("\n╚═══════════════════════════════════════════════════════\n");
+    Console.print("\n╚═══════════════════════════════════════════════════════\n");
 }
 
 void listAvailableTimezones() {
-    Serial.print("\n╔═════════════════════════════════════════════════════════════════╗");
-    Serial.print("\n║                    ДОСТУПНЫЕ ЧАСОВЫЕ ПОЯСА                      ║");
-    Serial.print("\n╠════╦═══════════════════════════════════════╦═════════════╦══════╣");
-    Serial.print("\n║ #  ║ Локация                               ║ Смещение    ║  DST ║");
-    Serial.print("\n╠════╬═══════════════════════════════════════╬═════════════╬══════╣");
+    Console.print("\n╔═════════════════════════════════════════════════════════════════╗");
+    Console.print("\n║                    ДОСТУПНЫЕ ЧАСОВЫЕ ПОЯСА                      ║");
+    Console.print("\n╠════╦═══════════════════════════════════════╦═════════════╦══════╣");
+    Console.print("\n║ #  ║ Локация                               ║ Смещение    ║  DST ║");
+    Console.print("\n╠════╬═══════════════════════════════════════╬═════════════╬══════╣");
     
     // Отслеживаем регионы для разделителей
     const char* current_region = "";
@@ -718,7 +719,7 @@ void listAvailableTimezones() {
         // Печатаем разделитель, если регион изменился
         if (strcmp(current_region, new_region) != 0) {
             if (i > 0) {
-                Serial.print("\n╠════╬═══════════════════════════════════════╬═════════════╬══════╣");
+                Console.print("\n╠════╬═══════════════════════════════════════╬═════════════╬══════╣");
             }
             
             // Вычисляем визуальную длину названия региона
@@ -730,12 +731,12 @@ void listAvailableTimezones() {
             if (region_padding < 0) region_padding = 0;
             
             // Выводим разделитель региона с правильным выравниванием
-            Serial.print("\n║    ║ ");
-            Serial.print(new_region);
-            for (int j = 0; j < region_padding; j++) Serial.print(" ");
-            Serial.print("║             ║      ║");
+            Console.print("\n║    ║ ");
+            Console.print(new_region);
+            for (int j = 0; j < region_padding; j++) Console.print(" ");
+            Console.print("║             ║      ║");
             
-            Serial.print("\n╠════╬═══════════════════════════════════════╬═════════════╬══════╣");
+            Console.print("\n╠════╬═══════════════════════════════════════╬═════════════╬══════╣");
             current_region = new_region;
         }
         
@@ -762,18 +763,18 @@ void listAvailableTimezones() {
         if (padding < 0) padding = 0;
         
         // Выводим строку с правильным количеством пробелов
-        Serial.printf("\n║ %-2d ║ %s", i + 1, p->display_name);
-        for (int j = 0; j < padding; j++) Serial.print(" ");
-        Serial.printf(" ║ %-11s ║ %-5s ║", offset_str, dst_str);
+        Console.printf("\n║ %-2d ║ %s", i + 1, p->display_name);
+        for (int j = 0; j < padding; j++) Console.print(" ");
+        Console.printf(" ║ %-11s ║ %-5s ║", offset_str, dst_str);
     }
     
-    Serial.print("\n╚════╩═══════════════════════════════════════╩═════════════╩══════╝");
-  Serial.print("\n\n╭─────────────────────────────────────────────────────────────────╮");
-    Serial.print("\n│  100 - РУЧНАЯ НАСТРОЙКА СМЕЩЕНИЯ (без зоны из списка)           │");
-    Serial.print("\n╰─────────────────────────────────────────────────────────────────╯");
-    Serial.print("\n\nДля выбора локации часовой зоны введите её цифровое обозначение\n");
+    Console.print("\n╚════╩═══════════════════════════════════════╩═════════════╩══════╝");
+  Console.print("\n\n╭─────────────────────────────────────────────────────────────────╮");
+    Console.print("\n│  100 - РУЧНАЯ НАСТРОЙКА СМЕЩЕНИЯ (без зоны из списка)           │");
+    Console.print("\n╰─────────────────────────────────────────────────────────────────╯");
+    Console.print("\n\nДля выбора локации часовой зоны введите её цифровое обозначение\n");
     printMappingMenuCommands();
-    Serial.print("> ");
+    Console.print("> ");
 }
 
 // ========== ОФЛАЙН ПРАВИЛА (POSIX) ==========
@@ -837,20 +838,20 @@ bool getEzTimeData(time_t utc, int8_t &offset_hours, bool &dst_active) {
 // ========== РУЧНАЯ НАСТРОЙКА СМЕЩЕНИЯ ==========
 
 void setupManualOffset() {
-    Serial.print("\n╭────────────────────────────────────────────────────────╮");
-    Serial.print("\n│            РУЧНАЯ НАСТРОЙКА СМЕЩЕНИЯ ОТ UTC            │");
-    Serial.print("\n╰────────────────────────────────────────────────────────╯");
+    Console.print("\n╭────────────────────────────────────────────────────────╮");
+    Console.print("\n│            РУЧНАЯ НАСТРОЙКА СМЕЩЕНИЯ ОТ UTC            │");
+    Console.print("\n╰────────────────────────────────────────────────────────╯");
     
-    Serial.print("\n\nВ этом режиме вы можете задать произвольное смещение от UTC.");
-    Serial.print("\nАвтоматическое определение часового пояса будет ОТКЛЮЧЕНО.\n");
+    Console.print("\n\nВ этом режиме вы можете задать произвольное смещение от UTC.");
+    Console.print("\nАвтоматическое определение часового пояса будет ОТКЛЮЧЕНО.\n");
     
     // Отключаем автоматическое определение
     config.time_config.automatic_localtime = false;
     
     // Шаг 1: Ввод смещения
-    Serial.print("\nШаг 1/2: Введите смещение от UTC в часах (от -12 до +14)");
-    Serial.print("\nПримеры: +3, -5, +5.5, 0");
-    Serial.print("\n> ");
+    Console.print("\nШаг 1/2: Введите смещение от UTC в часах (от -12 до +14)");
+    Console.print("\nПримеры: +3, -5, +5.5, 0");
+    Console.print("\n> ");
     
     // Ожидаем ввод
 
@@ -860,16 +861,16 @@ void setupManualOffset() {
     // Проверяем формат
     float offset = offsetStr.toFloat();
     if (offset < -12.0 || offset > 14.0) {
-        Serial.print("\n✖ Ошибка: Смещение должно быть от -12 до +14 часов\n");
+        Console.print("\n✖ Ошибка: Смещение должно быть от -12 до +14 часов\n");
         return;
     }
     
     int8_t offset_hours = (int8_t)offset;
-    Serial.printf("\n✓ Смещение установлено: UTC%+d\n", offset_hours);
+    Console.printf("\n✓ Смещение установлено: UTC%+d\n", offset_hours);
     
     // Шаг 2: DST
-    Serial.print("\nШаг 2/2: Нужен переход на летнее/зимнее время (DST)?");
-    Serial.print("\nВведите 'yes' или 'no': ");
+    Console.print("\nШаг 2/2: Нужен переход на летнее/зимнее время (DST)?");
+    Console.print("\nВведите 'yes' или 'no': ");
     
 
     String dstChoice = consoleWaitLine();
@@ -880,13 +881,13 @@ void setupManualOffset() {
     manualPreset.std_offset = offset_hours;
     
     if (dstChoice == "yes" || dstChoice == "y") {
-      Serial.print("\n\n╭────────────────────────────────────────────────────────╮");
-        Serial.print("\n│       НАСТРОЙКА ПЕРЕХОДА НА ЛЕТНЕЕ/ЗИМНЕЕ ВРЕМЯ        │");
-        Serial.print("\n╰────────────────────────────────────────────────────────╯");
+      Console.print("\n\n╭────────────────────────────────────────────────────────╮");
+        Console.print("\n│       НАСТРОЙКА ПЕРЕХОДА НА ЛЕТНЕЕ/ЗИМНЕЕ ВРЕМЯ        │");
+        Console.print("\n╰────────────────────────────────────────────────────────╯");
         
-        Serial.printf("\n\nДобавка к стандартному времени при DST (обычно +1):");
-        Serial.printf("\n(Текущее стандартное: UTC%+d, DST будет: UTC%+d + добавка)", offset_hours, offset_hours);
-        Serial.print("\nВведите добавку в часах: ");
+        Console.printf("\n\nДобавка к стандартному времени при DST (обычно +1):");
+        Console.printf("\n(Текущее стандартное: UTC%+d, DST будет: UTC%+d + добавка)", offset_hours, offset_hours);
+        Console.print("\nВведите добавку в часах: ");
     
         String dstAddStr = consoleWaitLine();
         dstAddStr.trim();
@@ -896,15 +897,15 @@ void setupManualOffset() {
         int8_t dst_offset = offset_hours + dst_add;
         
         if (dst_offset < -12 || dst_offset > 14) {
-            Serial.printf("\n✖ Ошибка: Итоговое DST смещение UTC%+d выходит за допустимый диапазон (-12..+14)\n", dst_offset);
+            Console.printf("\n✖ Ошибка: Итоговое DST смещение UTC%+d выходит за допустимый диапазон (-12..+14)\n", dst_offset);
             return;
         }
         manualPreset.dst_offset = dst_offset;
         
         // Простые настройки для Европейских правил
-        Serial.print("\n\nИспользовать стандартные европейские правила DST?");
-        Serial.print("\n(Последнее воскресенье марта 02:00 -> последнее воскресенье октября 03:00)");
-        Serial.print("\nВведите 'yes' для стандартных правил, 'no' для ручной настройки: ");
+        Console.print("\n\nИспользовать стандартные европейские правила DST?");
+        Console.print("\n(Последнее воскресенье марта 02:00 -> последнее воскресенье октября 03:00)");
+        Console.print("\nВведите 'yes' для стандартных правил, 'no' для ручной настройки: ");
         
     
         String euroChoice = consoleWaitLine();
@@ -922,86 +923,86 @@ void setupManualOffset() {
             manualPreset.dst_end_dow = 0;        // Воскресенье
             manualPreset.dst_end_hour = 3;       // 03:00
             
-            Serial.print("\n✓ Используются стандартные европейские правила DST\n");
+            Console.print("\n✓ Используются стандартные европейские правила DST\n");
         } else {
-            Serial.print("\n\n╭─ РУЧНАЯ НАСТРОЙКА DST ───────────────────────────────────────╮");
-            Serial.print("\n│                                                              │");
-            Serial.print("\n│ НАЧАЛО DST (переход на летнее время):                        │");
-            Serial.print("\n│                                                              │");
-            Serial.print("\n╰──────────────────────────────────────────────────────────────╯");
+            Console.print("\n\n╭─ РУЧНАЯ НАСТРОЙКА DST ───────────────────────────────────────╮");
+            Console.print("\n│                                                              │");
+            Console.print("\n│ НАЧАЛО DST (переход на летнее время):                        │");
+            Console.print("\n│                                                              │");
+            Console.print("\n╰──────────────────────────────────────────────────────────────╯");
             
             // Запрашиваем параметры начала DST с валидацией и повторным вводом
             do {
-                Serial.print("\nМесяц (1-12): ");
+                Console.print("\nМесяц (1-12): ");
             
                 manualPreset.dst_start_month = consoleWaitLine().toInt();
                 if (manualPreset.dst_start_month < 1 || manualPreset.dst_start_month > 12) {
-                    Serial.print("✖ Ошибка: Месяц должен быть от 1 до 12. Попробуйте снова.\n");
+                    Console.print("✖ Ошибка: Месяц должен быть от 1 до 12. Попробуйте снова.\n");
                 }
             } while (manualPreset.dst_start_month < 1 || manualPreset.dst_start_month > 12);
             
             do {
-                Serial.print("Неделя (1-4, 5=последняя): ");
+                Console.print("Неделя (1-4, 5=последняя): ");
             
                 manualPreset.dst_start_week = consoleWaitLine().toInt();
                 if (manualPreset.dst_start_week < 1 || manualPreset.dst_start_week > 5) {
-                    Serial.print("✖ Ошибка: Неделя должна быть от 1 до 5. Попробуйте снова.\n");
+                    Console.print("✖ Ошибка: Неделя должна быть от 1 до 5. Попробуйте снова.\n");
                 }
             } while (manualPreset.dst_start_week < 1 || manualPreset.dst_start_week > 5);
             
             do {
-                Serial.print("День недели (0=Вск, 1=Пнд, ..., 6=Сбт): ");
+                Console.print("День недели (0=Вск, 1=Пнд, ..., 6=Сбт): ");
             
                 manualPreset.dst_start_dow = consoleWaitLine().toInt();
                 if (manualPreset.dst_start_dow < 0 || manualPreset.dst_start_dow > 6) {
-                    Serial.print("✖ Ошибка: День недели должен быть от 0 до 6. Попробуйте снова.\n");
+                    Console.print("✖ Ошибка: День недели должен быть от 0 до 6. Попробуйте снова.\n");
                 }
             } while (manualPreset.dst_start_dow < 0 || manualPreset.dst_start_dow > 6);
             
             do {
-                Serial.print("Час перехода (0-23): ");
+                Console.print("Час перехода (0-23): ");
             
                 manualPreset.dst_start_hour = consoleWaitLine().toInt();
                 if (manualPreset.dst_start_hour < 0 || manualPreset.dst_start_hour > 23) {
-                    Serial.print("✖ Ошибка: Час должен быть от 0 до 23. Попробуйте снова.\n");
+                    Console.print("✖ Ошибка: Час должен быть от 0 до 23. Попробуйте снова.\n");
                 }
             } while (manualPreset.dst_start_hour < 0 || manualPreset.dst_start_hour > 23);
             
-            Serial.print("\nКОНЕЦ DST (переход на зимнее время):\n");
+            Console.print("\nКОНЕЦ DST (переход на зимнее время):\n");
             
             do {
-                Serial.print("Месяц (1-12): ");
+                Console.print("Месяц (1-12): ");
             
                 manualPreset.dst_end_month = consoleWaitLine().toInt();
                 if (manualPreset.dst_end_month < 1 || manualPreset.dst_end_month > 12) {
-                    Serial.print("✖ Ошибка: Месяц должен быть от 1 до 12. Попробуйте снова.\n");
+                    Console.print("✖ Ошибка: Месяц должен быть от 1 до 12. Попробуйте снова.\n");
                 }
             } while (manualPreset.dst_end_month < 1 || manualPreset.dst_end_month > 12);
             
             do {
-                Serial.print("Неделя (1-4, 5=последняя): ");
+                Console.print("Неделя (1-4, 5=последняя): ");
             
                 manualPreset.dst_end_week = consoleWaitLine().toInt();
                 if (manualPreset.dst_end_week < 1 || manualPreset.dst_end_week > 5) {
-                    Serial.print("✖ Ошибка: Неделя должна быть от 1 до 5. Попробуйте снова.\n");
+                    Console.print("✖ Ошибка: Неделя должна быть от 1 до 5. Попробуйте снова.\n");
                 }
             } while (manualPreset.dst_end_week < 1 || manualPreset.dst_end_week > 5);
             
             do {
-                Serial.print("День недели (0=Вск, 1=Пнд, ..., 6=Сбт): ");
+                Console.print("День недели (0=Вск, 1=Пнд, ..., 6=Сбт): ");
             
                 manualPreset.dst_end_dow = consoleWaitLine().toInt();
                 if (manualPreset.dst_end_dow < 0 || manualPreset.dst_end_dow > 6) {
-                    Serial.print("✖ Ошибка: День недели должен быть от 0 до 6. Попробуйте снова.\n");
+                    Console.print("✖ Ошибка: День недели должен быть от 0 до 6. Попробуйте снова.\n");
                 }
             } while (manualPreset.dst_end_dow < 0 || manualPreset.dst_end_dow > 6);
             
             do {
-                Serial.print("Час перехода (0-23): ");
+                Console.print("Час перехода (0-23): ");
             
                 manualPreset.dst_end_hour = consoleWaitLine().toInt();
                 if (manualPreset.dst_end_hour < 0 || manualPreset.dst_end_hour > 23) {
-                    Serial.print("✖ Ошибка: Час должен быть от 0 до 23. Попробуйте снова.\n");
+                    Console.print("✖ Ошибка: Час должен быть от 0 до 23. Попробуйте снова.\n");
                 }
             } while (manualPreset.dst_end_hour < 0 || manualPreset.dst_end_hour > 23);
         }
@@ -1016,7 +1017,7 @@ void setupManualOffset() {
         manualPreset.dst_end_week = 0;
         manualPreset.dst_end_dow = 0;
         manualPreset.dst_end_hour = 0;
-        Serial.print("\n✓ DST не используется\n");
+        Console.print("\n✓ DST не используется\n");
     }
     
     // Сохраняем настройки в config
@@ -1046,20 +1047,20 @@ void setupManualOffset() {
     
     saveConfig();
     
-    Serial.print("\n\n╭────────────────────────────────────────────────────────╮");
-    Serial.print("\n│                 ✅ НАСТРОЙКА ЗАВЕРШЕНА                 │");
-    Serial.print("\n╰────────────────────────────────────────────────────────╯");
-    Serial.printf("\nРежим: Ручная настройка");
-    Serial.printf("\nСтандартное смещение: UTC%+d", manualPreset.std_offset);
+    Console.print("\n\n╭────────────────────────────────────────────────────────╮");
+    Console.print("\n│                 ✅ НАСТРОЙКА ЗАВЕРШЕНА                 │");
+    Console.print("\n╰────────────────────────────────────────────────────────╯");
+    Console.printf("\nРежим: Ручная настройка");
+    Console.printf("\nСтандартное смещение: UTC%+d", manualPreset.std_offset);
     if (manualPreset.dst_start_month > 0) {
-        Serial.printf("\nDST смещение: UTC%+d", manualPreset.dst_offset);
-        Serial.printf("\nТекущее смещение: UTC%+d (DST: %s)", 
+        Console.printf("\nDST смещение: UTC%+d", manualPreset.dst_offset);
+        Console.printf("\nТекущее смещение: UTC%+d (DST: %s)", 
                      config.time_config.current_offset,
                      config.time_config.current_dst_active ? "ON" : "OFF");
     } else {
-        Serial.printf("\nТекущее смещение: UTC%+d (DST не используется)", config.time_config.current_offset);
+        Console.printf("\nТекущее смещение: UTC%+d (DST не используется)", config.time_config.current_offset);
     }
-    Serial.print("\n\n");
+    Console.print("\n\n");
 }
 
 // ========== ДИАГНОСТИКА DST ПРАВИЛ ==========
@@ -1067,20 +1068,20 @@ void setupManualOffset() {
 void compareDSTRules() {
     // Если это ручная настройка - сравнение не требуется
     if (strcmp(config.time_config.timezone_name, "MANUAL") == 0) {
-        Serial.print("\n[TZ] Режим ручной настройки - сравнение с ezTime не требуется\n");
+        Console.print("\n[TZ] Режим ручной настройки - сравнение с ezTime не требуется\n");
         return;
     }
     
     // Находим текущий preset
     const TimezonePreset* preset = findPresetByLocation(config.time_config.timezone_name);
     if (!preset) {
-        Serial.print("\n[TZ] Локальный preset не найден");
+        Console.print("\n[TZ] Локальный preset не найден");
         return;
     }
     
     // Если режим не автоматический - сравнение не требуется
     if (!config.time_config.automatic_localtime) {
-        Serial.print("\n[TZ] Режим локальной таблицы - сравнение с ezTime не требуется\n");
+        Console.print("\n[TZ] Режим локальной таблицы - сравнение с ezTime не требуется\n");
         return;
     }
     
@@ -1088,96 +1089,96 @@ void compareDSTRules() {
     bool need_disconnect = false;
     
     if (WiFi.status() != WL_CONNECTED) {
-        Serial.print("\n[TZ] Подключение к WiFi для проверки правил DST...");
+        Console.print("\n[TZ] Подключение к WiFi для проверки правил DST...");
         
         WiFi.mode(WIFI_STA);
         WiFi.begin(config.wifi_ssid, config.wifi_pass);
         
         // Ждем подключения с таймаутом
         int attempts = 0;
-        Serial.print("\n[WiFi] Подключение");
+        Console.print("\n[WiFi] Подключение");
         while (WiFi.status() != WL_CONNECTED && attempts < 10) {
             delay(300);
-            Serial.print(".");
+            Console.print(".");
             attempts++;
         }
-        Serial.print("\n");
+        Console.print("\n");
         
         if (WiFi.status() != WL_CONNECTED) {
-            Serial.print("\n[TZ] Ошибка: не удалось подключиться к WiFi");
+            Console.print("\n[TZ] Ошибка: не удалось подключиться к WiFi");
             WiFi.disconnect(true);
             WiFi.mode(WIFI_OFF);
             return;
         }
         
-        Serial.printf("\n[WiFi] Подключено к %s\n", config.wifi_ssid);
+        Console.printf("\n[WiFi] Подключено к %s\n", config.wifi_ssid);
         need_disconnect = true;
         
         // Даем ezTime время на инициализацию и получение данных
-        Serial.print("[TZ] Ожидание данных от ezTime");
+        Console.print("[TZ] Ожидание данных от ezTime");
         for (int i = 0; i < 10; i++) {
             events();  // Обновляем ezTime
             delay(200);
-            Serial.print(".");
+            Console.print(".");
         }
-        Serial.print("\n");
+        Console.print("\n");
     }
     
     // ========== УСТАНОВКА ЧАСОВОЙ ЗОНЫ ДЛЯ ezTime ==========
-    Serial.printf("[TZ] Установка зоны '%s' для ezTime...\n", config.time_config.timezone_name);
+    Console.printf("[TZ] Установка зоны '%s' для ezTime...\n", config.time_config.timezone_name);
     
     if (!localTZ.setLocation(String(config.time_config.timezone_name))) {
-        Serial.print("[TZ] ⚠️  Не удалось установить зону для ezTime\n");
-        Serial.print("[TZ] Возможные причины:\n");
-        Serial.print("  • Зона не поддерживается ezTime\n");
-        Serial.print("  • Нет связи с сервером времени ezTime\n");
+        Console.print("[TZ] ⚠️  Не удалось установить зону для ezTime\n");
+        Console.print("[TZ] Возможные причины:\n");
+        Console.print("  • Зона не поддерживается ezTime\n");
+        Console.print("  • Нет связи с сервером времени ezTime\n");
         
         if (need_disconnect) {
             WiFi.disconnect(true);
             WiFi.mode(WIFI_OFF);
-            Serial.print("\n[WiFi] Отключено\n");
+            Console.print("\n[WiFi] Отключено\n");
         }
         return;
     }
     
-    Serial.print("[TZ] Зона установлена успешно\n");
+    Console.print("[TZ] Зона установлена успешно\n");
     
     // Даем ezTime время обработать установку зоны
-    Serial.print("[TZ] Обновление данных зоны");
+    Console.print("[TZ] Обновление данных зоны");
     for (int i = 0; i < 5; i++) {
         events();
         delay(200);
-        Serial.print(".");
+        Console.print(".");
     }
-    Serial.print("\n");
+    Console.print("\n");
     
     // ========== УГЛУБЛЁННАЯ ДИАГНОСТИКА ezTime ==========
-    Serial.print("\n[ДИАГНОСТИКА] Проверка состояния ezTime:\n");
+    Console.print("\n[ДИАГНОСТИКА] Проверка состояния ezTime:\n");
     
     // 1. Проверка WiFi
-    Serial.printf("  • WiFi статус: %d (%s)\n", WiFi.status(), 
+    Console.printf("  • WiFi статус: %d (%s)\n", WiFi.status(), 
                   WiFi.status() == WL_CONNECTED ? "подключено" : "НЕ подключено");
     if (WiFi.status() == WL_CONNECTED) {
-        Serial.printf("  • IP адрес: %s\n", WiFi.localIP().toString().c_str());
-        Serial.printf("  • RSSI: %d dBm\n", WiFi.RSSI());
+        Console.printf("  • IP адрес: %s\n", WiFi.localIP().toString().c_str());
+        Console.printf("  • RSSI: %d dBm\n", WiFi.RSSI());
     }
     
     // 2. Проверка времени
     time_t now = time(nullptr);
-    Serial.printf("  • Текущее UTC время: %lu\n", (unsigned long)now);
-    Serial.printf("  • Время инициализировано: %s\n", now > 1000000000 ? "ДА" : "НЕТ");
+    Console.printf("  • Текущее UTC время: %lu\n", (unsigned long)now);
+    Console.printf("  • Время инициализировано: %s\n", now > 1000000000 ? "ДА" : "НЕТ");
     
     // 3. Проверка состояния ezTime
-    Serial.printf("  • ezTime serverTime: %s\n", UTC.dateTime("Y-m-d H:i:s").c_str());
-    Serial.printf("  • Локальная зона установлена: %s\n", 
+    Console.printf("  • ezTime serverTime: %s\n", UTC.dateTime("Y-m-d H:i:s").c_str());
+    Console.printf("  • Локальная зона установлена: %s\n", 
                   config.time_config.timezone_name[0] != '\0' ? "ДА" : "НЕТ");
-    Serial.printf("  • Имя зоны: %s\n", config.time_config.timezone_name);
+    Console.printf("  • Имя зоны: %s\n", config.time_config.timezone_name);
     
     // 4. Проверка состояния localTZ объекта
-    Serial.print("  • Проверка localTZ объекта...\n");
+    Console.print("  • Проверка localTZ объекта...\n");
     String test_posix = localTZ.getPosix();
-    Serial.printf("    - POSIX строка: '%s'\n", test_posix.c_str());
-    Serial.printf("    - POSIX длина: %d\n", test_posix.length());
+    Console.printf("    - POSIX строка: '%s'\n", test_posix.c_str());
+    Console.printf("    - POSIX длина: %d\n", test_posix.length());
     
     String tzname_now;
     bool isdst_now = false;
@@ -1187,10 +1188,10 @@ void compareDSTRules() {
     int max_attempts = 5;
     bool data_valid = false;
     
-    Serial.print("\n[ДИАГНОСТИКА] Попытки получения данных от ezTime:\n");
+    Console.print("\n[ДИАГНОСТИКА] Попытки получения данных от ezTime:\n");
     
     for (int attempt = 0; attempt < max_attempts && !data_valid; attempt++) {
-        Serial.printf("\n  Попытка %d/%d:\n", attempt + 1, max_attempts);
+        Console.printf("\n  Попытка %d/%d:\n", attempt + 1, max_attempts);
         
         if (attempt > 0) {
             events();  // Обновляем ezTime
@@ -1201,68 +1202,68 @@ void compareDSTRules() {
         time_t test_local = localTZ.tzTime(now, UTC_TIME, tzname_now, isdst_now, offset_minutes_now);
         
         // Выводим полученные данные
-        Serial.printf("    - UTC время: %lu\n", (unsigned long)now);
-        Serial.printf("    - Локальное время: %lu\n", (unsigned long)test_local);
-        Serial.printf("    - Разница: %ld сек\n", (long)(test_local - now));
-        Serial.printf("    - Название зоны: '%s'\n", tzname_now.c_str());
-        Serial.printf("    - DST активен: %s\n", isdst_now ? "ДА" : "НЕТ");
-        Serial.printf("    - Смещение (мин): %d\n", offset_minutes_now);
-        Serial.printf("    - Смещение (час): %+d\n", offset_minutes_now / 60);
+        Console.printf("    - UTC время: %lu\n", (unsigned long)now);
+        Console.printf("    - Локальное время: %lu\n", (unsigned long)test_local);
+        Console.printf("    - Разница: %ld сек\n", (long)(test_local - now));
+        Console.printf("    - Название зоны: '%s'\n", tzname_now.c_str());
+        Console.printf("    - DST активен: %s\n", isdst_now ? "ДА" : "НЕТ");
+        Console.printf("    - Смещение (мин): %d\n", offset_minutes_now);
+        Console.printf("    - Смещение (час): %+d\n", offset_minutes_now / 60);
         
         // Дополнительная проверка через dateTime
         String ez_time_str = localTZ.dateTime("Y-m-d H:i:s");
-        Serial.printf("    - ezTime строка: %s\n", ez_time_str.c_str());
+        Console.printf("    - ezTime строка: %s\n", ez_time_str.c_str());
         
         // Проверяем корректность данных
         // Нулевое смещение может быть валидным (UTC/GMT зоны)
         if (tzname_now.length() == 0 && offset_minutes_now == 0) {
-            Serial.print("    ✗ Данные невалидны (ezTime не инициализирован)\n");
+            Console.print("    ✗ Данные невалидны (ezTime не инициализирован)\n");
         } else {
-            Serial.print("    ✓ Данные валидны\n");
+            Console.print("    ✓ Данные валидны\n");
             data_valid = true;
         }
     }
     
     // Если результат некорректный - ezTime не готов
     if (!data_valid) {
-        Serial.print("\n[TZ] ⚠️  ezTime не вернул корректные данные после ");
-        Serial.print(max_attempts);
-        Serial.print(" попыток\n");
+        Console.print("\n[TZ] ⚠️  ezTime не вернул корректные данные после ");
+        Console.print(max_attempts);
+        Console.print(" попыток\n");
         
-        Serial.print("\n[ДИАГНОСТИКА] Анализ проблемы:\n");
+        Console.print("\n[ДИАГНОСТИКА] Анализ проблемы:\n");
         if (WiFi.status() != WL_CONNECTED) {
-            Serial.print("  ✗ Проблема: WiFi не подключен\n");
+            Console.print("  ✗ Проблема: WiFi не подключен\n");
         } else if (now < 1000000000) {
-            Serial.print("  ✗ Проблема: Системное время не инициализировано\n");
+            Console.print("  ✗ Проблема: Системное время не инициализировано\n");
         } else if (test_posix.length() == 0) {
-            Serial.print("  ✗ Проблема: POSIX строка зоны пуста\n");
+            Console.print("  ✗ Проблема: POSIX строка зоны пуста\n");
         } else {
-            Serial.print("  ✗ Проблема: ezTime не может получить данные с сервера\n");
-            Serial.print("     или часовой пояс не поддерживается\n");
+            Console.print("  ✗ Проблема: ezTime не может получить данные с сервера\n");
+            Console.print("     или часовой пояс не поддерживается\n");
         }
         
-        Serial.print("\n[TZ] Возможные причины:\n");
-        Serial.print("  • Нет доступа к серверам времени ezTime\n");
-        Serial.print("  • Проблемы с интернет-соединением\n");
-        Serial.print("  • Часовой пояс не поддерживается ezTime\n");
-        Serial.print("  • Недостаточно времени для инициализации ezTime\n");
+        Console.print("\n[TZ] Возможные причины:\n");
+        Console.print("  • Нет доступа к серверам времени ezTime\n");
+        Console.print("  • Проблемы с интернет-соединением\n");
+        Console.print("  • Часовой пояс не поддерживается ezTime\n");
+        Console.print("  • Недостаточно времени для инициализации ezTime\n");
         
         if (need_disconnect) {
             WiFi.disconnect(true);
             WiFi.mode(WIFI_OFF);
-            Serial.print("\n[WiFi] Отключено\n");
+            Console.print("\n[WiFi] Отключено\n");
         }
         return;
     }
     
-    Serial.print("\n[ДИАГНОСТИКА] ✓ Данные успешно получены от ezTime\n");
+    Console.print("\n[ДИАГНОСТИКА] ✓ Данные успешно получены от ezTime\n");
     
     // ========== ВЫВОД РЕЗУЛЬТАТОВ ==========
-    Serial.print("\n╔════════════════════════════════════════════════════════════");
-    Serial.print("\n║        СРАВНЕНИЕ ПРАВИЛ DST: ezTime vs Локальная таблица");
-    Serial.print("\n╠════════════════════════════════════════════════════════════");
-    Serial.printf("\n║ Зона: %s", config.time_config.timezone_name);
-    Serial.print("\n╠════════════════════════════════════════════════════════════");
+    Console.print("\n╔════════════════════════════════════════════════════════════");
+    Console.print("\n║        СРАВНЕНИЕ ПРАВИЛ DST: ezTime vs Локальная таблица");
+    Console.print("\n╠════════════════════════════════════════════════════════════");
+    Console.printf("\n║ Зона: %s", config.time_config.timezone_name);
+    Console.print("\n╠════════════════════════════════════════════════════════════");
     
     // ВАЖНО: ezTime использует POSIX формат, где знаки инвертированы!
     // POSIX: CET-1 означает UTC+1 (минус = восток от UTC)
@@ -1273,51 +1274,51 @@ void compareDSTRules() {
     bool local_dst_now = calculateDSTStatus(now, preset);
     int8_t local_offset_now = local_dst_now ? preset->dst_offset : preset->std_offset;
     
-    Serial.print("\n║ ТЕКУЩИЙ СТАТУС:");
-    Serial.printf("\n║   ezTime:    UTC%+d, DST: %s", 
+    Console.print("\n║ ТЕКУЩИЙ СТАТУС:");
+    Console.printf("\n║   ezTime:    UTC%+d, DST: %s", 
                   eztime_offset_now, isdst_now ? "ДА" : "НЕТ");
-    Serial.printf("\n║   Таблица:   UTC%+d, DST: %s", 
+    Console.printf("\n║   Таблица:   UTC%+d, DST: %s", 
                   local_offset_now, local_dst_now ? "ДА" : "НЕТ");
     
     // Проверяем совпадение текущего статуса
     bool match = (eztime_offset_now == local_offset_now) && (isdst_now == local_dst_now);
     
     if (match) {
-        Serial.print("\n║");
-        Serial.print("\n║   ✅ СОВПАДЕНИЕ - правила актуальны");
+        Console.print("\n║");
+        Console.print("\n║   ✅ СОВПАДЕНИЕ - правила актуальны");
     } else {
-        Serial.print("\n║");
-        Serial.print("\n║   ⚠️  РАСХОЖДЕНИЕ ОБНАРУЖЕНО!");
-        Serial.print("\n║   Возможные причины:");
-        Serial.print("\n║   • Изменились политические правила DST");
-        Serial.print("\n║   • Требуется корректировка таблицы коррекции времени");
-        Serial.print("\n║   • Неверные данные от сервера ezTime");
+        Console.print("\n║");
+        Console.print("\n║   ⚠️  РАСХОЖДЕНИЕ ОБНАРУЖЕНО!");
+        Console.print("\n║   Возможные причины:");
+        Console.print("\n║   • Изменились политические правила DST");
+        Console.print("\n║   • Требуется корректировка таблицы коррекции времени");
+        Console.print("\n║   • Неверные данные от сервера ezTime");
     }
     
-    Serial.print("\n╠════════════════════════════════════════════════════════════");
-    Serial.print("\n║ ПРАВИЛА ИЗ ЛОКАЛЬНОЙ ТАБЛИЦЫ:");
+    Console.print("\n╠════════════════════════════════════════════════════════════");
+    Console.print("\n║ ПРАВИЛА ИЗ ЛОКАЛЬНОЙ ТАБЛИЦЫ:");
     
     if (preset->dst_start_month > 0 && preset->dst_offset != preset->std_offset) {
-        Serial.printf("\n║   Стандарт:  UTC%+d (зима)", preset->std_offset);
-        Serial.printf("\n║   DST:       UTC%+d (лето)", preset->dst_offset);
+        Console.printf("\n║   Стандарт:  UTC%+d (зима)", preset->std_offset);
+        Console.printf("\n║   DST:       UTC%+d (лето)", preset->dst_offset);
         
         const char* dow_names[] = {"Вск", "Пнд", "Втр", "Срд", "Чтв", "Птн", "Сбт"};
         const char* months[] = {"", "янв", "фев", "мар", "апр", "май", "июн", 
                                 "июл", "авг", "сен", "окт", "ноя", "дек"};
         
-        Serial.printf("\n║   Начало DST: %s %s, неделя %d, %02d:00",
+        Console.printf("\n║   Начало DST: %s %s, неделя %d, %02d:00",
                      dow_names[preset->dst_start_dow], 
                      months[preset->dst_start_month],
                      preset->dst_start_week,
                      preset->dst_start_hour);
         
-        Serial.printf("\n║   Конец DST:  %s %s, неделя %d, %02d:00",
+        Console.printf("\n║   Конец DST:  %s %s, неделя %d, %02d:00",
                      dow_names[preset->dst_end_dow],
                      months[preset->dst_end_month],
                      preset->dst_end_week,
                      preset->dst_end_hour);
     } else {
-        Serial.printf("\n║   Постоянное смещение: UTC%+d (DST не используется)", preset->std_offset);
+        Console.printf("\n║   Постоянное смещение: UTC%+d (DST не используется)", preset->std_offset);
     }
     
     // Сравниваем переходы DST (текущий и следующий год)
@@ -1326,17 +1327,17 @@ void compareDSTRules() {
     bool rules_match = (year > 0) ? compareDSTRulesWithEzTime(preset, year, 2, true) : true;
     bool overall_match = match && rules_match;
     
-    Serial.print("\n╚════════════════════════════════════════════════════════════\n");
+    Console.print("\n╚════════════════════════════════════════════════════════════\n");
     
     if (!overall_match) {
-        Serial.print("\n💡 РЕКОМЕНДАЦИЯ: проверьте наличие обновлений прошивки\n");
+        Console.print("\n💡 РЕКОМЕНДАЦИЯ: проверьте наличие обновлений прошивки\n");
     }
     
     // ========== ОТКЛЮЧЕНИЕ WiFi ==========
     if (need_disconnect) {
-        Serial.print("\n[WiFi] Отключение...");
+        Console.print("\n[WiFi] Отключение...");
         WiFi.disconnect(true);
         WiFi.mode(WIFI_OFF);
-        Serial.print(" готово\n");
+        Console.print(" готово\n");
     }
 }

@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "menu/menu_manager.h"
 
 #include "config.h"
@@ -179,62 +180,62 @@ void printDisplayMenu() {
                                    displayIntervalsHolidays,
                                    sizeof(displayIntervalsHolidays));
 
-    Serial.println("\n=== ЗВУК И ДИСПЛЕЙ ===");
-    Serial.print("\n╔════════════════════════════════════════════════════");
-    Serial.print("\n║                  ТЕКУЩИЕ НАСТРОЙКИ");
-    Serial.print("\n╠════════════════════════════════════════════════════");
+    Console.println("\n=== ЗВУК И ДИСПЛЕЙ ===");
+    Console.print("\n╔════════════════════════════════════════════════════");
+    Console.print("\n║                  ТЕКУЩИЕ НАСТРОЙКИ");
+    Console.print("\n╠════════════════════════════════════════════════════");
     if (soundEnabled) {
-        Serial.printf("\n║ Громкость будильника: %3u%%", static_cast<unsigned>(config.alarm_volume));
-        Serial.printf("\n║ Громкость боя:        %3u%%", static_cast<unsigned>(config.chime_volume));
-        Serial.printf("\n║ Громк. уведомлений:   %3u%%", static_cast<unsigned>(config.notification_volume));
-        Serial.printf("\n║ Бой в час:            %u", static_cast<unsigned>(config.chimes_per_hour));
-        Serial.printf("\n║ Активность боя:       %u-%u", static_cast<unsigned>(config.chime_active_start_hour), static_cast<unsigned>(config.chime_active_end_hour));
-        Serial.printf("\n║ Приветствие:          %s", config.startup_sound_enabled ? "on" : "off");
+        Console.printf("\n║ Громкость будильника: %3u%%", static_cast<unsigned>(config.alarm_volume));
+        Console.printf("\n║ Громкость боя:        %3u%%", static_cast<unsigned>(config.chime_volume));
+        Console.printf("\n║ Громк. уведомлений:   %3u%%", static_cast<unsigned>(config.notification_volume));
+        Console.printf("\n║ Бой в час:            %u", static_cast<unsigned>(config.chimes_per_hour));
+        Console.printf("\n║ Активность боя:       %u-%u", static_cast<unsigned>(config.chime_active_start_hour), static_cast<unsigned>(config.chime_active_end_hour));
+        Console.printf("\n║ Приветствие:          %s", config.startup_sound_enabled ? "on" : "off");
     } else {
-        Serial.print("\n║ Звуковая подсистема отключена в инженерном меню");
+        Console.print("\n║ Звуковая подсистема отключена в инженерном меню");
     }
-    Serial.print("\n╠══════════════════════════════");
+    Console.print("\n╠══════════════════════════════");
     if (nixClock) {
-        Serial.printf("\n║ Активность (будни):   %s", displayIntervalsWorkdays);
-        Serial.printf("\n║ Активность (выходн.): %s", displayIntervalsHolidays);
-        Serial.printf("\n║ Автояркость:          %s", config.brightness_control_enabled ? "ВКЛ" : "ВЫКЛ");
-        Serial.printf("\n║ Порог max яркости:    %u", static_cast<unsigned>(config.brightness_sensor_max));
-        Serial.printf("\n║ Порог min яркости:    %u", static_cast<unsigned>(config.brightness_sensor_min));
-        Serial.printf("\n║ Фильтр датчика света: samples=%u, adc=%u-bit",
+        Console.printf("\n║ Активность (будни):   %s", displayIntervalsWorkdays);
+        Console.printf("\n║ Активность (выходн.): %s", displayIntervalsHolidays);
+        Console.printf("\n║ Автояркость:          %s", config.brightness_control_enabled ? "ВКЛ" : "ВЫКЛ");
+        Console.printf("\n║ Порог max яркости:    %u", static_cast<unsigned>(config.brightness_sensor_max));
+        Console.printf("\n║ Порог min яркости:    %u", static_cast<unsigned>(config.brightness_sensor_min));
+        Console.printf("\n║ Фильтр датчика света: samples=%u, adc=%u-bit",
                       static_cast<unsigned>(config.light_filter_samples),
                       static_cast<unsigned>(config.light_sensor_resolution_bits));
     } else {
-        Serial.print("\n║ Параметры дисплея недоступны для данного типа часов");
+        Console.print("\n║ Параметры дисплея недоступны для данного типа часов");
     }
-    Serial.print("\n╚════════════════════════════════════════════════════\n");
+    Console.print("\n╚════════════════════════════════════════════════════\n");
     if (soundEnabled) {
-        Serial.println("\nНастройка громкости:");
-        Serial.println("  set alarm volume / sav 0...100      - Уровень громкости будильника");
-        Serial.println("  set bell volume / sbv 0...100       - Уровень громкости боя");
-        Serial.println("  set notify volume / snv 0...100     - Уровень прочих уведомлений (BLE/SFX)");
+        Console.println("\nНастройка громкости:");
+        Console.println("  set alarm volume / sav 0...100      - Уровень громкости будильника");
+        Console.println("  set bell volume / sbv 0...100       - Уровень громкости боя");
+        Console.println("  set notify volume / snv 0...100     - Уровень прочих уведомлений (BLE/SFX)");
 
-        Serial.println("\nНастройка боя:");
-        Serial.println("  bells per hour / bph 0|1|2|4        - 4=четвертной, 2=половинный, 1=часовой, 0=выкл");
-        Serial.println("  bells time activity / bta HH-HH     - Активность боя (полуинтервал [start,end))");
-        Serial.println("\nПриветственная мелодия:");
-        Serial.println("  start_sound on/off                     - Вкл/выкл приветственную мелодию при старте");
+        Console.println("\nНастройка боя:");
+        Console.println("  bells per hour / bph 0|1|2|4        - 4=четвертной, 2=половинный, 1=часовой, 0=выкл");
+        Console.println("  bells time activity / bta HH-HH     - Активность боя (полуинтервал [start,end))");
+        Console.println("\nПриветственная мелодия:");
+        Console.println("  start_sound on/off                     - Вкл/выкл приветственную мелодию при старте");
     } else {
-        Serial.println("\nЗвуковая подсистема отключена в инженерном меню. Команды настройки звука недоступны.");
+        Console.println("\nЗвуковая подсистема отключена в инженерном меню. Команды настройки звука недоступны.");
     }
     if (nixClock) {
-        Serial.println("\nНастройки дисплея:");
-        Serial.println("  display activity workdays / daw HH-HH HH2-HH2  - Активность дисплея (будни)");
-        Serial.println("  display activity holidays / dah HH-HH HH2-HH2  - Активность дисплея (выходные)");
-        Serial.println("  display activity copy w2h / dacw               - Копировать будни -> выходные");
-        Serial.println("  display activity copy h2w / dach               - Копировать выходные -> будни");
-        Serial.println("   До и после полудня (0-12 и 12-24) - полуинтервал [start,end), например: 0-8 16-24");
+        Console.println("\nНастройки дисплея:");
+        Console.println("  display activity workdays / daw HH-HH HH2-HH2  - Активность дисплея (будни)");
+        Console.println("  display activity holidays / dah HH-HH HH2-HH2  - Активность дисплея (выходные)");
+        Console.println("  display activity copy w2h / dacw               - Копировать будни -> выходные");
+        Console.println("  display activity copy h2w / dach               - Копировать выходные -> будни");
+        Console.println("   До и после полудня (0-12 и 12-24) - полуинтервал [start,end), например: 0-8 16-24");
 
-        Serial.println("\n  brightness control on/off / bc1/bc0 - Вкл/выкл управление яркостью");
-        Serial.println("  max brightness learning / mbe         - Обучение порога max яркости");
-        Serial.println("  smallest brightness learning / sbe    - Обучение порога min яркости");
+        Console.println("\n  brightness control on/off / bc1/bc0 - Вкл/выкл управление яркостью");
+        Console.println("  max brightness learning / mbe         - Обучение порога max яркости");
+        Console.println("  smallest brightness learning / sbe    - Обучение порога min яркости");
     }
         else {
-        Serial.println("\nПараметры дисплея недоступны для данного типа часов.");
+        Console.println("\nПараметры дисплея недоступны для данного типа часов.");
     }
 
     printMappingMenuCommands();
@@ -253,11 +254,11 @@ void handleDisplayMenu(String command) {
         arg.trim();
         int v = arg.toInt();
         if (arg.length() == 0 || v < 0 || v > 100) {
-            Serial.println("Неверное значение. Используйте 0...100");
+            Console.println("Неверное значение. Используйте 0...100");
         } else {
             config.alarm_volume = static_cast<uint8_t>(v);
             saveConfig();
-            Serial.printf("Громкость будильника: %u%%\n", static_cast<unsigned>(config.alarm_volume));
+            Console.printf("Громкость будильника: %u%%\n", static_cast<unsigned>(config.alarm_volume));
         }
         printDisplayMenu();
         return;
@@ -274,11 +275,11 @@ void handleDisplayMenu(String command) {
         arg.trim();
         int v = arg.toInt();
         if (arg.length() == 0 || v < 0 || v > 100) {
-            Serial.println("Неверное значение. Используйте 0...100");
+            Console.println("Неверное значение. Используйте 0...100");
         } else {
             config.chime_volume = static_cast<uint8_t>(v);
             saveConfig();
-            Serial.printf("Громкость боя: %u%%\n", static_cast<unsigned>(config.chime_volume));
+            Console.printf("Громкость боя: %u%%\n", static_cast<unsigned>(config.chime_volume));
         }
         printDisplayMenu();
         return;
@@ -294,11 +295,11 @@ void handleDisplayMenu(String command) {
         arg.trim();
         int v = arg.toInt();
         if (arg.length() == 0 || v < 0 || v > 100) {
-            Serial.println("Неверное значение. Используйте 0...100");
+            Console.println("Неверное значение. Используйте 0...100");
         } else {
             config.notification_volume = static_cast<uint8_t>(v);
             saveConfig();
-            Serial.printf("Громкость уведомлений: %u%%\n", static_cast<unsigned>(config.notification_volume));
+            Console.printf("Громкость уведомлений: %u%%\n", static_cast<unsigned>(config.notification_volume));
         }
         printDisplayMenu();
         return;
@@ -315,11 +316,11 @@ void handleDisplayMenu(String command) {
         arg.trim();
         int v = arg.toInt();
         if (!(v == 0 || v == 1 || v == 2 || v == 4)) {
-            Serial.println("Неверное значение. Допустимо только: 0, 1, 2 или 4");
+            Console.println("Неверное значение. Допустимо только: 0, 1, 2 или 4");
         } else {
             config.chimes_per_hour = static_cast<uint8_t>(v);
             saveConfig();
-            Serial.printf("Бой в час установлен: %u\n", static_cast<unsigned>(config.chimes_per_hour));
+            Console.printf("Бой в час установлен: %u\n", static_cast<unsigned>(config.chimes_per_hour));
         }
         printDisplayMenu();
         return;
@@ -336,12 +337,12 @@ void handleDisplayMenu(String command) {
         arg.trim();
         uint8_t sh = 0, eh = 24;
         if (!parseHourRange(arg, sh, eh)) {
-            Serial.println("Неверный формат. Используйте HH-HH, например: 0-24 или 8-23");
+            Console.println("Неверный формат. Используйте HH-HH, например: 0-24 или 8-23");
         } else {
             config.chime_active_start_hour = sh;
             config.chime_active_end_hour = eh;
             saveConfig();
-            Serial.printf("Активность боя: %u-%u\n", static_cast<unsigned>(sh), static_cast<unsigned>(eh));
+            Console.printf("Активность боя: %u-%u\n", static_cast<unsigned>(sh), static_cast<unsigned>(eh));
         }
         printDisplayMenu();
         return;
@@ -351,7 +352,7 @@ void handleDisplayMenu(String command) {
         if (lower.equals("bc1") || lower.equals("brightness control on")) {
             config.brightness_control_enabled = true;
             saveConfig();
-            Serial.println("Управление яркостью: ВКЛЮЧЕНО");
+            Console.println("Управление яркостью: ВКЛЮЧЕНО");
             printDisplayMenu();
             return;
         }
@@ -369,13 +370,13 @@ void handleDisplayMenu(String command) {
             if (arg.equals("on")) {
                 config.startup_sound_enabled = true;
                 saveConfig();
-                Serial.println("Приветствие: on");
+                Console.println("Приветствие: on");
             } else if (arg.equals("off")) {
                 config.startup_sound_enabled = false;
                 saveConfig();
-                Serial.println("Приветствие: off");
+                Console.println("Приветствие: off");
             } else {
-                Serial.println("Неверный аргумент. Используйте: start_sound on  или start_sound off");
+                Console.println("Неверный аргумент. Используйте: start_sound on  или start_sound off");
             }
             printDisplayMenu();
             return;
@@ -384,7 +385,7 @@ void handleDisplayMenu(String command) {
         if (lower.equals("bc0") || lower.equals("brightness control off")) {
             config.brightness_control_enabled = false;
             saveConfig();
-            Serial.println("Управление яркостью: ОТКЛЮЧЕНО");
+            Console.println("Управление яркостью: ОТКЛЮЧЕНО");
             printDisplayMenu();
             return;
         }
@@ -396,7 +397,7 @@ void handleDisplayMenu(String command) {
                 config.brightness_sensor_min = (config.brightness_sensor_max > 10) ? (config.brightness_sensor_max - 10) : 0;
             }
             saveConfig();
-            Serial.printf("Порог max яркости сохранён: %u\n", static_cast<unsigned>(config.brightness_sensor_max));
+            Console.printf("Порог max яркости сохранён: %u\n", static_cast<unsigned>(config.brightness_sensor_max));
             printDisplayMenu();
             return;
         }
@@ -404,13 +405,13 @@ void handleDisplayMenu(String command) {
         if (lower.equals("sbe") || lower.equals("smallest brightness learning")) {
             uint16_t sensor = readLightSensorFiltered(config.light_filter_samples, config.light_sensor_resolution_bits);
             if (sensor >= config.brightness_sensor_max) {
-                Serial.printf("Ошибка: значение %u не меньше порога max (%u). Повторите процедуру.\n",
+                Console.printf("Ошибка: значение %u не меньше порога max (%u). Повторите процедуру.\n",
                               static_cast<unsigned>(sensor),
                               static_cast<unsigned>(config.brightness_sensor_max));
             } else {
                 config.brightness_sensor_min = sensor;
                 saveConfig();
-                Serial.printf("Порог min яркости сохранён: %u\n", static_cast<unsigned>(config.brightness_sensor_min));
+                Console.printf("Порог min яркости сохранён: %u\n", static_cast<unsigned>(config.brightness_sensor_min));
             }
             printDisplayMenu();
             return;
@@ -430,7 +431,7 @@ void handleDisplayMenu(String command) {
                                           config.display_holiday_active_end_hour_2,
                                           mergedIntervals,
                                           sizeof(mergedIntervals));
-            Serial.printf("Активность дисплея (выходные) скопирована из будней: %s\n", mergedIntervals);
+            Console.printf("Активность дисплея (выходные) скопирована из будней: %s\n", mergedIntervals);
             printDisplayMenu();
             return;
         }
@@ -449,7 +450,7 @@ void handleDisplayMenu(String command) {
                                           config.display_active_end_hour_2,
                                           mergedIntervals,
                                           sizeof(mergedIntervals));
-            Serial.printf("Активность дисплея (будни) скопирована из выходных: %s\n", mergedIntervals);
+            Console.printf("Активность дисплея (будни) скопирована из выходных: %s\n", mergedIntervals);
             printDisplayMenu();
             return;
         }
@@ -469,8 +470,8 @@ void handleDisplayMenu(String command) {
             arg.trim();
             uint8_t s1 = 0, e1 = 0, s2 = 12, e2 = 12;
             if (!parseDisplayActivityTimesCommand(arg, s1, e1, s2, e2)) {
-                Serial.println("Неверный формат. Используйте: daw HH-HH HH2-HH2");
-                Serial.println("Ограничение: первый интервал 0..12, второй 12..24 (например: daw 2-12 12-16)");
+                Console.println("Неверный формат. Используйте: daw HH-HH HH2-HH2");
+                Console.println("Ограничение: первый интервал 0..12, второй 12..24 (например: daw 2-12 12-16)");
             } else {
                 config.display_active_start_hour = s1;
                 config.display_active_end_hour = e1;
@@ -484,7 +485,7 @@ void handleDisplayMenu(String command) {
                                               config.display_active_end_hour_2,
                                               mergedIntervals,
                                               sizeof(mergedIntervals));
-                Serial.printf("Активность дисплея (будни): %s\n", mergedIntervals);
+                Console.printf("Активность дисплея (будни): %s\n", mergedIntervals);
             }
             printDisplayMenu();
             return;
@@ -495,8 +496,8 @@ void handleDisplayMenu(String command) {
             arg.trim();
             uint8_t s1 = 0, e1 = 0, s2 = 12, e2 = 12;
             if (!parseDisplayActivityTimesCommand(arg, s1, e1, s2, e2)) {
-                Serial.println("Неверный формат. Используйте: dah HH-HH HH2-HH2");
-                Serial.println("Ограничение: первый интервал 0..12, второй 12..24 (например: dah 2-12 12-16)");
+                Console.println("Неверный формат. Используйте: dah HH-HH HH2-HH2");
+                Console.println("Ограничение: первый интервал 0..12, второй 12..24 (например: dah 2-12 12-16)");
             } else {
                 config.display_holiday_active_start_hour = s1;
                 config.display_holiday_active_end_hour = e1;
@@ -510,13 +511,13 @@ void handleDisplayMenu(String command) {
                                               config.display_holiday_active_end_hour_2,
                                               mergedIntervals,
                                               sizeof(mergedIntervals));
-                Serial.printf("Активность дисплея (выходные): %s\n", mergedIntervals);
+                Console.printf("Активность дисплея (выходные): %s\n", mergedIntervals);
             }
             printDisplayMenu();
             return;
         }
     }
 
-    Serial.println("Неизвестная команда. Введите 'help' для справки");
+    Console.println("Неизвестная команда. Введите 'help' для справки");
     printDisplayMenu();
 }

@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "audio_task.h"
 
 #include "config.h"
@@ -94,7 +95,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
 
 static void invalidateSdMount(const char* reason = nullptr) {
     if (reason && reason[0] != '\0') {
-        Serial.printf("\n[AUDIO][SD] %s", reason);
+        Console.printf("\n[AUDIO][SD] %s", reason);
     }
     g_sdReady = false;
     SD.end();
@@ -120,12 +121,12 @@ static bool ensureFlashFsMounted() {
     }
 
     if (!SPIFFS.begin(false)) {
-        Serial.print("\n[AUDIO] SPIFFS mount failed, пробую форматировать раздел...");
+        Console.print("\n[AUDIO] SPIFFS mount failed, пробую форматировать раздел...");
         if (!SPIFFS.begin(true)) {
-            Serial.print("\n[AUDIO] SPIFFS format+mount failed (проверьте таблицу разделов и загрузку FS-образа)");
+            Console.print("\n[AUDIO] SPIFFS format+mount failed (проверьте таблицу разделов и загрузку FS-образа)");
             return false;
         }
-        Serial.print("\n[AUDIO] SPIFFS был повреждён/пустой и отформатирован");
+        Console.print("\n[AUDIO] SPIFFS был повреждён/пустой и отформатирован");
     }
 
     g_flashFsReady = true;
@@ -192,19 +193,19 @@ static bool initI2S() {
 
     esp_err_t err = i2s_driver_install(AUDIO_I2S_PORT, &config, 0, nullptr);
     if (err != ESP_OK) {
-        Serial.printf("\n[AUDIO] I2S install failed: %d", static_cast<int>(err));
+        Console.printf("\n[AUDIO] I2S install failed: %d", static_cast<int>(err));
         return false;
     }
 
     err = i2s_set_pin(AUDIO_I2S_PORT, &pins);
     if (err != ESP_OK) {
-        Serial.printf("\n[AUDIO] I2S pin config failed: %d", static_cast<int>(err));
+        Console.printf("\n[AUDIO] I2S pin config failed: %d", static_cast<int>(err));
         i2s_driver_uninstall(AUDIO_I2S_PORT);
         return false;
     }
 
     g_i2sReady = true;
-    Serial.printf("\n[AUDIO] I2S шина готова");
+    Console.printf("\n[AUDIO] I2S шина готова");
     return true;
 }
 
@@ -221,7 +222,7 @@ static bool setI2SRate(uint32_t sampleRate) {
     );
 
     if (err != ESP_OK) {
-        Serial.printf("\n[AUDIO] I2S set_clk failed: %d", static_cast<int>(err));
+        Console.printf("\n[AUDIO] I2S set_clk failed: %d", static_cast<int>(err));
         return false;
     }
 
@@ -245,21 +246,21 @@ static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& ou
 
     File f = fs.open(path, FILE_READ);
     if (!f) {
-        Serial.printf("\n[AUDIO] WAV open failed: %s", path);
+        Console.printf("\n[AUDIO] WAV open failed: %s", path);
         return false;
     }
 
     const size_t fileSize = static_cast<size_t>(f.size());
     if (fileSize < 44) {
         f.close();
-        Serial.printf("\n[AUDIO] WAV too small: %s (%lu bytes)", path, static_cast<unsigned long>(fileSize));
+        Console.printf("\n[AUDIO] WAV too small: %s (%lu bytes)", path, static_cast<unsigned long>(fileSize));
         return false;
     }
 
     uint8_t header[44] = {0};
     if (f.read(header, sizeof(header)) != sizeof(header)) {
         f.close();
-        Serial.printf("\n[AUDIO] WAV header read failed: %s", path);
+        Console.printf("\n[AUDIO] WAV header read failed: %s", path);
         return false;
     }
 
@@ -269,7 +270,7 @@ static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& ou
     const bool dataOk = std::memcmp(header + 36, "data", 4) == 0;
     if (!riffOk || !waveOk || !fmtOk || !dataOk) {
         f.close();
-        Serial.printf("\n[AUDIO] WAV header unsupported/corrupted: %s", path);
+        Console.printf("\n[AUDIO] WAV header unsupported/corrupted: %s", path);
         return false;
     }
 
@@ -292,13 +293,13 @@ static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& ou
 
     if (audioFormat != 1 || (channels != 1 && channels != 2) || bits != 16 || dataSize == 0 || (dataSize % 2) != 0) {
         f.close();
-        Serial.printf("\n[AUDIO] WAV format must be PCM16 mono/stereo: %s", path);
+        Console.printf("\n[AUDIO] WAV format must be PCM16 mono/stereo: %s", path);
         return false;
     }
 
     if ((44U + dataSize) > fileSize) {
         f.close();
-        Serial.printf("\n[AUDIO] WAV data chunk inconsistent: %s (data=%lu, file=%lu)",
+        Console.printf("\n[AUDIO] WAV data chunk inconsistent: %s (data=%lu, file=%lu)",
                       path,
                       static_cast<unsigned long>(dataSize),
                       static_cast<unsigned long>(fileSize));
@@ -307,7 +308,7 @@ static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& ou
 
     if (!f.seek(dataOffset, SeekSet)) {
         f.close();
-        Serial.printf("\n[AUDIO] WAV seek to data failed: %s", path);
+        Console.printf("\n[AUDIO] WAV seek to data failed: %s", path);
         return false;
     }
 
@@ -479,14 +480,14 @@ static void logFlashAudioInventory() {
 
         if (kFlashAssets[i].required) {
             requiredMissingCount += 1;
-            Serial.printf("\n[AUDIO][FLASH][MISSING][REQ] %s", kFlashAssets[i].path);
+            Console.printf("\n[AUDIO][FLASH][MISSING][REQ] %s", kFlashAssets[i].path);
         } else {
             optionalMissingCount += 1;
-            Serial.printf("\n[AUDIO][FLASH][MISSING][OPT] %s", kFlashAssets[i].path);
+            Console.printf("\n[AUDIO][FLASH][MISSING][OPT] %s", kFlashAssets[i].path);
         }
     }
 
-    Serial.printf("\n[AUDIO][FLASH] WAV inventory: found %u/%u, missing required=%u, optional=%u",
+    Console.printf("\n[AUDIO][FLASH] WAV inventory: found %u/%u, missing required=%u, optional=%u",
                   static_cast<unsigned>(foundCount),
                   static_cast<unsigned>(sizeof(kFlashAssets) / sizeof(kFlashAssets[0])),
                   static_cast<unsigned>(requiredMissingCount),
@@ -497,22 +498,22 @@ static void probeAudioSourcesOnStartup() {
     constexpr bool kProbeSdOnStartup = false;
     if (kProbeSdOnStartup) {
         const bool sdMounted = ensureSdMounted(true);
-        Serial.print(sdMounted ? "\n[AUDIO] microSD найдена" : "\n[AUDIO] microSD не найдена");
+        Console.print(sdMounted ? "\n[AUDIO] microSD найдена" : "\n[AUDIO] microSD не найдена");
     } else {
-        Serial.print("\n[AUDIO] microSD startup-probe пропущен");
+        Console.print("\n[AUDIO] microSD startup-probe пропущен");
     }
 
     const bool flashReady = ensureFlashFsMounted();
     if (!flashReady) {
-        Serial.print("\n[AUDIO][FLASH] недоступна (SPIFFS mount failed)");
+        Console.print("\n[AUDIO][FLASH] недоступна (SPIFFS mount failed)");
         return;
     }
 
     const char* selectedFlashFile = flashReady ? selectFlashTestFile() : nullptr;
     if (selectedFlashFile != nullptr) {
-        Serial.printf("\n[AUDIO] Внутренний WAV найден: %s", selectedFlashFile);
+        Console.printf("\n[AUDIO] Внутренний WAV найден: %s", selectedFlashFile);
     } else {
-        Serial.print("\n[AUDIO] Внутренний WAV-файл не найден, доступен тональный сигнал");
+        Console.print("\n[AUDIO] Внутренний WAV-файл не найден, доступен тональный сигнал");
     }
 
     logFlashAudioInventory();
@@ -628,7 +629,7 @@ static void sfxToneFallback(AudioSfxId id, uint16_t& freq, uint16_t& duration) {
 static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamState& wav) {
     if ((cmd.type == AudioCommandType::PlayFlashFile || cmd.type == AudioCommandType::PlaySdFile || cmd.type == AudioCommandType::PlayTestTone || cmd.type == AudioCommandType::PlaySfx) && !g_i2sReady) {
         if (!initI2S()) {
-            Serial.print("\n[AUDIO] I2S not ready, play command ignored");
+            Console.print("\n[AUDIO] I2S not ready, play command ignored");
             return;
         }
     }
@@ -646,13 +647,13 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
                     wav.source = AudioTestSource::FlashWav;
                     g_lastTestSource = AudioTestSource::FlashWav;
                     g_audioPlaybackActive = wav.active;
-                    Serial.printf("\n[AUDIO][TEST] source: Flash FS: %s", cmd.path);
+                    Console.printf("\n[AUDIO][TEST] source: Flash FS: %s", cmd.path);
                 } else {
                     resetWavStreamState(wav);
-                    Serial.print("\n[AUDIO] Unable to set I2S sample rate for fallback source");
+                    Console.print("\n[AUDIO] Unable to set I2S sample rate for fallback source");
                 }
             } else {
-                Serial.printf("\n[AUDIO] Ошибка: не удалось прочитать файл из Flash FS: %s (подробности выше)", cmd.path);
+                Console.printf("\n[AUDIO] Ошибка: не удалось прочитать файл из Flash FS: %s (подробности выше)", cmd.path);
             }
             break;
         }
@@ -668,13 +669,13 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
                     wav.source = AudioTestSource::FlashWav;
                     g_lastTestSource = AudioTestSource::FlashWav;
                     g_audioPlaybackActive = wav.active;
-                    Serial.printf("\n[AUDIO][TEST] source: microSD: %s", cmd.path);
+                    Console.printf("\n[AUDIO][TEST] source: microSD: %s", cmd.path);
                 } else {
                     resetWavStreamState(wav);
-                    Serial.print("\n[AUDIO] Ошибка: не удалось выставить I2S частоту для microSD файла");
+                    Console.print("\n[AUDIO] Ошибка: не удалось выставить I2S частоту для microSD файла");
                 }
             } else {
-                Serial.printf("\n[AUDIO] Ошибка: не удалось прочитать WAV с microSD: %s (подробности выше)", cmd.path);
+                Console.printf("\n[AUDIO] Ошибка: не удалось прочитать WAV с microSD: %s (подробности выше)", cmd.path);
             }
             break;
         }
@@ -693,7 +694,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
             g_audioPlaybackActive = tone.active;
             (void)setI2SRate(AUDIO_SAMPLE_RATE);
 
-            Serial.printf("\n[AUDIO] play test tone: %u Hz, %u ms", freq, duration);
+            Console.printf("\n[AUDIO] play test tone: %u Hz, %u ms", freq, duration);
             break;
         }
         case AudioCommandType::PlaySfx: {
@@ -709,7 +710,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
                 wav.volumePercent = volumePercent;
                 wav.source = AudioTestSource::FlashWav;
                 g_audioPlaybackActive = wav.active;
-                Serial.printf("\n[AUDIO][SFX] source: Flash FS: %s", path);
+                Console.printf("\n[AUDIO][SFX] source: Flash FS: %s", path);
             } else {
                 resetWavStreamState(wav);
                 uint16_t f = 880;
@@ -737,7 +738,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
             if (g_i2sReady) {
                 i2s_zero_dma_buffer(AUDIO_I2S_PORT);
             }
-            Serial.print("\n[AUDIO] stop playback");
+            Console.print("\n[AUDIO] stop playback");
             break;
     }
 }
@@ -780,7 +781,7 @@ static void feedToneChunk(ToneState& tone) {
     if (tone.remainingSamples == 0) {
         tone.active = false;
         g_audioPlaybackActive = false;
-        Serial.print("\n[AUDIO] Playback finished");
+        Console.print("\n[AUDIO] Playback finished");
     }
 }
 
@@ -803,7 +804,7 @@ static void feedWavStreamChunk(WavStreamState& wav) {
         wav.active = false;
         g_audioPlaybackActive = false;
         resetWavStreamState(wav);
-        Serial.print("\n[AUDIO] Playback finished");
+        Console.print("\n[AUDIO] Playback finished");
         return;
     }
 
@@ -819,8 +820,8 @@ static void feedWavStreamChunk(WavStreamState& wav) {
             wav.active = false;
             g_audioPlaybackActive = false;
             resetWavStreamState(wav);
-            Serial.print("\n[AUDIO] WAV stream read reached EOF unexpectedly");
-            Serial.print("\n[AUDIO] Playback finished");
+            Console.print("\n[AUDIO] WAV stream read reached EOF unexpectedly");
+            Console.print("\n[AUDIO] Playback finished");
             return;
         }
 
@@ -842,8 +843,8 @@ static void feedWavStreamChunk(WavStreamState& wav) {
             wav.active = false;
             g_audioPlaybackActive = false;
             resetWavStreamState(wav);
-            Serial.print("\n[AUDIO] WAV stream read reached EOF unexpectedly");
-            Serial.print("\n[AUDIO] Playback finished");
+            Console.print("\n[AUDIO] WAV stream read reached EOF unexpectedly");
+            Console.print("\n[AUDIO] Playback finished");
             return;
         }
         frames = static_cast<uint16_t>(readBytes / (2 * sizeof(int16_t)));
@@ -854,7 +855,7 @@ static void feedWavStreamChunk(WavStreamState& wav) {
         wav.active = false;
         g_audioPlaybackActive = false;
         resetWavStreamState(wav);
-        Serial.print("\n[AUDIO] Playback finished");
+        Console.print("\n[AUDIO] Playback finished");
         return;
     }
 
@@ -894,7 +895,7 @@ static void feedWavStreamChunk(WavStreamState& wav) {
     }
 
     if (totalWritten < bytesToWrite) {
-        Serial.printf("\n[AUDIO] WARN: I2S partial write %lu/%lu bytes",
+        Console.printf("\n[AUDIO] WARN: I2S partial write %lu/%lu bytes",
                       static_cast<unsigned long>(totalWritten),
                       static_cast<unsigned long>(bytesToWrite));
     }
@@ -902,7 +903,7 @@ static void feedWavStreamChunk(WavStreamState& wav) {
     if (wav.dataBytesRemaining == 0) {
         wav.active = false;
         g_audioPlaybackActive = false;
-        Serial.print("\n[AUDIO] Playback finished");
+        Console.print("\n[AUDIO] Playback finished");
         resetWavStreamState(wav);
         return;
     }
@@ -913,8 +914,8 @@ static void feedWavStreamChunk(WavStreamState& wav) {
         }
         wav.active = false;
         g_audioPlaybackActive = false;
-        Serial.println("\n[AUDIO] WAV stream interrupted before data chunk end");
-        Serial.println("\n[AUDIO] Playback finished");
+        Console.println("\n[AUDIO] WAV stream interrupted before data chunk end");
+        Console.println("\n[AUDIO] Playback finished");
         resetWavStreamState(wav);
     }
 }
@@ -924,9 +925,9 @@ static void audioTaskEntry(void* /*param*/) {
 
     const bool i2sReadyNow = initI2S();
     if (i2sReadyNow) {
-        Serial.print("\n[AUDIO] Инициализировано");
+        Console.print("\n[AUDIO] Инициализировано");
     } else {
-        Serial.print("\n[AUDIO] Инициализировано (I2S недоступна, повторная инициализация в фоне)");
+        Console.print("\n[AUDIO] Инициализировано (I2S недоступна, повторная инициализация в фоне)");
     }
 
     probeAudioSourcesOnStartup();
@@ -989,14 +990,14 @@ void audioTaskStart() {
     }
 
     if (!platformGetCapabilities().sound_enabled) {
-        Serial.print("\n[AUDIO] Подсистема отключена, запуск audioTask пропущен");
+        Console.print("\n[AUDIO] Подсистема отключена, запуск audioTask пропущен");
         return;
     }
 
     if (g_audioQueue == nullptr) {
         g_audioQueue = xQueueCreate(8, sizeof(AudioCommand));
         if (g_audioQueue == nullptr) {
-            Serial.print("\n[AUDIO] ERROR: failed to create command queue");
+            Console.print("\n[AUDIO] ERROR: failed to create command queue");
             return;
         }
     }
@@ -1015,7 +1016,7 @@ void audioTaskStart() {
     if (result != pdPASS) {
         g_audioTaskHandle = nullptr;
         g_audioTaskRunning = false;
-        Serial.print("\n[AUDIO] ERROR: failed to create audioTask");
+        Console.print("\n[AUDIO] ERROR: failed to create audioTask");
     }
 }
 
@@ -1038,7 +1039,7 @@ void audioTaskStop() {
         g_audioQueue = nullptr;
     }
 
-    Serial.print("\n[AUDIO] audioTask stopped");
+    Console.print("\n[AUDIO] audioTask stopped");
 }
 
 bool audioPlayTestTone(uint16_t frequencyHz, uint16_t durationMs) {
@@ -1172,7 +1173,7 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber) {
         };
         strlcpy(cmd.path, foundPath, sizeof(cmd.path));
         if (xQueueSend(g_audioQueue, &cmd, 0) == pdTRUE) {
-            Serial.printf("\n[ALARM] Воспроизведение с microSD: %s", foundPath);
+            Console.printf("\n[ALARM] Воспроизведение с microSD: %s", foundPath);
             return true;
         }
     }
@@ -1188,7 +1189,7 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber) {
     };
     strlcpy(flashFallback.path, FLASH_ALARM_WAV, sizeof(flashFallback.path));
     if (xQueueSend(g_audioQueue, &flashFallback, 0) == pdTRUE) {
-        Serial.print("\n[ALARM] microSD трек не найден, fallback: /alarm_default.wav из Flash FS");
+        Console.print("\n[ALARM] microSD трек не найден, fallback: /alarm_default.wav из Flash FS");
         return true;
     }
 
@@ -1202,17 +1203,17 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber) {
         {0}
     };
     if (xQueueSend(g_audioQueue, &toneFallback, 0) == pdTRUE) {
-        Serial.print("\n[ALARM] WAV не найден, fallback: тональный сигнал");
+        Console.print("\n[ALARM] WAV не найден, fallback: тональный сигнал");
         return true;
     }
 
-    Serial.print("\n[ALARM] Не удалось запустить сигнал будильника");
+    Console.print("\n[ALARM] Не удалось запустить сигнал будильника");
     return false;
 }
 
 static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLabel) {
     if (g_audioQueue == nullptr) {
-        Serial.printf("\n[AUDIO][BELL] %s: очередь недоступна", chimeLabel);
+        Console.printf("\n[AUDIO][BELL] %s: очередь недоступна", chimeLabel);
         return false;
     }
 
@@ -1230,10 +1231,10 @@ static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLab
         };
         strlcpy(sdCmd.path, resolvedSdPath, sizeof(sdCmd.path));
         if (xQueueSend(g_audioQueue, &sdCmd, 0) == pdTRUE) {
-            Serial.printf("\n[AUDIO][BELL] %s: microSD %s", chimeLabel, resolvedSdPath);
+            Console.printf("\n[AUDIO][BELL] %s: microSD %s", chimeLabel, resolvedSdPath);
             return true;
         }
-        Serial.printf("\n[AUDIO][BELL] %s: не удалось поставить в очередь microSD %s", chimeLabel, resolvedSdPath);
+        Console.printf("\n[AUDIO][BELL] %s: не удалось поставить в очередь microSD %s", chimeLabel, resolvedSdPath);
     }
 
     if (ensureFlashFsMounted() && SPIFFS.exists(FLASH_CHIMES_WAV)) {
@@ -1248,14 +1249,14 @@ static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLab
         };
         strlcpy(flashCmd.path, FLASH_CHIMES_WAV, sizeof(flashCmd.path));
         if (xQueueSend(g_audioQueue, &flashCmd, 0) == pdTRUE) {
-            Serial.printf("\n[AUDIO][BELL] %s: fallback Flash %s", chimeLabel, FLASH_CHIMES_WAV);
+            Console.printf("\n[AUDIO][BELL] %s: fallback Flash %s", chimeLabel, FLASH_CHIMES_WAV);
             return true;
         }
-        Serial.printf("\n[AUDIO][BELL] %s: не удалось поставить fallback %s", chimeLabel, FLASH_CHIMES_WAV);
+        Console.printf("\n[AUDIO][BELL] %s: не удалось поставить fallback %s", chimeLabel, FLASH_CHIMES_WAV);
         return false;
     }
 
-    Serial.printf("\n[AUDIO][BELL] %s: файл не найден (microSD/Flash), пропуск", chimeLabel);
+    Console.printf("\n[AUDIO][BELL] %s: файл не найден (microSD/Flash), пропуск", chimeLabel);
     return false;
 }
 

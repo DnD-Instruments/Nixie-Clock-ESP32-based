@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "display/display_manager.h"
 #include "display/nixie_6_spi.h"
 #include "hardware.h"
@@ -222,7 +223,7 @@ void DisplayManager::begin() {
         isNixie6_ = true;
         activeBackend_ = ActiveBackend::Nixie6;
         tickMode_ = DisplayTickMode::EverySecond;
-        Serial.printf("\n[DISP] backend=Nixie6 74HC595 DATA=%u CLK=%u LATCH=%u OE=%u",
+        Console.printf("\n[DISP] backend=Nixie6 74HC595 DATA=%u CLK=%u LATCH=%u OE=%u",
                       static_cast<unsigned>(HSPI_MOSI_PIN),
                       static_cast<unsigned>(HSPI_SCK_PIN),
                       static_cast<unsigned>(HSPI_CS_PIN),
@@ -266,7 +267,7 @@ void DisplayManager::begin() {
                 break;
         }
 
-            Serial.printf("\n[DISP] backend=virtual type=%u digits=%u (74HC595 физически не обновляется)",
+            Console.printf("\n[DISP] backend=virtual type=%u digits=%u (74HC595 физически не обновляется)",
                       static_cast<unsigned>(config.clock_type),
                       static_cast<unsigned>(config.clock_digits));
     }
@@ -462,9 +463,9 @@ void DisplayManager::showOtaTransferStartMarker() {
     showTime(12, 34, 56, true);
 
     if (config.nix6_output_mode == NIX6_OUTPUT_REVERSE_INVERT) {
-        Serial.print("\n[DISP][OTA] 65:43:21 0x00");
+        Console.print("\n[DISP][OTA] 65:43:21 0x00");
     } else {
-        Serial.print("\n[DISP][OTA] 12:34:56 0x00");
+        Console.print("\n[DISP][OTA] 12:34:56 0x00");
     }
 }
 

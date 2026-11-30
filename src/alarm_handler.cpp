@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "alarm_handler.h"
 #include "config.h"
 #include "time_utils.h"
@@ -12,18 +13,18 @@ static bool alarmFeatureEnabled() {
 // Установка будильника (общая функция)
 bool setAlarm(uint8_t alarmNum, const String &timeStr) {
     if (!alarmFeatureEnabled()) {
-        Serial.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
+        Console.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
         return false;
     }
 
     int hours, minutes;
     if (sscanf(timeStr.c_str(), "%d:%d", &hours, &minutes) != 2) {
-        Serial.print("\nОшибка формата. Используйте HH:MM");
+        Console.print("\nОшибка формата. Используйте HH:MM");
         return false;
     }
 
     if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
-        Serial.print("\nОшибка: некорректное время (00:00 - 23:59)");
+        Console.print("\nОшибка: некорректное время (00:00 - 23:59)");
         return false;
     }
 
@@ -36,24 +37,24 @@ bool setAlarm(uint8_t alarmNum, const String &timeStr) {
         config.alarm2.minute = minutes;
         config.alarm2.enabled = true;
     } else {
-        Serial.print("\nОшибка: неверный номер будильника (1 или 2)");
+        Console.print("\nОшибка: неверный номер будильника (1 или 2)");
         return false;
     }
 
     saveConfig();
-    Serial.printf("Будильник %d установлен на %02d:%02d\n", alarmNum, hours, minutes);
+    Console.printf("Будильник %d установлен на %02d:%02d\n", alarmNum, hours, minutes);
     return true;
 }
 
 // Установка номера мелодии для будильника
 bool setAlarmMelody(uint8_t alarmNum, uint8_t melody) {
     if (!alarmFeatureEnabled()) {
-        Serial.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
+        Console.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
         return false;
     }
 
     if (melody == 0) {
-        Serial.print("\nОшибка: номер мелодии должен быть >= 1");
+        Console.print("\nОшибка: номер мелодии должен быть >= 1");
         return false;
     }
 
@@ -62,48 +63,48 @@ bool setAlarmMelody(uint8_t alarmNum, uint8_t melody) {
     } else if (alarmNum == 2) {
         config.alarm2.melody = melody;
     } else {
-        Serial.print("\nОшибка: неверный номер будильника (1 или 2)");
+        Console.print("\nОшибка: неверный номер будильника (1 или 2)");
         return false;
     }
 
     saveConfig();
-    Serial.printf("Будильник %d: мелодия установлена на %d\n", alarmNum, melody);
+    Console.printf("Будильник %d: мелодия установлена на %d\n", alarmNum, melody);
     return true;
 }
 
 // Установка режима одноразового будильника (только для будильника 1)
 bool setAlarmOnceMode(uint8_t alarmNum, bool once) {
     if (!alarmFeatureEnabled()) {
-        Serial.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
+        Console.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
         return false;
     }
 
     if (alarmNum != 1) {
-        Serial.print("\nОшибка: режим once доступен только для будильника 1");
+        Console.print("\nОшибка: режим once доступен только для будильника 1");
         return false;
     }
 
     config.alarm1.once = once;
     saveConfig();
-    Serial.printf("Будильник 1: режим %s\n", once ? "одноразовый" : "ежедневный");
+    Console.printf("Будильник 1: режим %s\n", once ? "одноразовый" : "ежедневный");
     return true;
 }
 
 // Установка маски дней недели (только для будильника 2)
 bool setAlarmDaysMask(uint8_t alarmNum, uint8_t daysMask) {
     if (!alarmFeatureEnabled()) {
-        Serial.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
+        Console.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
         return false;
     }
 
     if (alarmNum != 2) {
-        Serial.print("\nОшибка: маска дней доступна только для будильника 2");
+        Console.print("\nОшибка: маска дней доступна только для будильника 2");
         return false;
     }
 
     config.alarm2.days_mask = daysMask;
     saveConfig();
-    Serial.printf("Будильник 2: маска дней обновлена (0x%02X)\n", daysMask);
+    Console.printf("Будильник 2: маска дней обновлена (0x%02X)\n", daysMask);
     return true;
 }
 
@@ -165,7 +166,7 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
                 return;
             }
             
-            Serial.printf("[ALARM %d] Сработал в %02d:%02d:%02d (локальное время)\n", 
+            Console.printf("[ALARM %d] Сработал в %02d:%02d:%02d (локальное время)\n", 
                         num, 
                         local_timeinfo.tm_hour, 
                         local_timeinfo.tm_min, 
@@ -175,7 +176,7 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
             struct tm utc_tm;
             gmtime_r(&now_utc, &utc_tm);
             
-            Serial.printf("[ALARM %d] UTC время: %02d:%02d:%02d\n",
+            Console.printf("[ALARM %d] UTC время: %02d:%02d:%02d\n",
                         num,
                         utc_tm.tm_hour,
                         utc_tm.tm_min,
@@ -184,7 +185,7 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
             if (num == 1 && alarm.once) {
                 config.alarm1.enabled = false;
                 saveConfig();
-                Serial.println("[ALARM 1] Одноразовый будильник отключён");
+                Console.println("[ALARM 1] Одноразовый будильник отключён");
             }
 
             const uint8_t melody = (num == 1) ? config.alarm1.melody : config.alarm2.melody;
@@ -247,7 +248,7 @@ uint16_t getMinutesToNextAlarm() {
 // Функция для отключения будильника
 bool disableAlarm(uint8_t alarmNum) {
     if (!alarmFeatureEnabled()) {
-        Serial.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
+        Console.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
         return false;
     }
 
@@ -256,19 +257,19 @@ bool disableAlarm(uint8_t alarmNum) {
     } else if (alarmNum == 2) {
         config.alarm2.enabled = false;
     } else {
-        Serial.print("\nОшибка: неверный номер будильника (1 или 2)");
+        Console.print("\nОшибка: неверный номер будильника (1 или 2)");
         return false;
     }
     
     saveConfig();
-    Serial.printf("Будильник %d отключен\n", alarmNum);
+    Console.printf("Будильник %d отключен\n", alarmNum);
     return true;
 }
 
 // Функция для включения будильника
 bool enableAlarm(uint8_t alarmNum) {
     if (!alarmFeatureEnabled()) {
-        Serial.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
+        Console.print("\n[ALARM] Модуль будильника отключён в инженерном меню");
         return false;
     }
 
@@ -277,23 +278,23 @@ bool enableAlarm(uint8_t alarmNum) {
     } else if (alarmNum == 2) {
         config.alarm2.enabled = true;
     } else {
-        Serial.print("\nОшибка: неверный номер будильника (1 или 2)");
+        Console.print("\nОшибка: неверный номер будильника (1 или 2)");
         return false;
     }
     
     saveConfig();
-    Serial.printf("Будильник %d включен\n", alarmNum);
+    Console.printf("Будильник %d включен\n", alarmNum);
     return true;
 }
 
 // Функция для проверки статуса будильника
 void printAlarmStatus() {
     if (!alarmFeatureEnabled()) {
-        Serial.print("\n╔═══════════════════════════════════════════════════════");
-        Serial.print("\n║                СТАТУС БУДИЛЬНИКОВ");
-        Serial.print("\n╠═══════════════════════════════════════════════════════");
-        Serial.print("\n║ Модуль будильника отключён в инженерном меню");
-        Serial.print("\n╚═══════════════════════════════════════════════════════\n");
+        Console.print("\n╔═══════════════════════════════════════════════════════");
+        Console.print("\n║                СТАТУС БУДИЛЬНИКОВ");
+        Console.print("\n╠═══════════════════════════════════════════════════════");
+        Console.print("\n║ Модуль будильника отключён в инженерном меню");
+        Console.print("\n╚═══════════════════════════════════════════════════════\n");
         return;
     }
 
@@ -331,11 +332,11 @@ void printAlarmStatus() {
         nextAlarmLine = "До ближайшего будильника: нет данных";
     }
 
-    Serial.print("\n╔═══════════════════════════════════════════════════════");
-    Serial.print("\n║                СТАТУС БУДИЛЬНИКОВ");
-    Serial.print("\n╠═══════════════════════════════════════════════════════");
-    Serial.printf("\n║ %s", alarm1Line.c_str());
-    Serial.printf("\n║ %s", alarm2Line.c_str());
-    Serial.printf("\n║ %s", nextAlarmLine.c_str());
-    Serial.print("\n╚═══════════════════════════════════════════════════════\n");
+    Console.print("\n╔═══════════════════════════════════════════════════════");
+    Console.print("\n║                СТАТУС БУДИЛЬНИКОВ");
+    Console.print("\n╠═══════════════════════════════════════════════════════");
+    Console.printf("\n║ %s", alarm1Line.c_str());
+    Console.printf("\n║ %s", alarm2Line.c_str());
+    Console.printf("\n║ %s", nextAlarmLine.c_str());
+    Console.print("\n╚═══════════════════════════════════════════════════════\n");
 }

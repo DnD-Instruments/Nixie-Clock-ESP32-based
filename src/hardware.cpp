@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "hardware.h"
 #include "config.h"
 
@@ -41,7 +42,7 @@ void initHardware() {
     encoder.setFilter(15000);
     encoder.setCount(0);
 
-    Serial.begin(115200);
+    Console.begin(115200);
     delay(300);
 }
 
@@ -62,7 +63,7 @@ uint16_t readLightSensorFiltered(uint8_t samples, uint8_t adcResolutionBits) {
     // TODO: заменить на чтение I2C-датчика (возвращать 0..1023).
     static bool warned = false;
     if (!warned) {
-        Serial.print("\n[LIGHT] Аналоговый датчик отключен: ожидается I2C-датчик");
+        Console.print("\n[LIGHT] Аналоговый датчик отключен: ожидается I2C-датчик");
         warned = true;
     }
     return 512;
@@ -87,7 +88,7 @@ void setupInterrupts() {
             attachInterrupt(digitalPinToInterrupt(SQW_PIN), onSQWInterrupt, FALLING);
             sqwInterruptAttached = true;
         }
-        Serial.print("\n[SYSTEM] Используется прерывание от DS3231");
+        Console.print("\n[SYSTEM] Используется прерывание от DS3231");
     } else {
         // Работаем от внутреннего RTC - НЕ используем прерывания
         // Отключаем SQW только если ранее действительно подключали ISR
@@ -95,7 +96,7 @@ void setupInterrupts() {
             detachInterrupt(digitalPinToInterrupt(SQW_PIN));
             sqwInterruptAttached = false;
         }
-        Serial.print("\n[SYSTEM] Отчет прерываний по внутреннему счёту ESP32 [мсек]");
+        Console.print("\n[SYSTEM] Отчет прерываний по внутреннему счёту ESP32 [мсек]");
     }
     
 }
@@ -122,15 +123,15 @@ float getDS3231Temperature() {
 // Форматированный вывод
 void printDS3231Temperature() {
     if (!ds3231_available) {
-        Serial.print("\n[ERR] Температура DS3231 недоступна");
+        Console.print("\n[ERR] Температура DS3231 недоступна");
         return;
     }
     
     float temp = getDS3231Temperature();
     if (temp > -100.0) { // Проверяем не код ошибки ли
-        Serial.printf("\n[DS3231] Температура: %.1f°C", temp);
+        Console.printf("\n[DS3231] Температура: %.1f°C", temp);
     } else {
-        Serial.print("\n[ERR] Ошибка чтения температуры DS3231");
+        Console.print("\n[ERR] Ошибка чтения температуры DS3231");
     }
 }
 
@@ -145,8 +146,8 @@ float getESP32Temperature() {
 void printESP32Temperature() {
     float t = getESP32Temperature();
     if (t > -100.0f) {
-        Serial.printf("\n[ESP32] Температура: %.1f°C", t);
+        Console.printf("\n[ESP32] Температура: %.1f°C", t);
     } else {
-        Serial.print("\n[ESP32] Температура: недоступна");
+        Console.print("\n[ESP32] Температура: недоступна");
     }
 }

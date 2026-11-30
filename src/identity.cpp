@@ -1,3 +1,4 @@
+#include "console_io.h"
 #include "identity.h"
 
 #include <Preferences.h>
@@ -102,7 +103,7 @@ void formatRevision(uint16_t rev, char* out, size_t outSize) {
 void identityInit() {
     Preferences prefs;
     if (!openPrefs(prefs, false)) {
-        Serial.print("\n[ID][ERR] NVS идентичности недоступна — заводские значения");
+        Console.print("\n[ID][ERR] NVS идентичности недоступна — заводские значения");
         g_state = IDENTITY_UNPROVISIONED;
         return;
     }
@@ -121,7 +122,7 @@ void identityInit() {
 
     if (good < 0) {
         g_state = IDENTITY_UNPROVISIONED;
-        Serial.print("\n[ID][WARN] Идентичность не записана — работаем на заводских значениях");
+        Console.print("\n[ID][WARN] Идентичность не записана — работаем на заводских значениях");
         prefs.end();
         return;
     }
@@ -137,7 +138,7 @@ void identityInit() {
     }
     prefs.end();
     if (g_state == IDENTITY_REPAIRED) {
-        Serial.print("\n[ID][WARN] Часть копий идентичности была повреждена — восстановлена");
+        Console.print("\n[ID][WARN] Часть копий идентичности была повреждена — восстановлена");
     }
 }
 
@@ -158,7 +159,7 @@ bool identityIsUnlocked() { return g_unlocked; }
 
 bool identityWrite(const DeviceIdentity& id) {
     if (g_state != IDENTITY_UNPROVISIONED && !g_unlocked) {
-        Serial.print("\n[ID][ERR] Идентичность уже записана: сначала unlock");
+        Console.print("\n[ID][ERR] Идентичность уже записана: сначала unlock");
         return false;
     }
     Preferences prefs;
@@ -179,11 +180,11 @@ bool identityWrite(const DeviceIdentity& id) {
 
 bool identityWriteSerial(const char* pin) {
     if (g_identity.unit_serial[0] != '\0' && !g_unlocked) {
-        Serial.print("\n[ID][ERR] PIN уже записан: для смены сначала unlock");
+        Console.print("\n[ID][ERR] PIN уже записан: для смены сначала unlock");
         return false;
     }
     if (g_state == IDENTITY_UNPROVISIONED) {
-        Serial.print("\n[ID][WARN] Идентичность не записана: PIN записывается вместе с заводскими значениями");
+        Console.print("\n[ID][WARN] Идентичность не записана: PIN записывается вместе с заводскими значениями");
     }
     DeviceIdentity id = g_identity;
     strlcpy(id.unit_serial, pin, sizeof(id.unit_serial));
