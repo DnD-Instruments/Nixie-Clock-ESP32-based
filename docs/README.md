@@ -56,6 +56,7 @@ docs/
 ├── DISPLAY_*.md                ← переходы дисплея и кнопки, план ШИМ
 ├── CONTRACT.md                 ← контракт обмена (ver, ERR UNSUPPORTED)
 ├── ROADMAP.md                  ← план: BLE убран, веб-интерфейс, граница веб/кабель
+├── WEB_UI_SPEC.md              ← ТЗ веб-интерфейса (черновик), макет — web/mockup.html
 ├── TODO.md                     ← список доработок
 └── technical/                  ← детальные справочники
     ├── TIME_MANAGER.md         ← ядро времени
