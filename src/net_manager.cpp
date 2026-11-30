@@ -33,6 +33,8 @@ bool g_mdnsStarted = false;
 DNSServer g_dns;
 char g_hostname[24] = "nixie";
 char g_apSsid[32] = "Nixie";
+uint32_t g_reconnectAt = 0;     // отложенное переподключение (чтобы веб успел отправить ответ)
+uint8_t g_reconnectSlot = 1;
 
 const char* slotSsid(uint8_t slot) { return slot == 1 ? config.wifi_ssid : config.wifi_ssid_2; }
 const char* slotPass(uint8_t slot) { return slot == 1 ? config.wifi_pass : config.wifi_pass_2; }
@@ -154,6 +156,17 @@ void netProcess() {
     }
 
     const uint32_t now = millis();
+    if (g_reconnectAt != 0 && static_cast<int32_t>(now - g_reconnectAt) >= 0) {
+        g_reconnectAt = 0;
+        uint8_t slot = g_reconnectSlot;
+        if (!slotConfigured(slot)) slot = slotConfigured(1) ? 1 : 2;
+        if (slotConfigured(slot)) {
+            g_firstSlot = slot;
+            g_reportResult = true;
+            beginSlot(slot);
+        }
+        return;
+    }
     switch (g_state) {
         case NetState::NoNetworks:
             if (anyConfigured()) {          // сеть задали — пробуем
@@ -207,11 +220,11 @@ void netProcess() {
 }
 
 void netReconnect(uint8_t slot) {
-    if (!slotConfigured(slot)) slot = slotConfigured(1) ? 1 : 2;
-    if (!slotConfigured(slot)) return;
-    g_firstSlot = slot;
-    g_reportResult = true;
-    beginSlot(slot);
+    // Не рвём связь сразу: команда могла прийти из веба по этой же сети — даём отправить ответ
+    g_reconnectSlot = slot;
+    g_reconnectAt = millis() + 1500;
+    if (g_reconnectAt == 0) g_reconnectAt = 1;
+    Console.print("\n[NET] Переподключение к новой сети через 1,5 с...");
 }
 
 void netApOn() { startAp(); }
