@@ -13,6 +13,7 @@
 #include "input_handler.h"
 #include "platform_profile.h"
 #include "runtime_counter.h"
+#include "console.h"
 #include <esp_system.h>
 
 // Ядро Arduino по умолчанию сразу помечает прошивку рабочей. Подтверждаем сами —
@@ -444,7 +445,7 @@ void loop() {
    
     // Обработка команд
     if (Serial.available()) {
-        String command = Serial.readStringUntil('\n');
+        String command = consoleReadLine();
         command.trim();
         handleCommand(command);
     }

@@ -218,7 +218,8 @@ void bleTerminalDisable() {
     }
 
     BLEDevice::stopAdvertising();
-    BLEDevice::deinit(true);
+    // false: память контроллера BT не освобождается — иначе повторный BLEDevice::init (bon) вешает устройство
+    BLEDevice::deinit(false);
 
     bleServer = nullptr;
     txCharacteristic = nullptr;
