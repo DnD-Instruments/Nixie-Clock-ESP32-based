@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nixie 801 — макет веб-интерфейса</title>
+<style>
+  :root {
+    --bg: #14110f; --panel: #1f1a17; --line: #3a302a; --text: #f3e9df; --muted: #a8998b;
+    --glow: #ff8a3d; --glow-soft: #ff8a3d33; --ok: #7fd18b; --bad: #ff6b5e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 10px 14px; display: flex;
+           align-items: center; justify-content: space-between; }
+  header b { letter-spacing: .04em; }
+  header small { color: var(--muted); }
+  .net { font-size: 13px; color: var(--muted); }
+  .net i { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+           background: var(--ok); margin-right: 6px; }
+  main { max-width: 520px; margin: 0 auto; padding: 14px 14px 90px; }
+  section { display: none; }
+  section.on { display: block; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+       margin: 20px 0 8px; font-weight: 600; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+          padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+         padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row span { color: var(--muted); }
+  .clock { text-align: center; padding: 22px 8px 16px; }
+  .digits { font: 600 54px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+            color: var(--glow); text-shadow: 0 0 14px var(--glow), 0 0 30px var(--glow-soft);
+            letter-spacing: .06em; }
+  .date { color: var(--muted); margin-top: 8px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button, .btn { appearance: none; border: 1px solid var(--line); background: #2a231e;
+                 color: var(--text); border-radius: 12px; padding: 12px; font-size: 15px;
+                 width: 100%; }
+  button.primary { background: var(--glow); border-color: var(--glow); color: #1a0f07; font-weight: 600; }
+  input, select { width: 100%; background: #120f0d; color: var(--text); border: 1px solid var(--line);
+                  border-radius: 10px; padding: 11px; font-size: 16px; }
+  input[type=range] { padding: 0; accent-color: var(--glow); }
+  input[type=time] { width: auto; }
+  .toggle { position: relative; width: 48px; height: 28px; flex: none; }
+  .toggle input { display: none; }
+  .toggle b { position: absolute; inset: 0; border-radius: 28px; background: #3a302a; transition: .2s; }
+  .toggle b::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px;
+                     border-radius: 50%; background: var(--text); transition: .2s; }
+  .toggle input:checked + b { background: var(--glow); }
+  .toggle input:checked + b::after { left: 23px; }
+  .days { display: flex; gap: 6px; margin-top: 10px; }
+  .days label { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; border: 1px solid var(--line);
+                font-size: 13px; color: var(--muted); }
+  .days label.on { border-color: var(--glow); color: var(--glow); }
+  .net-item { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .net-item:last-child { border-bottom: 0; }
+  .num { color: var(--muted); width: 26px; font-variant-numeric: tabular-nums; }
+  .bars { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .net-item.sel { color: var(--glow); }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .cmd { font: 12px ui-monospace, Consolas, monospace; color: var(--muted); background: #120f0d;
+         border-radius: 8px; padding: 6px 8px; margin-top: 8px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  .console { font: 13px/1.45 ui-monospace, Consolas, monospace; background: #0c0a09;
+             border-radius: 10px; padding: 10px; height: 260px; overflow: auto; white-space: pre-wrap; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0f0c0b; border-top: 1px solid var(--line);
+        display: grid; grid-template-columns: repeat(5, 1fr); }
+  nav a { color: var(--muted); text-decoration: none; text-align: center; font-size: 11px; padding: 8px 2px 10px; }
+  nav a b { display: block; font-size: 20px; line-height: 1.2; font-weight: 400; }
+  nav a.on { color: var(--glow); }
+  .banner { background: #3a1f12; border: 1px solid var(--glow); color: var(--text); border-radius: 12px;
+            padding: 12px; margin-bottom: 12px; font-size: 14px; }
+  .note { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; color: var(--muted);
+          font-size: 13px; margin: 14px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div><b>NIXIE 801</b><br><small>SIX IN-12 · 1.5.0-a</small></div>
+  <div class="net"><i></i>Home-WiFi · 192.168.88.222</div>
+</header>
+
+<main>
+  <div class="note">Макет: данные вымышленные, кнопки не работают. Под каждым элементом — команда
+    терминала, которую он отправляет (<code>POST /api/cmd</code>).</div>
+
+  <!-- ГЛАВНАЯ -->
+  <section id="home" class="on">
+    <div class="card clock">
+      <div class="digits">18:42:07</div>
+      <div class="date">Понедельник, 30.11.2026 · Europe/Warsaw (UTC+1)</div>
+    </div>
+    <div class="card">
+      <div class="row"><span>Источник времени</span>DS3231 + NTP</div>
+      <div class="row"><span>Синхронизация</span>сегодня 18:05</div>
+      <div class="row"><span>Ближайший будильник</span>07:30 (будни)</div>
+      <div class="row"><span>Дисплей</span>активен до 23:00</div>
+    </div>
+    <div class="btns">
+      <button>Синхронизировать</button>
+      <button>Антиотравление</button>
+    </div>
+    <div class="cmd">sync · a</div>
+  </section>
+
+  <!-- WIFI -->
+  <section id="wifi">
+    <div class="hint">Так раздел выглядит в режиме точки доступа (открывается первым):</div>
+    <div class="banner">Нет подключения к сети. Часы работают как точка доступа <b>Nixie-801-3F2A</b> —
+      выберите сеть, чтобы получать время из интернета.</div>
+    <h2>Доступные сети</h2>
+    <div class="card">
+      <div class="net-item"><span class="num">1</span>Home-WiFi <span class="bars">▂▄▆█ 🔒</span></div>
+      <div class="net-item"><span class="num">2</span>Neighbor_5G <span class="bars">▂▄▆ 🔒</span></div>
+      <div class="net-item sel"><span class="num">3</span>Office Guest <span class="bars">▂▄ 🔒</span></div>
+      <div class="net-item"><span class="num">4</span>Cafe_Free <span class="bars">▂ открытая</span></div>
+      <button style="margin-top:10px">Обновить список</button>
+      <div class="cmd">wifi scan</div>
+    </div>
+    <div class="card">
+      <div class="row"><span>Сеть</span><b>Office Guest</b></div>
+      <div style="margin:10px 0"><input type="password" placeholder="Пароль"></div>
+      <div class="btns">
+        <button class="primary">Основная (1)</button>
+        <button>Резервная (2)</button>
+      </div>
+      <div class="cmd">w1 3 → пароль · w2 3 → пароль</div>
+      <div class="hint ok">✓ ПОДКЛЮЧЕНО: Office Guest, IP 192.168.88.222, −61 dBm</div>
+    </div>
+    <h2>Сохранённые</h2>
+    <div class="card">
+      <div class="row"><span>Сеть 1</span>Home-WiFi</div>
+      <div class="row"><span>Сеть 2</span>—</div>
+    </div>
+    <h2>NTP</h2>
+    <div class="card">
+      <input value="pool.ntp.org" style="margin-bottom:8px">
+      <input value="time.google.com" style="margin-bottom:8px">
+      <input value="time.cloudflare.com">
+      <div class="cmd">set ntp1 … · set ntp2 … · set ntp3 …</div>
+    </div>
+  </section>
+
+  <!-- БУДИЛЬНИКИ -->
+  <section id="alarms">
+    <h2>Будильник 1</h2>
+    <div class="card">
+      <div class="row"><input type="time" value="07:30"><label class="toggle"><input type="checkbox" checked><b></b></label></div>
+      <div class="row"><span>Режим</span><select style="width:auto"><option>Ежедневно</option><option>Один раз</option></select></div>
+      <div class="row"><span>Мелодия</span><select style="width:60%"><option>alarm_4 · Riptide</option></select></div>
+      <button>▶ Прослушать</button>
+      <div class="cmd">sal1 07:30 · al 1 on · a1m daily · a1s 4</div>
+    </div>
+    <h2>Будильник 2</h2>
+    <div class="card">
+      <div class="row"><input type="time" value="09:00"><label class="toggle"><input type="checkbox"><b></b></label></div>
+      <div class="days">
+        <label class="on">Пн</label><label class="on">Вт</label><label class="on">Ср</label>
+        <label class="on">Чт</label><label class="on">Пт</label><label>Сб</label><label>Вс</label>
+      </div>
+      <div class="cmd">sal2 09:00 · al 2 off · a2d 1,2,3,4,5</div>
+    </div>
+  </section>
+
+  <!-- ЗВУК И ДИСПЛЕЙ -->
+  <section id="display">
+    <h2>Звук</h2>
+    <div class="card">
+      <div class="row"><span>Будильник</span>70%</div><input type="range" value="70">
+      <div class="row"><span>Бой часов</span>40%</div><input type="range" value="40">
+      <div class="row"><span>Уведомления</span>30%</div><input type="range" value="30">
+      <div class="row"><span>Бой</span><select style="width:auto"><option>раз в час</option><option>выкл</option><option>2 в час</option><option>4 в час</option></select></div>
+      <div class="row"><span>Часы боя</span>08–22</div>
+      <div class="cmd">sav 70 · sbv 40 · snv 30 · bph 1 · bta 08-22</div>
+    </div>
+    <h2>Дисплей</h2>
+    <div class="card">
+      <div class="row"><span>Плавная смена цифр</span><label class="toggle"><input type="checkbox" checked><b></b></label></div>
+      <div class="row"><span>Автояркость</span><label class="toggle"><input type="checkbox"><b></b></label></div>
+      <div class="row"><span>Будни</span>07–09, 18–23</div>
+      <div class="row"><span>Выходные</span>09–23</div>
+      <div class="cmd">disp fx on · bc0 · daw 07-09 18-23 · dah 09-23</div>
+    </div>
+  </section>
+
+  <!-- ОБ УСТРОЙСТВЕ -->
+  <section id="about">
+    <div class="card">
+      <div class="row"><span>Изделие</span>801 · SIX IN-12</div>
+      <div class="row"><span>Плата / механика</span>0.1 (макет) / 1.1</div>
+      <div class="row"><span>Серийный номер</span>— (образец)</div>
+      <div class="row"><span>Профиль</span>801_0.1</div>
+      <div class="row"><span>Прошивка</span>1.5.0-a</div>
+      <div class="row"><span>Контракт</span>1.0</div>
+      <div class="row"><span>Моточасы</span>412:37</div>
+      <div class="row"><span>Последний сервис</span>30.11.2026</div>
+      <div class="cmd">ver · info</div>
+    </div>
+    <h2>Обновление</h2>
+    <div class="card">
+      <input type="file">
+      <button class="primary" style="margin-top:10px">Загрузить и проверить</button>
+      <div class="hint">Образ проверяется до перезагрузки: изделие, плата, версия не ниже текущей.</div>
+    </div>
+    <h2>Консоль</h2>
+    <div class="card">
+      <div class="console">&gt; ver
+VER contract=1.0 fw=1.5.0-a product=801 hw=0.1 mech=1.1 serial=- profile=801_0.1
+&gt; sav 70
+Громкость будильника: 70%
+</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><input placeholder="команда терминала"><button style="width:auto">⏎</button></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <a href="#home" class="on"><b>◷</b>Главная</a>
+  <a href="#wifi"><b>📶</b>WiFi</a>
+  <a href="#alarms"><b>⏰</b>Будильники</a>
+  <a href="#display"><b>🔆</b>Звук/дисплей</a>
+  <a href="#about"><b>ⓘ</b>Устройство</a>
+</nav>
+
+<script>
+  const show = id => {
+    document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+    document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
+    window.scrollTo(0, 0);
+  };
+  document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', e => {
+    e.preventDefault(); show(a.getAttribute('href').slice(1));
+  }));
+  document.querySelectorAll('.days label').forEach(l => l.addEventListener('click', () => l.classList.toggle('on')));
+</script>
+</body>
+</html>
