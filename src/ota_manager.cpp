@@ -2,7 +2,6 @@
 
 #include "config.h"
 #include "time_utils.h"
-#include "ble_terminal.h"
 #include "fw_descriptor.h"
 #include "identity.h"
 #include "platform_profile.h"
@@ -17,7 +16,6 @@ volatile bool g_otaBusy = false;
 bool g_otaEnabled = false;
 bool g_wifiOwnedByOta = false;
 unsigned long g_windowDeadlineMs = 0;
-bool g_bleWasEnabledBeforeOta = false;
 bool g_otaDisableInProgress = false;
 unsigned long g_lastProgressMs = 0;
 unsigned int g_lastProgressPercent = 0;
@@ -209,20 +207,11 @@ bool otaEnable(uint32_t windowMs) {
         return false;
     }
 
-    // Сначала WiFi, и только при успехе выключаем BLE. Раньше BLE выключался заранее и при
-    // неудаче включался снова — повторная инициализация BLE после deinit(true) вешала устройство.
     if (!connectWifiForOta()) {
         WiFi.disconnect(false, false);
         g_wifiOwnedByOta = false;
         Serial.print("\n[OTA] WiFi недоступен, OTA не запущена");
         return false;
-    }
-
-    g_bleWasEnabledBeforeOta = bleTerminalIsEnabled();
-    if (g_bleWasEnabledBeforeOta) {
-        Serial.print("\n[OTA] Временно выключаю BLE для стабильного OTA");
-        bleTerminalDisable();
-        delay(120);
     }
 
     constexpr const char* kOtaHostname = "Clockio-OTA";
@@ -302,13 +291,6 @@ void otaDisable() {
         }
 
         g_wifiOwnedByOta = false;
-    }
-
-    if (g_bleWasEnabledBeforeOta) {
-        // На некоторых ESP32-S3 повторная BLE init/deinit после OTA вызывает зависания.
-        // Оставляем BLE выключенным и предлагаем включить вручную командой bon.
-        Serial.print("\n[OTA] BLE оставлен выключенным (включите вручную: bon)");
-        g_bleWasEnabledBeforeOta = false;
     }
 
     Serial.print("\n[OTA] OFF");
