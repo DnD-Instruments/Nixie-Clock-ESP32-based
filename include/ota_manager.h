@@ -14,6 +14,10 @@ void otaSetTransferStartCallback(void (*callback)());
 // Вызывать в конце setup(): подтверждает новую прошивку после OTA или откатывает её.
 void otaConfirmRunningImage();
 
+// Образ записан другим путём (загрузка через браузер, Update.end): та же проверка, что у OTA —
+// изделие, плата, anti-downgrade. false — загрузка возвращена на текущий раздел.
+bool otaVerifyUploadedImage(size_t imageSize);
+
 bool otaIsEnabled();
 bool otaIsBusy();
 uint32_t otaSecondsLeft();

@@ -682,6 +682,47 @@ static bool handleCountersMenu(const String &command) {
     return true;
 }
 
+bool engineeringServiceCommand(const String& lowerCmd) {
+    if (!lowerCmd.startsWith("svc ")) return false;
+    String a = lowerCmd.substring(4);
+    a.trim();
+    // модули макета
+    if (a == "audio 1" || a == "audio 0") { handleHardwareMenu(String("1 ") + a.substring(6)); return true; }
+    if (a == "ui 1" || a == "ui 2" || a == "ui 3") { handleHardwareMenu(String("2 ") + a.substring(3)); return true; }
+    if (a == "ir 1" || a == "ir 0") { handleHardwareMenu(String("3 ") + a.substring(3)); return true; }
+    // тест звука
+    if (a == "test sd") { handleTestingMenu("1"); return true; }
+    if (a == "test flash") { handleTestingMenu("2"); return true; }
+    if (a == "test tone") { handleTestingMenu("3"); return true; }
+    if (a == "test stop") { handleTestingMenu("4"); return true; }
+    // сервис и моточасы
+    if (a == "service") { handleCountersMenu("1"); return true; }
+    if (a == "counters reset") { handleCountersMenu("2"); return true; }
+    // таблица ролей (только чтение)
+    if (a == "profiles") { printProfilesTable(); return true; }
+    // сброс настроек к заводским (идентичность и моточасы не затрагиваются)
+    if (a == "default") {
+        setDefaultConfig();
+        Console.println("\n[SVC] Настройки сброшены к заводским");
+        return true;
+    }
+    // пароль раздела «Сервис» (только по кабелю): svc pass <пароль> / svc pass — убрать
+    if (a == "pass" || a.startsWith("pass ")) {
+        String pw = a.length() > 5 ? a.substring(5) : String("");
+        pw.trim();
+        if (pw.length() >= sizeof(config.service_password)) {
+            Console.printf("\nERR пароль до %u символов\n", static_cast<unsigned>(sizeof(config.service_password) - 1));
+            return true;
+        }
+        strlcpy(config.service_password, pw.c_str(), sizeof(config.service_password));
+        saveConfig();
+        Console.println(pw.length() ? "\n[SVC] Пароль сервиса задан" : "\n[SVC] Пароль сервиса убран (раздел открыт)");
+        return true;
+    }
+    Console.println("\nERR svc: audio 0|1, ui 1|2|3, ir 0|1, test sd|flash|tone|stop, service, counters reset, profiles, default, pass");
+    return true;
+}
+
 void enterEngineeringMenu() {
     inMenuMode = true;
     printEnabled = false;

@@ -191,6 +191,18 @@ bool otaEnable(uint32_t windowMs) {
 
 // Подтверждение после OTA (MEMORY_PROTECTION §8): новая прошивка, запущенная впервые,
 // считается рабочей, только если опознала изделие. Иначе — откат на предыдущий раздел.
+bool otaVerifyUploadedImage(size_t imageSize) {
+    const esp_partition_t* fresh = esp_ota_get_boot_partition();
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    if (fresh != nullptr && fresh != running && verifyReceivedImage(fresh, imageSize)) {
+        return true;
+    }
+    if (running != nullptr) {
+        esp_ota_set_boot_partition(running);
+    }
+    return false;
+}
+
 void otaConfirmRunningImage() {
     const esp_partition_t* running = esp_ota_get_running_partition();
     esp_ota_img_states_t state;

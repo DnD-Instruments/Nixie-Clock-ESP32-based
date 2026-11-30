@@ -13,16 +13,25 @@
 #include "command_handler.h"
 #include "menu/menu_manager.h"
 #include "web_page.h"   // генерируется scripts/embed_web.py из web/index.html
+#include "ota_manager.h"
+#include "engineering_menu.h"
 
 #include <WebServer.h>
 #include <WiFi.h>
 #include <ArduinoJson.h>
 #include <esp_system.h>
+#include <esp_ota_ops.h>
+#include <Update.h>
 
 namespace {
 
 WebServer g_server(80);
 String g_sessionToken;          // одна сессия; новая авторизация вытесняет старую
+String g_serviceToken;          // доступ к разделу «Сервис»
+bool g_uploadOk = false;
+String g_uploadMsg;
+size_t g_uploadSize = 0;
+uint32_t g_restartAt = 0;
 bool g_started = false;
 
 // ---------- доступ
@@ -40,6 +49,28 @@ bool requireAuth() {
     if (authorized()) return true;
     g_server.send(401, "application/json", "{\"error\":\"auth\"}");
     return false;
+}
+
+bool serviceOpen() {
+    if (config.service_password[0] == '\0') return true;   // пароль не задан — раздел открыт
+    if (g_serviceToken.length() == 0 || !g_server.hasHeader("Cookie")) return false;
+    return g_server.header("Cookie").indexOf("svc=" + g_serviceToken) >= 0;
+}
+
+void handleServiceLogin() {
+    if (!requireAuth()) return;
+    JsonDocument in;
+    deserializeJson(in, g_server.arg("plain"));
+    if (config.service_password[0] != '\0' && String(in["password"] | "") != config.service_password) {
+        delay(400);
+        g_server.send(403, "application/json", "{\"error\":\"password\"}");
+        return;
+    }
+    char tok[33];
+    for (int i = 0; i < 16; ++i) snprintf(tok + i * 2, 3, "%02x", static_cast<unsigned>(esp_random() & 0xFF));
+    g_serviceToken = tok;
+    g_server.sendHeader("Set-Cookie", "svc=" + g_serviceToken + "; Path=/; HttpOnly; SameSite=Strict");
+    g_server.send(200, "application/json", "{\"ok\":true}");
 }
 
 void handleLogin() {
@@ -103,6 +134,9 @@ void handleState() {
     t["autoSync"] = config.time_config.auto_sync_enabled;
     t["autoTz"] = config.time_config.automatic_localtime;
     t["syncing"] = isSyncInProgress();
+    t["manual"] = strcmp(config.time_config.timezone_name, "MANUAL") == 0;
+    t["mStd"] = config.time_config.manual_std_offset;
+    t["mDst"] = config.time_config.manual_dst_offset;
 
     JsonArray al = doc["alarms"].to<JsonArray>();
     const AlarmSettings* alarms[2] = {&config.alarm1, &config.alarm2};
@@ -117,10 +151,13 @@ void handleState() {
     snd["alarm"] = config.alarm_volume; snd["bell"] = config.chime_volume; snd["notify"] = config.notification_volume;
     snd["bph"] = config.chimes_per_hour;
     snd["bellFrom"] = config.chime_active_start_hour; snd["bellTo"] = config.chime_active_end_hour;
+    snd["startup"] = config.startup_sound_enabled;
 
     JsonObject dsp = doc["display"].to<JsonObject>();
     dsp["fx"] = config.soft_transition_ms;
     dsp["autoBright"] = config.brightness_control_enabled;
+    dsp["brMax"] = config.brightness_sensor_max;
+    dsp["brMin"] = config.brightness_sensor_min;
     JsonArray wd = dsp["workdays"].to<JsonArray>();
     wd.add(config.display_active_start_hour); wd.add(config.display_active_end_hour);
     wd.add(config.display_active_start_hour_2); wd.add(config.display_active_end_hour_2);
@@ -159,6 +196,16 @@ void handleState() {
     dev["serviceDate"] = runtimeCounterGetLastServiceDate();
     dev["uptime"] = static_cast<uint32_t>(millis() / 1000);
     dev["heap"] = ESP.getFreeHeap();
+    dev["tEsp"] = getESP32Temperature();
+    dev["tRtc"] = getDS3231Temperature();
+    const esp_partition_t* run = esp_ota_get_running_partition();
+    dev["part"] = run ? run->label : "";
+    dev["modules"] = !platformGetBinding() || platformGetBinding()->modules_configurable;
+    dev["audioMod"] = config.audio_module_enabled;
+    dev["irMod"] = config.ir_sensor_enabled;
+    dev["ui"] = static_cast<int>(config.ui_control_mode);
+    doc["serviceLocked"] = config.service_password[0] != '\0';
+    doc["serviceOpen"] = serviceOpen();
 
     String out;
     serializeJson(doc, out);
@@ -182,7 +229,8 @@ bool cableOnly(const String& cmd) {
     // Инженерное меню (в т.ч. запись идентичности) и сброс настроек — только по кабелю (ROADMAP §2)
     String c = cmd; c.toLowerCase(); c.trim();
     // + шаги, которые ждут ввода с клавиатуры терминала (ручная настройка пояса) — из веба повиснут
-    return c == "em" || c.startsWith("pin ") || c == "unlock" || c == "default" || c == "100";
+    return c == "em" || c.startsWith("pin ") || c == "unlock" || c == "default" || c == "100" ||
+           c.startsWith("svc pass");
 }
 
 void handleCmd() {
@@ -196,7 +244,11 @@ void handleCmd() {
     String menu = in["menu"] | "";
     cmd.trim();
     JsonDocument out;
-    if (cmd.length() == 0 || cableOnly(cmd)) {
+    String lc = cmd; lc.toLowerCase();
+    if (lc.startsWith("svc ") && !serviceOpen()) {
+        out["ok"] = false;
+        out["out"] = "ERR нужен пароль раздела «Сервис»";
+    } else if (cmd.length() == 0 || cableOnly(cmd)) {
         out["ok"] = false;
         out["out"] = "ERR UNSUPPORTED " + cmd + " (только по кабелю)";
     } else {
@@ -259,6 +311,43 @@ void webInit() {
     g_server.on("/api/state", HTTP_GET, handleState);
     g_server.on("/api/cmd", HTTP_POST, handleCmd);
     g_server.on("/api/wifi/scan", HTTP_GET, handleScan);
+    g_server.on("/api/service/login", HTTP_POST, handleServiceLogin);
+    // Обновление прошивки через браузер: поток в свободный OTA-раздел, затем та же проверка
+    // образа, что у сетевой OTA (изделие, плата, версия не ниже текущей)
+    g_server.on("/api/update", HTTP_POST, []() {
+        if (!authorized()) { g_server.send(401, "application/json", "{\"error\":\"auth\"}"); return; }
+        JsonDocument out;
+        out["ok"] = g_uploadOk;
+        out["out"] = g_uploadMsg;
+        String s; serializeJson(out, s);
+        g_server.send(200, "application/json", s);
+        if (g_uploadOk) g_restartAt = millis() + 1500;
+    }, []() {
+        HTTPUpload& up = g_server.upload();
+        if (up.status == UPLOAD_FILE_START) {
+            g_uploadOk = false;
+            g_uploadSize = 0;
+            if (!authorized()) { g_uploadMsg = "нет доступа"; return; }
+            Console.printf("\n[WEB] Загрузка прошивки: %s", up.filename.c_str());
+            if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) { g_uploadMsg = Update.errorString(); return; }
+            g_uploadMsg = "приём";
+        } else if (up.status == UPLOAD_FILE_WRITE) {
+            if (Update.isRunning() && Update.write(up.buf, up.currentSize) != up.currentSize) g_uploadMsg = Update.errorString();
+            g_uploadSize += up.currentSize;
+        } else if (up.status == UPLOAD_FILE_END) {
+            if (!Update.isRunning()) return;
+            if (!Update.end(true)) { g_uploadMsg = Update.errorString(); return; }
+            Console.startCapture(2048);
+            const bool ok = otaVerifyUploadedImage(g_uploadSize);
+            String why = Console.stopCapture();
+            why.trim();
+            g_uploadOk = ok;
+            g_uploadMsg = ok ? String("Образ принят, перезагрузка…") : (why.length() ? why : String("Образ отклонён"));
+        } else if (up.status == UPLOAD_FILE_ABORTED) {
+            Update.abort();
+            g_uploadMsg = "загрузка прервана";
+        }
+    });
     g_server.onNotFound(handleIndex);   // портал и любые пути — на страницу
     g_server.begin();
     g_started = true;
@@ -267,4 +356,10 @@ void webInit() {
 
 void webProcess() {
     if (g_started) g_server.handleClient();
+    if (g_restartAt != 0 && static_cast<int32_t>(millis() - g_restartAt) >= 0) {
+        Console.print("\n[WEB] Перезагрузка в новую прошивку");
+        (void)runtimeCounterSaveNow();
+        delay(200);
+        ESP.restart();
+    }
 }
