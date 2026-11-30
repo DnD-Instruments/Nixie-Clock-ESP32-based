@@ -1,8 +1,10 @@
 #include "console_io.h"
+#include "event_log.h"
 
 ConsoleIO Console;
 
 size_t ConsoleIO::write(uint8_t c) {
+    eventLogFeed(&c, 1);
     if (capturing_ && capture_.length() < captureMax_) {
         capture_ += static_cast<char>(c);
     }
@@ -10,6 +12,7 @@ size_t ConsoleIO::write(uint8_t c) {
 }
 
 size_t ConsoleIO::write(const uint8_t* buffer, size_t size) {
+    eventLogFeed(buffer, size);
     if (capturing_) {
         for (size_t i = 0; i < size && capture_.length() < captureMax_; ++i) {
             capture_ += static_cast<char>(buffer[i]);

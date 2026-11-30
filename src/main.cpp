@@ -15,6 +15,7 @@
 #include "platform_profile.h"
 #include "runtime_counter.h"
 #include "net_manager.h"
+#include "event_log.h"
 #include "web_server.h"
 #include "console.h"
 #include <esp_system.h>
@@ -360,6 +361,7 @@ void setup() {
     const esp_reset_reason_t rr = esp_reset_reason();
     Console.printf("\n[BOOT] %s %s (сборка %s)", FW_PRODUCT_CODE, FW_VERSION_STR, FW_VERSION_FULL);
     Console.printf("\n[BOOT] reset reason: %s", resetReasonText(rr));
+    eventLogInit();   // аварийная перезагрузка — в журнал ошибок
     initConfiguration();
     runtimeCounterInit();
     // Опознавание изделия: идентичность из защищённой NVM -> профиль -> аппаратная конфигурация.
@@ -456,6 +458,7 @@ void loop() {
     }
 
     netProcess();
+    eventLogProcess();
     webProcess();
     otaProcess();
 
