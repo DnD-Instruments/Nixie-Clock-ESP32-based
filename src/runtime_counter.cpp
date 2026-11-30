@@ -1,6 +1,7 @@
 #include "runtime_counter.h"
 
 #include <Preferences.h>
+#include <nvs.h>
 
 namespace {
 
@@ -12,7 +13,9 @@ constexpr uint32_t RUNTIME_MAGIC = 0x52544D45; // RTME
 constexpr uint32_t RUNTIME_VERSION_V1 = 1;
 constexpr uint32_t RUNTIME_VERSION_V2 = 2;
 constexpr uint32_t RUNTIME_VERSION = RUNTIME_VERSION_V2;
-constexpr uint32_t SAVE_PERIOD_SECONDS = 1800;  // 30 минут
+// Прошивка по USB и аппаратный сброс перезагружают часы без предупреждения: теряется всё,
+// что не сохранено. 5 минут — 288 записей по 48 байт в сутки, для NVS это немного.
+constexpr uint32_t SAVE_PERIOD_SECONDS = 300;   // 5 минут
 
 struct RuntimeRecordV1 {
     uint32_t magic;
@@ -181,7 +184,11 @@ bool writeRecord(const char* key, RuntimeRecord& rec) {
 
     size_t written = g_prefs.putBytes(key, &rec, sizeof(RuntimeRecord));
     g_prefs.end();
-    return written == sizeof(RuntimeRecord);
+    if (written != sizeof(RuntimeRecord)) {
+        Serial.printf("\n[RUNTIME][ERR] Не удалось сохранить счётчики (%s)", key);
+        return false;
+    }
+    return true;
 }
 
 void writeNextSlot() {
@@ -244,6 +251,22 @@ void runtimeCounterInit() {
         g_state.crc = 0;
         g_activeSlotIsA = true;
     }
+
+    const bool loaded = validA || validB;
+    nvs_stats_t st = {};
+    if (nvs_get_stats(RUNTIME_PARTITION, &st) == ESP_OK) {
+        Serial.printf("\n[RUNTIME] cfg_nvs: занято %u, свободно %u записей",
+                      static_cast<unsigned>(st.used_entries), static_cast<unsigned>(st.free_entries));
+    } else {
+        Serial.print("\n[RUNTIME][WARN] cfg_nvs: статистика недоступна (раздел не инициализирован?)");
+    }
+    Serial.printf("\n[RUNTIME] %s: включений %lu, моточасы %llu с, сервис %lu, запись #%lu",
+                  loaded ? (g_activeSlotIsA ? "загружено (слот A)" : "загружено (слот B)")
+                         : "НЕТ сохранённых данных — счётчики с нуля",
+                  static_cast<unsigned long>(g_state.bootCount),
+                  static_cast<unsigned long long>(g_state.totalRunSeconds),
+                  static_cast<unsigned long>(g_state.lastServiceDateYmd),
+                  static_cast<unsigned long>(g_state.sequence));
 
     g_state.bootCount += 1;
     g_state.sequence += 1;

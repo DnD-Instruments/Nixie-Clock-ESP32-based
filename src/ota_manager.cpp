@@ -6,6 +6,7 @@
 #include "identity.h"
 #include "platform_profile.h"
 #include "profiles.h"
+#include "runtime_counter.h"
 
 #include <WiFi.h>
 #include <ArduinoOTA.h>
@@ -139,6 +140,7 @@ void setupCallbacks() {
         if (ArduinoOTA.getCommand() != U_FLASH) {
             // Файловая система — не прошивка, проверка профилей к ней не относится
             Serial.print("\n[OTA] Файловая система записана, перезагрузка");
+            (void)runtimeCounterSaveNow();
             delay(200);
             ESP.restart();
             return;
@@ -148,6 +150,7 @@ void setupCallbacks() {
         const esp_partition_t* running = esp_ota_get_running_partition();
         if (fresh != nullptr && fresh != running && verifyReceivedImage(fresh, g_otaImageSize)) {
             Serial.print("\n[OTA] Образ принят, перезагрузка. Новая прошивка подтвердит себя после старта");
+            (void)runtimeCounterSaveNow();
             delay(200);
             ESP.restart();
             return;
