@@ -177,6 +177,23 @@ bool identityWrite(const DeviceIdentity& id) {
     return ok;
 }
 
+bool identityWriteSerial(const char* pin) {
+    if (g_identity.unit_serial[0] != '\0' && !g_unlocked) {
+        Serial.print("\n[ID][ERR] PIN уже записан: для смены сначала unlock");
+        return false;
+    }
+    if (g_state == IDENTITY_UNPROVISIONED) {
+        Serial.print("\n[ID][WARN] Идентичность не записана: PIN записывается вместе с заводскими значениями");
+    }
+    DeviceIdentity id = g_identity;
+    strlcpy(id.unit_serial, pin, sizeof(id.unit_serial));
+    const bool wasUnlocked = g_unlocked;
+    g_unlocked = true;  // запись одного поля разрешена правилом выше
+    const bool ok = identityWrite(id);
+    if (!ok) g_unlocked = wasUnlocked;
+    return ok;
+}
+
 void identityFormatHw(uint16_t rev, char* out, size_t outSize) { formatRevision(rev, out, outSize); }
 void identityFormatMech(uint16_t rev, char* out, size_t outSize) { formatRevision(rev, out, outSize); }
 
