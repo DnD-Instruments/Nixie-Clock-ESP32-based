@@ -11,6 +11,9 @@ void chimeSchedulerService();
 // Сброс внутреннего состояния планировщика.
 void chimeSchedulerReset();
 
+// «Прослушать»: бой наступающего часа по текущему режиму (четверти + удары). Возвращает часы (1..12) или 0.
+uint8_t chimeSchedulerPreviewNextHour(const tm& localTm);
+
 // Текущее состояние планировщика боя.
 bool bellSchedulerIsEnabled();
 bool bellSchedulerIsWindowActive(const tm& localTm);

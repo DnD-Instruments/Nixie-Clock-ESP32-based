@@ -8,6 +8,7 @@
 #include "engineering_menu.h"
 #include "ota_manager.h"
 #include "audio_task.h"
+#include "chime_scheduler.h"
 #include "runtime_counter.h"
 #include "net_manager.h"
 #include "event_log.h"
@@ -130,7 +131,15 @@ void handleCommand(String command) {
     }
     // Прослушать бой и приветствие
     if (lowerCommand.equals("bell play")) {
-        Console.println(audioPlayChimeHourlyBell() ? "Бой: воспроизведение" : "ERR файл боя не найден");
+        // бой наступающего часа: четверти (если режим четвертной/получасовой) и удары по 12-часовой шкале
+        const time_t loc = utcToLocal(getCurrentUTCTime());
+        tm lt{};
+        gmtime_r(&loc, &lt);
+        audioStopPlayback();   // прослушивание боя прерывает текущий звук, иначе бой ждал бы конца трека
+        const uint8_t h = chimeSchedulerPreviewNextHour(lt);
+        Console.printf("Бой на %u:00: %s%u удар(ов)\n", static_cast<unsigned>((lt.tm_hour + 1) % 24),
+                       (config.chimes_per_hour == 2 || config.chimes_per_hour == 4) ? "4 четверти + " : "",
+                       static_cast<unsigned>(h));
         return;
     }
     // Приветствие при включении: greet 0 (нет) | greet std (стандартное) | greet N (/system/system_N) | greet play
