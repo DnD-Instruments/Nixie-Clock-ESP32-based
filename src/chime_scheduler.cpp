@@ -18,6 +18,7 @@ enum class PendingChimeType : uint8_t {
 struct PendingChimeState {
     PendingChimeType type = PendingChimeType::None;
     uint8_t repeatsRemaining = 0;
+    uint8_t thenHourly = 0;   // после серии четвертей — столько ударов часового боя
 };
 
 static PendingChimeState pendingChime;
@@ -53,7 +54,7 @@ static bool isBellActiveBySchedule(const tm& localTm) {
            isHourInHalfOpenRange(hour, config.chime_active_start_hour_2, config.chime_active_end_hour_2);
 }
 
-static void scheduleChime(PendingChimeType type, uint8_t repeats) {
+static void scheduleChime(PendingChimeType type, uint8_t repeats, uint8_t thenHourly = 0) {
     if (type == PendingChimeType::None || repeats == 0) {
         return;
     }
@@ -64,6 +65,7 @@ static void scheduleChime(PendingChimeType type, uint8_t repeats) {
 
     pendingChime.type = type;
     pendingChime.repeatsRemaining = repeats;
+    pendingChime.thenHourly = thenHourly;
     Console.printf("[AUDIO][BELL] Запланировано: type=%s, repeats=%u\n",
                   type == PendingChimeType::Hourly ? "hourly_bell" : "quarter",
                   static_cast<unsigned>(repeats));
@@ -74,6 +76,7 @@ static void scheduleChime(PendingChimeType type, uint8_t repeats) {
 void chimeSchedulerReset() {
     pendingChime.type = PendingChimeType::None;
     pendingChime.repeatsRemaining = 0;
+    pendingChime.thenHourly = 0;
     lastChimeQuarterMarker = -1;
 }
 
@@ -109,7 +112,13 @@ void chimeSchedulerService() {
             pendingChime.repeatsRemaining--;
         }
         if (pendingChime.repeatsRemaining == 0) {
-            pendingChime.type = PendingChimeType::None;
+            if (pendingChime.thenHourly > 0) {   // четыре четверти отыграли — бьём часы
+                pendingChime.type = PendingChimeType::Hourly;
+                pendingChime.repeatsRemaining = pendingChime.thenHourly;
+                pendingChime.thenHourly = 0;
+            } else {
+                pendingChime.type = PendingChimeType::None;
+            }
         }
     } else {
         Console.println("\n[AUDIO][BELL] Не удалось запустить воспроизведение, серия отменена");
@@ -137,15 +146,22 @@ void chimeSchedulerOnTick(const tm& localTm) {
         return;
     }
 
+    // Как у башенных часов: фраза четверти звучит столько раз, сколько четвертей прошло
+    // (15 мин — 1, 30 — 2, 45 — 3), на час — 4 фразы, затем удары по числу часов.
+    // Часовой режим — только удары; получасовой — 2 фразы в половину и 4 + удары на час.
     if (localTm.tm_min == 0) {
         uint8_t hour12 = static_cast<uint8_t>(localTm.tm_hour % 12);
         if (hour12 == 0) hour12 = 12;
-        scheduleChime(PendingChimeType::Hourly, hour12);
+        if (chimeMode == 1) {
+            scheduleChime(PendingChimeType::Hourly, hour12);
+        } else {
+            scheduleChime(PendingChimeType::Quarter, 4, hour12);
+        }
         return;
     }
 
     if (chimeMode == 2 && localTm.tm_min == 30) {
-        scheduleChime(PendingChimeType::Quarter, 1);
+        scheduleChime(PendingChimeType::Quarter, 2);
         return;
     }
 

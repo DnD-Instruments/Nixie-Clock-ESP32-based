@@ -59,7 +59,9 @@ def bells():
     (SD / 'bells').mkdir(exist_ok=True)
     # Разметка по огибающей: четыре фразы четвертного боя 0,7-10,5 с, затем 12 ударов часового
     # (10,55 ... 25,6 с). Берём последний удар: его хвост ничем не перекрыт.
-    quarter = ['-ss', '0.60', '-t', '9.95', '-i', str(src), '-af', 'afade=t=out:st=9.45:d=0.5,' + LIMIT]
+    # одна фраза четверти — последняя из четырёх (7,75-10,5 с): её хвост не перебит следующей фразой;
+    # часы повторяют её по числу четвертей
+    quarter = ['-ss', '7.70', '-t', '2.80', '-i', str(src), '-af', 'afade=t=out:st=2.35:d=0.45,' + LIMIT]
     strike = ['-ss', '25.50', '-t', '3.00', '-i', str(src), '-af', 'afade=t=out:st=2.40:d=0.6,' + LIMIT]
     ff(quarter + HQ + [str(SD / 'bells' / 'chime_quarter.wav')])
     ff(strike + HQ + [str(SD / 'bells' / 'chime_hourly_bell.wav')])
