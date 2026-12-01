@@ -81,6 +81,10 @@ void chimeSchedulerReset() {
     lastChimeQuarterMarker = -1;
 }
 
+bool chimeSchedulerIsBusy() {
+    return pendingChime.type != PendingChimeType::None && pendingChime.repeatsRemaining > 0;
+}
+
 void chimeSchedulerCancel() {
     if (pendingChime.type != PendingChimeType::None) {
         Console.println("[AUDIO][BELL] Серия боя снята: начался другой звук");
