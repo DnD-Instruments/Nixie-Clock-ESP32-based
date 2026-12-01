@@ -6,6 +6,7 @@
 #include "audio_task.h"
 #include "config.h"
 #include "platform_profile.h"
+#include "alarm_handler.h"
 
 namespace {
 
@@ -80,6 +81,15 @@ void chimeSchedulerReset() {
     lastChimeQuarterMarker = -1;
 }
 
+void chimeSchedulerCancel() {
+    if (pendingChime.type != PendingChimeType::None) {
+        Console.println("[AUDIO][BELL] Серия боя снята: начался другой звук");
+    }
+    pendingChime.type = PendingChimeType::None;
+    pendingChime.repeatsRemaining = 0;
+    pendingChime.thenHourly = 0;
+}
+
 void chimeSchedulerService() {
     if (pendingChime.repeatsRemaining == 0 || pendingChime.type == PendingChimeType::None) {
         return;
@@ -147,6 +157,10 @@ void chimeSchedulerOnTick(const tm& localTm) {
     const bool chimeEnabled = (chimeMode == 1 || chimeMode == 2 || chimeMode == 4);
     const bool chimeWindowActive = isBellActiveBySchedule(localTm);
     if (!chimeEnabled || !chimeWindowActive) {
+        return;
+    }
+    if (alarmIsRinging()) {   // будильник важнее боя
+        Console.println("[AUDIO][BELL] Пропуск: звенит будильник");
         return;
     }
 

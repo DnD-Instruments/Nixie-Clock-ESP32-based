@@ -11,4 +11,10 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo);
 bool disableAlarm(uint8_t alarmNum);
 bool enableAlarm(uint8_t alarmNum);
 void printAlarmStatus();
-uint16_t getMinutesToNextAlarm();  // Опционально
+uint16_t getMinutesToNextAlarm();
+
+// Звонок будильника: минимум минута (короткая мелодия повторяется), снимает серию боя;
+// выключается кнопкой или командой al stop
+void alarmService();          // из loop()
+bool alarmIsRinging();
+void alarmStopRinging();  // Опционально

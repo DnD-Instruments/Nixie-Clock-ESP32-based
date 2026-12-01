@@ -358,6 +358,11 @@ static void onButtonEvent(uint8_t buttonEvent) {
 }
 
 static void onAlarmButtonEvent(uint8_t buttonEvent) {
+    // Звенит будильник — кнопка только выключает его
+    if (alarmIsRinging()) {
+        alarmStopRinging();
+        return;
+    }
     if (displayWakeByUser("кнопка")) return;
     handleDisplayButtonAction(buttonEvent);
 
@@ -529,6 +534,7 @@ void loop() {
         serviceCathodesAntiPoisonProcedure(currentMillis);
     }
     chimeSchedulerService();
+    alarmService();
  
     // === ОБРАБОТКА СЕКУНДНЫХ СОБЫТИЙ ===
     // Работает всегда, чтобы индикация на дисплее оставалась актуальной и в меню.

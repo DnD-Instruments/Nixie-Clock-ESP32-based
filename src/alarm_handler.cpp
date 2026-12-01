@@ -6,6 +6,40 @@
 #include "platform_profile.h"
 #include "audio_task.h"
 
+#include "chime_scheduler.h"
+
+// Состояние звонка
+static bool g_ringing = false;
+static uint32_t g_ringStartMs = 0;
+static uint32_t g_ringLastPlayMs = 0;
+static uint8_t g_ringMelody = 1;
+static uint8_t g_ringAlarm = 1;
+static constexpr uint32_t kRingMinMs = 60000;   // минимальное время звонка
+
+bool alarmIsRinging() { return g_ringing; }
+
+void alarmStopRinging() {
+    if (!g_ringing) return;
+    g_ringing = false;
+    audioStopPlayback();
+    Console.printf("\n[ALARM %u] Выключен\n", static_cast<unsigned>(g_ringAlarm));
+}
+
+void alarmService() {
+    if (!g_ringing) return;
+    const uint32_t now = millis();
+    if (now - g_ringStartMs >= kRingMinMs) {
+        g_ringing = false;   // минута прошла: текущий трек доигрывает, повторов больше нет
+        Console.printf("\n[ALARM %u] Минута звонка прошла\n", static_cast<unsigned>(g_ringAlarm));
+        return;
+    }
+    // короткая мелодия кончилась — запускаем снова (пауза: команда в очереди аудио не сразу «играет»)
+    if (!audioIsPlaying() && now - g_ringLastPlayMs > 1500) {
+        g_ringLastPlayMs = now;
+        (void)audioPlayAlarmMelody(g_ringMelody, g_ringAlarm);
+    }
+}
+
 static bool alarmFeatureEnabled() {
     return platformGetCapabilities().alarm_enabled;
 }
@@ -193,6 +227,11 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
                 if (!audioTaskIsRunning()) {
                     audioTaskStart();
                 }
+                chimeSchedulerCancel();   // будильник важнее боя
+                g_ringing = true;
+                g_ringStartMs = g_ringLastPlayMs = millis();
+                g_ringMelody = melody;
+                g_ringAlarm = num;
                 (void)audioPlayAlarmMelody(melody, num);
             }
         }
