@@ -605,6 +605,14 @@ static void applyVolumeToInterleavedBuffer(int16_t* samples, size_t sampleCount,
     }
 }
 
+// Файл приветствия на карте по настройке: 1..99 — /system/system_N, 101..199 — мелодия будильника N-100
+static bool resolveGreetingSdPath(char* out, size_t outSize) {
+    const uint8_t g = config.startup_melody;
+    if (g >= 1 && g <= 99) return findSdWavByNumber("/system", g, out, outSize);
+    if (g >= 101 && g <= 199) return findSdWavByNumber("/alarms", static_cast<uint8_t>(g - 100), out, outSize);
+    return false;
+}
+
 static void playStartupGreetingIfAvailable(ToneState& tone, WavStreamState& wav) {
     if (!platformGetCapabilities().sound_enabled) {
         return;
@@ -620,10 +628,9 @@ static void playStartupGreetingIfAvailable(ToneState& tone, WavStreamState& wav)
         {0}
     };
 
-    // Выбранная мелодия /system/system_N; если её нет — стандартное приветствие
+    // Выбранный звук: системный /system/system_N или мелодия будильника; нет файла — стандартное
     char numbered[96] = {0};
-    if (config.startup_melody >= 1 && config.startup_melody <= 99 && ensureSdMounted(true) &&
-        findSdWavByNumber("/system", config.startup_melody, numbered, sizeof(numbered))) {
+    if (ensureSdMounted(true) && resolveGreetingSdPath(numbered, sizeof(numbered))) {
         cmd.type = AudioCommandType::PlaySdFile;
         strlcpy(cmd.path, numbered, sizeof(cmd.path));
         applyCommand(cmd, tone, wav);
@@ -1271,12 +1278,13 @@ AudioStartStatus audioPlayFromSdTest() {
     return xQueueSend(g_audioQueue, &cmd, 0) == pdTRUE ? AudioStartStatus::Queued : AudioStartStatus::ErrorQueueUnavailable;
 }
 
+
 // Прослушать приветствие, выбранное в настройках (или стандартное)
 bool audioPlayGreeting() {
     if (g_audioQueue == nullptr || config.startup_melody == 0) return false;
     AudioCommand cmd = {AudioCommandType::PlaySdFile, AudioVolumeProfile::Notification, 100, 0, 0, 0, {0}};
     char path[96] = {0};
-    if (config.startup_melody <= 99 && ensureSdMounted() && findSdWavByNumber("/system", config.startup_melody, path, sizeof(path))) {
+    if (ensureSdMounted() && resolveGreetingSdPath(path, sizeof(path))) {
         strlcpy(cmd.path, path, sizeof(cmd.path));
     } else if (ensureSdMounted() && SD.exists(SD_STARTUP_GREETING_WAV)) {
         strlcpy(cmd.path, SD_STARTUP_GREETING_WAV, sizeof(cmd.path));

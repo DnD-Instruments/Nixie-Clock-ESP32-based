@@ -177,7 +177,7 @@ struct Config {
     uint8_t chime_active_end_hour_2;
     uint8_t time_12h;               // 1 — время на лампах в 12-часовом формате (добавлено в конец)
     uint8_t alarm2_volume;          // Громкость будильника 2, 0..100 (будильник 1 — alarm_volume)
-    uint8_t startup_melody;         // Приветствие: 0 — нет, 1..99 — /system/system_N, 255 — стандартное
+    uint8_t startup_melody;         // Приветствие: 0 — нет, 1..99 — /system/system_N, 101..199 — мелодия будильника N-100, 255 — стандартное
     uint8_t light_sensor_module;    // 1 — датчик света установлен (I2C); 0 — нет, автояркость недоступна
     uint8_t sound_cfg_rev;          // 2 — поля alarm2_volume/startup_melody заполнены (могли лечь в бывший хвост-выравнивание)
 };

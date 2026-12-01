@@ -152,9 +152,13 @@ void handleCommand(String command) {
             Console.println(audioPlayGreeting() ? "Приветствие: воспроизведение" : "ERR приветствие выключено");
             return;
         }
-        const long n = arg.equals("std") ? 255 : (arg.length() ? arg.toInt() : -1);
-        if (!(n == 255 || (n >= 0 && n <= 99)) || (n == 0 && !arg.equals("0"))) {
-            Console.println("ERR greet: 0 | std | 1..99 | play");
+        // greet a N — мелодия будильника N в роли приветствия (хранится как 100+N)
+        long n = -1;
+        if (arg.equals("std")) n = 255;
+        else if (arg.startsWith("a ")) { const long a = arg.substring(2).toInt(); if (a >= 1 && a <= 99) n = 100 + a; }
+        else if (arg.length()) { n = arg.toInt(); if ((n == 0 && !arg.equals("0")) || n > 99) n = -1; }
+        if (!(n == 255 || (n >= 0 && n <= 99) || (n >= 101 && n <= 199))) {
+            Console.println("ERR greet: 0 | std | N (системный) | a N (мелодия будильника) | play");
             return;
         }
         config.startup_melody = static_cast<uint8_t>(n);
@@ -162,7 +166,8 @@ void handleCommand(String command) {
         saveConfig();
         if (n == 0) Console.println("Приветствие: нет");
         else if (n == 255) Console.println("Приветствие: стандартное");
-        else Console.printf("Приветствие: мелодия %ld (/system)\n", n);
+        else if (n > 100) Console.printf("Приветствие: мелодия будильника %ld\n", n - 100);
+        else Console.printf("Приветствие: системный звук %ld\n", n);
         return;
     }
     if (lowerCommand.equals("al stop")) {

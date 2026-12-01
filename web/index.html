@@ -193,6 +193,7 @@
   .halves .track .h { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
   /* полдень один на обе половины: «12» по центру между шкалами */
   .halves { position: relative; }
+  .melsel { width: auto; max-width: 60%; }
   /* серийный номер: подпись сверху, длинное поле и кнопка в одну строку */
   .pinlbl { color: var(--muted); margin: 10px 0 6px; }
   .pinrow { display: flex; gap: 8px; align-items: center; }
@@ -318,7 +319,7 @@
         <label class="toggle"><input type="checkbox" id="a1on" onchange="cmd('alarms','al 1 '+(this.checked?'on':'off'))"><b></b></label></div>
       <div class="row"><span>Режим</span><select id="a1mode" style="width:auto" onchange="cmd('alarms','a1m '+this.value)">
         <option value="daily">Ежедневно</option><option value="once">Один раз</option></select></div>
-      <div class="row"><span>Мелодия №</span><input type="number" id="a1mel" min="1" max="99" style="width:90px" onchange="cmd('alarms','a1s '+this.value)"></div>
+      <div class="row"><span>Мелодия</span><select id="a1mel" class="melsel" onchange="cmd('alarms','a1s '+this.value)"></select></div>
       <div class="row"><span>Громкость</span><b id="vA1">—</b></div><input type="range" id="sA1" class="snd" oninput="vA1.textContent=this.value+'%';liveCmd('','alv 1 '+this.value)">
       <div class="btns"><button onclick="cmd('','al play '+a1mel.value)">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
@@ -328,7 +329,7 @@
         <label class="toggle"><input type="checkbox" id="a2on" onchange="cmd('alarms','al 2 '+(this.checked?'on':'off'))"><b></b></label></div>
       <div class="days" id="a2days"></div>
       <div class="mini"><button onclick="cmd('alarms','a2l workdays')">Будни</button><button onclick="cmd('alarms','a2l weekends')">Выходные</button><button onclick="cmd('alarms','a2l all')">Все дни</button></div>
-      <div class="row"><span>Мелодия №</span><input type="number" id="a2mel" min="1" max="99" style="width:90px" onchange="cmd('alarms','a2s '+this.value)"></div>
+      <div class="row"><span>Мелодия</span><select id="a2mel" class="melsel" onchange="cmd('alarms','a2s '+this.value)"></select></div>
       <div class="row"><span>Громкость</span><b id="vA2">—</b></div><input type="range" id="sA2" class="snd" oninput="vA2.textContent=this.value+'%';liveCmd('','alv 2 '+this.value)">
       <div class="btns"><button onclick="cmd('','al play '+a2mel.value + ' 2')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
@@ -340,8 +341,8 @@
     <div class="card snd" data-need="audio">
       <div class="row"><span>Громкость уведомлений</span><b id="vNot">—</b></div><input type="range" id="sNot" oninput="vNot.textContent=this.value+'%';liveCmd('display','snv '+this.value)">
       <div class="row"><span>Приветствие при включении</span>
-        <span><select id="greetSel" style="width:auto" onchange="greetSet()"><option value="0">нет</option><option value="255">стандартное</option><option value="n">мелодия №</option></select>
-        <input type="number" id="greetN" min="1" max="99" style="width:70px" onchange="greetSet()"></span></div>
+        <select id="greetSel" class="melsel" onchange="greetSet()"></select></div>
+      <div class="hint" id="greetHint"></div>
       <div class="hint">Мелодии приветствия — файлы <code>/system/system_N…wav</code> на карте; если файла нет, играет стандартное.</div>
       <div class="btns"><button onclick="cmd('','greet play')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
@@ -555,9 +556,38 @@ async function cmd(menu, c) {
 // Громкость «на лету»: пока тянут ползунок, шлём не чаще раза в 150 мс, без всплывающих сообщений
 const liveCmd = (() => { let t = 0, last = null; return (menu, c) => { last = [menu, c]; if (t) return;
   t = setTimeout(async () => { t = 0; const [m, x] = last; try { await api('/api/cmd', {menu: m, cmd: x}); } catch (_) {} }, 150); }; })();
+// Мелодии с карты: список берём из /api/sd/list (обновляется при открытии вкладок и после загрузки)
+let sdMel = null;
+async function sdMelLoad() {
+  try {
+    const r = await api('/api/sd/list'); if (!r.ok) { sdMel = {alarm: [], sys: [], noCard: true}; if (S) render(); return; }
+    const pick = pre => r.files.filter(f => f.path.startsWith(pre)).map(f => {
+      const rest = f.path.slice(pre.length), n = parseInt(rest);
+      return {n, name: rest.replace(/^\d+_*/, '').replace(/\.wav$/i, '').replace(/_/g, ' ').slice(0, 34)};
+    }).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
+    sdMel = {alarm: pick('/alarms/alarm_'), sys: pick('/system/system_')};
+  } catch (e) {}
+  if (S) render();
+}
+// Список вариантов; текущее значение показываем, даже если файла уже нет
+function melFill(sel, cur, kind) {
+  if (document.activeElement === sel || !sdMel) return;
+  const o = [];
+  if (kind === 'greet') {
+    o.push([0, 'нет'], [255, 'стандартное']);
+    sdMel.sys.forEach(m => o.push([m.n, 'Системный ' + m.n + ' · ' + m.name]));
+    sdMel.alarm.forEach(m => o.push([100 + m.n, 'Будильник ' + m.n + ' · ' + m.name]));
+  } else {
+    sdMel.alarm.forEach(m => o.push([m.n, m.n + ' · ' + m.name]));
+  }
+  if (!o.some(x => x[0] === cur)) o.push([cur, (kind === 'greet' ? (cur > 100 ? 'Будильник ' + (cur - 100) : 'Системный ' + cur) : cur) + ' · нет файла']);
+  const html = o.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('');
+  if (sel._html !== html) { sel.innerHTML = html; sel._html = html; }
+  sel.value = cur;
+}
 function greetSet() {
-  const v = $('greetSel').value; $('greetN').hidden = v !== 'n';
-  const n = v === 'n' ? Math.max(1, Math.min(99, +$('greetN').value || 1)) : v === '255' ? 'std' : 0;
+  const v = +$('greetSel').value;
+  const n = v === 255 ? 'std' : v > 100 ? 'a ' + (v - 100) : v;
   cmd('', 'greet ' + n);
 }
 async function login(e) {
@@ -609,8 +639,9 @@ function render() {
   $('netNow').textContent = s.net.connected ? s.net.ssid + ', ' + s.net.rssi + ' dBm, ' + s.net.host + '.local' : 'нет подключения';
   ['ntp1', 'ntp2', 'ntp3'].forEach((id, i) => setIf(id, s.net.ntp[i]));
   // будильники
-  setIf('a1t', hm(a[0])); $('a1on').checked = a[0].on; setIf('a1mode', a[0].once ? 'once' : 'daily'); setIf('a1mel', a[0].melody);
-  setIf('a2t', hm(a[1])); $('a2on').checked = a[1].on; setIf('a2mel', a[1].melody);
+  setIf('a1t', hm(a[0])); $('a1on').checked = a[0].on; setIf('a1mode', a[0].once ? 'once' : 'daily');
+  setIf('a2t', hm(a[1])); $('a2on').checked = a[1].on;
+  melFill($('a1mel'), a[0].melody, 'alarm'); melFill($('a2mel'), a[1].melody, 'alarm');
   renderDays(a[1].days);
   // звук и дисплей
   // модули изделия: чего нет в конфигурации — неактивно (страница одна на все исполнения)
@@ -634,10 +665,14 @@ function render() {
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
-  if (document.activeElement !== $('greetSel') && document.activeElement !== $('greetN')) {
-    const g = s.sound.greet;
-    $('greetSel').value = g === 0 ? '0' : g === 255 ? '255' : 'n';
-    $('greetN').hidden = !(g > 0 && g < 100); if (g > 0 && g < 100) $('greetN').value = g;
+  melFill($('greetSel'), s.sound.greet, 'greet');
+  // Откуда возьмётся звук: карта, если там есть выбранный файл; иначе — стандартное из памяти часов
+  if (sdMel) {
+    const g = s.sound.greet, has = g > 100 ? sdMel.alarm.some(m => m.n === g - 100) : sdMel.sys.some(m => m.n === g);
+    $('greetHint').textContent = g === 0 ? '' :
+      sdMel.noCard ? 'Карта не найдена — звучит стандартное приветствие из памяти часов.' :
+      g === 255 ? 'Стандартное приветствие из памяти часов.' :
+      has ? 'Звучит файл с карты.' : 'Файла с этим номером на карте нет — звучит стандартное приветствие из памяти часов.';
   }
   $('brMin').textContent = s.display.brMin; $('brMax').textContent = s.display.brMax;
   $('bcTxt').textContent = s.display.autoBright ? 'включена' : 'выключена';
@@ -900,7 +935,7 @@ async function fmUpload() {
   const x = new XMLHttpRequest(), fd = new FormData(); fd.append('f', wav, 'sound.wav');
   fwProg.hidden = false; fwProg.value = 0; fwMsg.textContent = 'Загрузка ' + Math.round(wav.size / 1024) + ' КБ…';
   x.upload.onprogress = e => { if (e.lengthComputable) fwProg.value = e.loaded * 100 / e.total; };
-  x.onload = () => { try { const r = JSON.parse(x.responseText); fwMsg.textContent = r.out; toast(r.out, !r.ok); fmList(); }
+  x.onload = () => { try { const r = JSON.parse(x.responseText); fwMsg.textContent = r.out; toast(r.out, !r.ok); fmList(); sdMelLoad(); }
                      catch (e) { fwMsg.textContent = 'Ошибка: ' + x.status; } };
   x.onerror = () => { fwMsg.textContent = 'Связь прервана'; };
   x.open('POST', '/api/sd/upload?path=' + encodeURIComponent(path) + (t === 'alarm' || t === 'greet' ? '&num=' + n : ''));
@@ -937,6 +972,7 @@ const show = id => {
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
   window.scrollTo(0, 0);
   if (id === 'files') fmList();
+  if (id === 'alarms' || id === 'display') sdMelLoad();
 };
 document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.getAttribute('href').slice(1)); }));
 
