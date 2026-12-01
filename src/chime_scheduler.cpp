@@ -96,7 +96,10 @@ void chimeSchedulerService() {
         audioTaskStart();
     }
 
-    if (audioIsPlaying()) {
+    // Команда ещё в очереди аудио — флаг «играет» поднимется не сразу: ждём паузу между ударами,
+    // иначе две фразы стартуют разом и одна глушит другую
+    static uint32_t lastStartMs = 0;
+    if (audioIsPlaying() || millis() - lastStartMs < 500) {
         return;
     }
 
@@ -108,6 +111,7 @@ void chimeSchedulerService() {
     }
 
     if (started) {
+        lastStartMs = millis();
         if (pendingChime.repeatsRemaining > 0) {
             pendingChime.repeatsRemaining--;
         }
@@ -174,6 +178,18 @@ void chimeSchedulerOnTick(const tm& localTm) {
             scheduleChime(PendingChimeType::Quarter, 3);
         }
     }
+}
+
+uint8_t chimeSchedulerPreviewNextHour(const tm& localTm) {
+    // Как на ближайшей отметке :00 — без проверки окна активности (это прослушивание)
+    uint8_t hour12 = static_cast<uint8_t>((localTm.tm_hour + 1) % 12);
+    if (hour12 == 0) hour12 = 12;
+    if (config.chimes_per_hour == 2 || config.chimes_per_hour == 4) {
+        scheduleChime(PendingChimeType::Quarter, 4, hour12);
+    } else {
+        scheduleChime(PendingChimeType::Hourly, hour12);
+    }
+    return hour12;
 }
 
 bool bellSchedulerIsEnabled() {
