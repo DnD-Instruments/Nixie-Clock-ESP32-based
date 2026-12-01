@@ -8,6 +8,7 @@
 #include "alarm_handler.h"
 #include "audio_task.h"
 #include "chime_scheduler.h"
+#include "light_sensor.h"
 #include "ota_manager.h"
 #include "display/display_manager.h"
 #include "display/nixie_6_spi.h"
@@ -436,6 +437,7 @@ void setup() {
     displayManager.begin();
     initNTPClient();
     checkTimeSource(); 
+    lightSensorInit();   // VEML7700 на той же шине I2C; нет — работаем без него
     printDS3231Temperature();
     printESP32Temperature();
 
@@ -549,6 +551,7 @@ void loop() {
         serviceCathodesAntiPoisonProcedure(currentMillis);
     }
     chimeSchedulerService();
+    lightSensorService();
     alarmService();
  
     // === ОБРАБОТКА СЕКУНДНЫХ СОБЫТИЙ ===

@@ -24,6 +24,7 @@
 #include <Update.h>
 #include <SD.h>
 #include "audio_task.h"
+#include "light_sensor.h"
 
 namespace {
 
@@ -292,6 +293,11 @@ void handleState() {
     dev["audioMod"] = config.audio_module_enabled;
     dev["irMod"] = config.ir_sensor_enabled;
     dev["lightMod"] = config.light_sensor_module != 0;
+    dev["lightOk"] = lightSensorPresent();   // датчик найден и отвечает
+    {
+        float lux = 0;
+        if (lightSensorLux(lux)) dev["lux"] = lux;
+    }
     dev["ui"] = static_cast<int>(config.ui_control_mode);
     doc["serviceLocked"] = config.service_password[0] != '\0';
     doc["serviceOpen"] = serviceOpen();

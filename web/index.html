@@ -396,6 +396,7 @@
     <button class="linkbtn" onclick="show('display')">← Звук и дисплей</button>
     <h2>Датчик света</h2>
     <div class="card">
+      <div class="row"><span>Освещённость сейчас</span><b id="luxNow">—</b></div>
       <div class="row"><span>Автояркость</span><b id="bcTxt">—</b></div>
       <div class="row"><span>Порог «темно» (мин.)</span><b id="brMin">—</b></div>
       <div class="row"><span>Порог «светло» (макс.)</span><b id="brMax">—</b></div>
@@ -685,7 +686,9 @@ function render() {
   renderDays(a[1].days);
   // звук и дисплей
   // модули изделия: чего нет в конфигурации — неактивно (страница одна на все исполнения)
-  const have = {audio: s.sound.enabled, light: !!s.device.lightMod, ir: !!s.device.irMod};
+  const have = {audio: s.sound.enabled, light: !!s.device.lightMod && !!s.device.lightOk, ir: !!s.device.irMod};
+  $('luxNow').textContent = !s.device.lightMod ? 'датчик не установлен' : !s.device.lightOk ? 'датчик не отвечает' :
+    s.device.lux === undefined ? 'измеряю…' : (s.device.lux < 10 ? s.device.lux.toFixed(1) : Math.round(s.device.lux)) + ' лк';
   document.querySelectorAll('[data-need]').forEach(el => el.classList.toggle('na', !have[el.dataset.need]));
   [...$('fmTarget').options].forEach(o => { if (o.value !== 'fw') o.disabled = !have.audio; });
   if (!have.audio && $('fmTarget').value !== 'fw') { $('fmTarget').value = 'fw'; fmUi(); }
