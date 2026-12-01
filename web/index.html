@@ -190,6 +190,11 @@
   .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .halves .track { padding: 14px 9px; }
   .halves .track .h { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  /* полдень один на обе половины: «12» по центру между шкалами */
+  .halves { position: relative; }
+  .halves .noon { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 11px; color: var(--glow-hi); line-height: 1.2; }
+  .sleeprow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+  .sleeprow span { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -330,6 +335,7 @@
     <h2>Активность дисплея</h2>
     <div class="card">
       <div class="hint" style="margin-top:0">Время активного состояния дисплея (свечения ламп). Имеется возможность настроить 2 интервала в день для будних дней и 2 интервала в день для выходных.</div>
+      <div class="sleeprow"><span id="sleepTxt">—</span><button id="sleepBtn" style="width:auto">—</button></div>
       <div class="sched" id="schW"></div>
       <div class="sched" id="schH"></div>
       <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
@@ -549,6 +555,13 @@ function render() {
   setIf('sNot', s.sound.notify); $('vNot').textContent = s.sound.notify + '%';
   setIf('bph', s.sound.bph);
   schedBell($('schB'), [s.sound.bellFrom, s.sound.bellTo, s.sound.bellFrom2 || 0, s.sound.bellTo2 || 0]);
+  // сон ламп: по расписанию / разбужены пользователем до следующего интервала
+  const d_ = s.display, sb = $('sleepBtn');
+  $('sleepTxt').textContent = d_.schedOn ? 'Сейчас лампы горят по расписанию' :
+    d_.userWake ? 'Лампы включены вручную до следующего интервала' : 'Сейчас лампы погашены по расписанию';
+  sb.style.display = d_.schedOn ? 'none' : '';
+  sb.textContent = d_.userWake ? 'Погасить' : 'Включить';
+  sb.onclick = () => cmd('', d_.userWake ? 'disp sched' : 'disp wake');
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
@@ -624,14 +637,14 @@ async function runConsole(e) {
 // 18–23 — с 18:00 до 22:59. Ручки вместе — интервал выключен.
 const inIvl = (h, a, b) => a === b ? false : a < b ? (h >= a && h < b) : (h >= a || h < b);
 const ivlTxt = (a, b) => a === b ? 'выкл' : pad(a) + '–' + pad(b);
-function rangeTrack(el, v, lo, hi, wrap, onCommit, onMove) {
+function rangeTrack(el, v, lo, hi, wrap, onCommit, onMove, labels) {
   // v: [начало, конец] в часах; шкала от lo до hi; wrap — можно через полночь (начало > конца)
   if (el._drag) return;                 // пользователь тянет — не перерисовываем из опроса
   el._v = v.slice();
   const n = hi - lo, ticks = n === 24 ? [0, 6, 12, 18, 24] : [lo, lo + 6, hi];
   el.innerHTML = '<div class="track"><div class="bar" style="grid-template-columns:repeat(' + n + ',1fr)">' +
     '<i></i>'.repeat(n) + '</div><div class="h"></div><div class="h"></div></div>' +
-    '<div class="scale">' + ticks.map(t => '<span>' + pad(t) + '</span>').join('') + '</div>';
+    '<div class="scale">' + (labels || ticks.map(pad)).map(t => t ? '<span>' + t + '</span>' : '<span style="visibility:hidden">12</span>').join('') + '</div>';
   const track = el.querySelector('.track'), cells = [...el.querySelectorAll('.bar i')], hs = [...el.querySelectorAll('.h')];
   const pad_ = parseFloat(getComputedStyle(track).paddingLeft) || 11;
   const draw = () => {
@@ -680,7 +693,7 @@ function schedHalves(el, title, v, onSend) {
   if (!el._built) {
     el.innerHTML = '<div class="schedtxt"><b>' + title + '</b><span></span></div><div class="halves">' +
       '<div><div class="ivlname">до полудня</div><div class="am"></div></div>' +
-      '<div><div class="ivlname">после полудня</div><div class="pm"></div></div></div>';
+      '<div><div class="ivlname">после полудня</div><div class="pm"></div></div><span class="noon">12</span></div>';
     el._built = true;
   }
   const am = el.querySelector('.am'), pm = el.querySelector('.pm');
@@ -690,9 +703,9 @@ function schedHalves(el, title, v, onSend) {
   el._cur = [...part(0, 12, 0), ...part(12, 24, 12)];
   const label = () => { const c = el._cur; el.querySelector('.schedtxt span').textContent = ivlTxt(c[0], c[1]) + ', ' + ivlTxt(c[2], c[3]); };
   rangeTrack(am, [el._cur[0], el._cur[1]], 0, 12, false, x => { el._cur[0] = x[0]; el._cur[1] = x[1]; onSend(el._cur); },
-             x => { el._cur[0] = x[0]; el._cur[1] = x[1]; label(); });
+             x => { el._cur[0] = x[0]; el._cur[1] = x[1]; label(); }, ['00', '06', '']);
   rangeTrack(pm, [el._cur[2], el._cur[3]], 12, 24, false, x => { el._cur[2] = x[0]; el._cur[3] = x[1]; onSend(el._cur); },
-             x => { el._cur[2] = x[0]; el._cur[3] = x[1]; label(); });
+             x => { el._cur[2] = x[0]; el._cur[3] = x[1]; label(); }, ['', '18', '24']);
   label();
 }
 // Команды — те же, что в терминале: daw/dah «до-полудня после-полудня», bta с двумя интервалами

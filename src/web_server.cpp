@@ -156,6 +156,12 @@ void handleState() {
 
     JsonObject dsp = doc["display"].to<JsonObject>();
     dsp["fx"] = config.soft_transition_ms;
+    {
+        bool schedOn = true, userWake = false;
+        displaySleepState(schedOn, userWake);
+        dsp["schedOn"] = schedOn;    // по расписанию лампы сейчас горят
+        dsp["userWake"] = userWake;  // разбужены пользователем до следующего интервала
+    }
     dsp["autoBright"] = config.brightness_control_enabled;
     dsp["brMax"] = config.brightness_sensor_max;
     dsp["brMin"] = config.brightness_sensor_min;

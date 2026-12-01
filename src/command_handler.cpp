@@ -144,6 +144,15 @@ void handleCommand(String command) {
         Console.printf("[DISP][FX] Мягкая смена цифр: %ld мс\n", ms);
         return;
     }
+    // Сон дисплея: disp wake — включить лампы до следующего интервала, disp sched — снова по расписанию
+    if (lowerCommand.equals("disp wake")) {
+        if (!displayWakeByUser("команда")) Console.println("[DISP] Лампы и так включены");
+        return;
+    }
+    if (lowerCommand.equals("disp sched")) {
+        displayReturnToSchedule();
+        return;
+    }
     // OTA открыта постоянно, пока есть сеть; ota off — выключить (до ota on)
     if (lowerCommand.startsWith("ota on")) {
         otaSetAuto(true);

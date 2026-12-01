@@ -137,16 +137,38 @@ static void stopCathodesAntiPoisonProcedure(const char* reason = nullptr) {
     }
 }
 
-static void triggerDisplaySleepOverrideIfNeeded() {
-    const time_t utcNow = getCurrentUTCTime();
-    const time_t localNow = utcToLocal(utcNow);
+static tm currentLocalTm() {
+    const time_t localNow = utcToLocal(getCurrentUTCTime());
     tm localTm{};
     gmtime_r(&localNow, &localTm);
+    return localTm;
+}
 
-    if (!displayManager.isSleepOverrideActive() && !displayManager.isDisplayActiveBySchedule(localTm)) {
-        displayManager.triggerSleepOverrideIfNeeded(localTm);
-        Console.print("\n[DISP] Ручная активация: выход из текущего цикла гашения");
+// Действие пользователя будит погашенные лампы до начала следующего интервала активности
+// (пропуск текущего интервала сна). Возвращает true, если лампы были погашены.
+bool displayWakeByUser(const char* source) {
+    const tm localTm = currentLocalTm();
+    if (displayManager.isSleepOverrideActive() || displayManager.isDisplayActiveBySchedule(localTm)) {
+        return false;
     }
+    displayManager.triggerSleepOverrideIfNeeded(localTm);
+    Console.printf("\n[DISP] Лампы включены (%s) до следующего интервала активности\n", source);
+    return true;
+}
+
+void displayReturnToSchedule() {
+    if (displayManager.isSleepOverrideActive()) {
+        displayManager.clearSleepOverride();
+        Console.println("\n[DISP] Ручное включение снято: гашение по расписанию");
+    } else {
+        Console.println("\n[DISP] Дисплей и так работает по расписанию");
+    }
+}
+
+void displaySleepState(bool& scheduleActive, bool& userWake) {
+    const tm localTm = currentLocalTm();
+    scheduleActive = displayManager.isDisplayActiveBySchedule(localTm);
+    userWake = displayManager.isSleepOverrideActive();
 }
 
 static void printRuntimeStateSnapshot() {
@@ -311,12 +333,13 @@ static void handleDisplayButtonAction(uint8_t buttonEvent) {
 }
 
 static void onButtonEvent(uint8_t buttonEvent) {
-    triggerDisplaySleepOverrideIfNeeded();
+    // Нажатие на погашенных лампах только будит их (действие не выполняется)
+    if (displayWakeByUser("кнопка")) return;
     handleDisplayButtonAction(buttonEvent);
 }
 
 static void onAlarmButtonEvent(uint8_t buttonEvent) {
-    triggerDisplaySleepOverrideIfNeeded();
+    if (displayWakeByUser("кнопка")) return;
     handleDisplayButtonAction(buttonEvent);
 
     switch (buttonEvent) {
@@ -337,7 +360,7 @@ static void onAlarmButtonEvent(uint8_t buttonEvent) {
 static void onEncoderEvent(int32_t delta, int32_t position) {
     (void)position;
 
-    triggerDisplaySleepOverrideIfNeeded();
+    if (displayWakeByUser("энкодер")) return;
 
     const PlatformCapabilities& caps = platformGetCapabilities();
     if (!caps.controls_enabled || !caps.encoder_enabled) {
@@ -567,6 +590,7 @@ static void handlePowerFailExitScenario() {
         stopCathodesAntiPoisonProcedure("power fail");
     }
     displayManager.stopAnimations();
+    displayManager.setBlanked(true);
     setDisplayOutputEnabled(false);
 
     // 2) Отключаем SQW-выход DS3231 для минимизации разряда батареи
@@ -694,6 +718,8 @@ void processSecondTick() {
         prevDisplayShouldBeEnabled = displayShouldBeEnabled;
     }
 
+    // Сон: сначала пустой кадр, потом OE (одного OE мало — см. Nixie6SpiDriver::setBlanked)
+    displayManager.setBlanked(!displayShouldBeEnabled);
     if (isDisplayOutputEnabled() != displayShouldBeEnabled) {
         setDisplayOutputEnabled(displayShouldBeEnabled);
     }
