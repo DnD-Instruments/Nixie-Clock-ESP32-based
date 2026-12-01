@@ -19,3 +19,4 @@
 | 2026-12-01 | 1.7.3-beta | 1.4 | 801_0.1 | Sound rework (live volume, per-alarm volume, greeting by number, bell sound), web file manager, instant wake by button, Wi-Fi/files as Device subpages; contract 1.4 |
 | 2026-12-01 | 1.7.4-beta | 1.5 | 801_0.1 | Module-aware web (sound/light blocks inactive without the module), light sensor module flag; contract 1.5 |
 | 2026-12-01 | 1.8.0-beta | 1.6 | 801_0.1 | One-time identity/PIN entry from web, classic chime logic, 44.1 kHz sound and file uploads, volume ceiling, counters reset cable-only; contract 1.6 |
+| 2026-12-01 | 1.8.1-beta | 1.6 | 801_0.1 | Audio priorities (new sound cancels chime series, alarm over chime), alarm rings at least one minute, PIN-based identity |
