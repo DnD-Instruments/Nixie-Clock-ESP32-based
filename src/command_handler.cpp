@@ -107,6 +107,7 @@ void handleCommand(String command) {
         const int sp = rest.indexOf(' ');
         const int n = (sp < 0 ? rest : rest.substring(0, sp)).toInt();
         const int who = sp < 0 ? 1 : rest.substring(sp + 1).toInt();
+        chimeSchedulerCancel();   // играет то, что запустили позже
         if (n >= 1 && n <= 99 && audioPlayAlarmMelody(static_cast<uint8_t>(n), who == 2 ? 2 : 1)) {
             Console.printf("Мелодия %d\n", n);
         } else {
@@ -147,6 +148,7 @@ void handleCommand(String command) {
         String arg = lowerCommand.substring(5);
         arg.trim();
         if (arg.equals("play")) {
+            chimeSchedulerCancel();
             Console.println(audioPlayGreeting() ? "Приветствие: воспроизведение" : "ERR приветствие выключено");
             return;
         }
@@ -164,6 +166,8 @@ void handleCommand(String command) {
         return;
     }
     if (lowerCommand.equals("al stop")) {
+        alarmStopRinging();
+        chimeSchedulerCancel();
         audioStopPlayback();
         Console.println("Воспроизведение остановлено");
         return;

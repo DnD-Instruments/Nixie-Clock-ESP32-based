@@ -11,6 +11,9 @@ void chimeSchedulerService();
 // Сброс внутреннего состояния планировщика.
 void chimeSchedulerReset();
 
+// Снять недоигранную серию боя (новый звук от пользователя или будильник важнее)
+void chimeSchedulerCancel();
+
 // «Прослушать»: бой наступающего часа по текущему режиму (четверти + удары). Возвращает часы (1..12) или 0.
 uint8_t chimeSchedulerPreviewNextHour(const tm& localTm);
 
