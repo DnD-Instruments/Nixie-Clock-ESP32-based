@@ -5,3 +5,4 @@
 
 void webInit();
 void webProcess();   // из loop()
+void webRequestRestart(uint32_t delayMs);   // перезагрузка после отправки ответа веба

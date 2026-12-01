@@ -270,6 +270,7 @@ void handleState() {
     dev["pin"] = id.unit_serial;
     dev["profile"] = b ? b->profile : "";
     dev["identity"] = identityStateName(identityState());
+    dev["provisioned"] = identityState() != IDENTITY_UNPROVISIONED;   // записана ли (однократный ввод из веба)
     dev["fw"] = FW_VERSION_STR;
     dev["build"] = FW_VERSION_FULL;
     snprintf(buf, sizeof(buf), "%u.%u", (CFG_CONTRACT_VERSION >> 8) & 0xFF, CFG_CONTRACT_VERSION & 0xFF);
@@ -386,6 +387,10 @@ void handleScan() {
 }
 
 }  // namespace
+
+void webRequestRestart(uint32_t delayMs) {
+    g_restartAt = millis() + delayMs;
+}
 
 void webInit() {
     const char* headers[] = {"Cookie"};
