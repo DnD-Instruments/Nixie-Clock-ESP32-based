@@ -422,6 +422,20 @@ Nixie6Frame Nixie6SpiDriver::currentFrame() const {
     }
 }
 
+void Nixie6SpiDriver::setBlanked(bool blanked) {
+    ScopedNixieDriverLock lock;
+    if (!lock.locked()) {
+        return;
+    }
+
+    if (blanked_ == blanked) {
+        return;
+    }
+    blanked_ = blanked;
+    transitionActive_ = false;
+    pushFrame();
+}
+
 uint32_t Nixie6SpiDriver::packedFrame() const {
     ScopedNixieDriverLock lock;
     if (!lock.locked()) {
@@ -452,6 +466,13 @@ void Nixie6SpiDriver::pushFrame() {
     if (transitionActive_ && (millis() - transitionStartMs_) >= transitionDurationMs_) {
         transitionActive_ = false;
     }
+    if (blanked_) {
+        Nixie6Frame off;
+        off.startFlags = 0;
+        for (uint8_t i = 0; i < 6; ++i) off.nibbles[i] = 0x0F;  // 0x0F — цифра погашена
+        shiftOut32(off.pack());
+        return;
+    }
     const Nixie6Frame out = frameForOutputNow(millis());
     shiftOut32(out.pack());
 }
@@ -462,7 +483,7 @@ void Nixie6SpiDriver::serviceTransition(uint32_t nowMs) {
         return;
     }
 
-    if (!transitionActive_) {
+    if (!transitionActive_ || blanked_) {
         return;
     }
     if ((nowMs - transitionStartMs_) >= transitionDurationMs_) {

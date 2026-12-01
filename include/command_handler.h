@@ -4,6 +4,12 @@
 
 // Только обработка базовых команд, меню отдельно
 void handleCommand(String command);
+
+// Сон дисплея (main.cpp). Гашение идёт по интервалам расписания; действие пользователя
+// (кнопка, энкодер, веб, disp wake) будит лампы до начала следующего интервала активности.
+bool displayWakeByUser(const char* source);   // true — лампы были погашены и разбужены
+void displayReturnToSchedule();               // снова гасить по расписанию
+void displaySleepState(bool& scheduleActive, bool& userWake);
 void printHelp();
 void printSystemInfo();
 void printSettings();

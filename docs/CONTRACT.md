@@ -1,6 +1,6 @@
-# Контракт обмена — версия 1.1
+# Контракт обмена — версия 1.2
 
-Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.1`, регистр `0x0101`).
+Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.2`, регистр `0x0102`).
 Правила версий и совместимости — стандарт `{ standarts }`, VERSIONING §9, §9.1 (C1–C6).
 
 ## Транспорт
@@ -40,5 +40,6 @@ VER contract=1.0 fw=1.0.0-a build=1.0.0-alpha+20261130.g1a2b3c4 product=801 hw=0
 
 | Версия | Изменение |
 | --- | --- |
+| 1.2 | Добавлено (совместимо): команды `sd`, `disp wake`, `disp sched`; `bta HH-HH [HH2-HH2]` — второй интервал боя; `daw`/`dah` принимают «до полудня» и «после полудня» (`0-12 12-24`); в `/api/state` поля `sound.bellFrom2/bellTo2`, `display.schedOn/userWake` |
 | 1.1 | Добавлено: HTTP API (`/api/state`, `/api/cmd`, `/api/wifi/scan`, `/api/update`, вход); команды `tz set/presets/offset`, `log`, `log err`, `log clear`, `net`, `ap on`, `disp fx`, `svc …`, `al play/stop`, `wifi "SSID" пароль`; `bph hour/half/quarter/off`. Удалены команды BLE (`bon`, `boff`, `bdbg`) — BLE убран из изделия |
 | 1.0 | Первая версия: команда `ver`, ответ `ERR UNSUPPORTED`; текстовые команды консоли и меню как есть |

@@ -41,6 +41,9 @@ public:
     void showTime(uint8_t hours, uint8_t minutes, uint8_t seconds, bool showColon) override;
     void testPattern() override;
     void showUniformDigits(uint8_t digit);
+    // Гашение данными: пока включено, на 74HC595 уходит пустой кадр (все цифры и разделители
+    // погашены). Одного OE мало: выходы в Z, входы дешифраторов висят и лампы светят мусор.
+    void setBlanked(bool blanked);
 
     // Навигация
     void trigger1(bool allowAlarmViews = true);  // Основная ветка: time -> date -> alarm1 -> alarm2 -> time
@@ -87,6 +90,7 @@ private:
     uint8_t brightness_ = 128;
 
     bool editPlaceholder_ = false;
+    bool blanked_ = false;
     bool secondaryBranchActive_ = false;
 
     MainMode mainMode_ = MainMode::Time;
