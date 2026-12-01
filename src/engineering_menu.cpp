@@ -690,6 +690,13 @@ bool engineeringServiceCommand(const String& lowerCmd) {
     if (a == "audio 1" || a == "audio 0") { handleHardwareMenu(String("1 ") + a.substring(6)); return true; }
     if (a == "ui 1" || a == "ui 2" || a == "ui 3") { handleHardwareMenu(String("2 ") + a.substring(3)); return true; }
     if (a == "ir 1" || a == "ir 0") { handleHardwareMenu(String("3 ") + a.substring(3)); return true; }
+    if (a == "light 1" || a == "light 0") {
+        config.light_sensor_module = a.endsWith("1") ? 1 : 0;
+        if (!config.light_sensor_module) config.brightness_control_enabled = false;   // без датчика автояркости нет
+        saveConfig();
+        Console.println(config.light_sensor_module ? "[HW] Датчик света: ЕСТЬ" : "[HW] Датчик света: НЕТ");
+        return true;
+    }
     // тест звука
     if (a == "test sd") { handleTestingMenu("1"); return true; }
     if (a == "test flash") { handleTestingMenu("2"); return true; }

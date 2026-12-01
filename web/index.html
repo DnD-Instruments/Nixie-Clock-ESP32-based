@@ -193,6 +193,10 @@
   .halves .track .h { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
   /* полдень один на обе половины: «12» по центру между шкалами */
   .halves { position: relative; }
+  /* Блок требует модуль, которого нет в конфигурации изделия: виден, но неактивен */
+  [data-need].na { opacity: .4; pointer-events: none; user-select: none; }
+  .card[data-need].na::before { content: "Модуль не установлен — включается в «Сервисе»"; display: block;
+    font-size: 12px; color: var(--muted); margin-bottom: 8px; }
   .halves .noon { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 11px; color: var(--glow-hi); line-height: 1.2; }
   .sleeprow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
   .sleeprow span { color: var(--muted); }
@@ -304,7 +308,7 @@
   <!-- БУДИЛЬНИКИ -->
   <section id="alarms">
     <h2>Будильник 1</h2>
-    <div class="card">
+    <div class="card" data-need="audio">
       <div class="row"><input type="time" id="a1t" onchange="cmd('alarms','sal1 '+this.value)">
         <label class="toggle"><input type="checkbox" id="a1on" onchange="cmd('alarms','al 1 '+(this.checked?'on':'off'))"><b></b></label></div>
       <div class="row"><span>Режим</span><select id="a1mode" style="width:auto" onchange="cmd('alarms','a1m '+this.value)">
@@ -314,7 +318,7 @@
       <div class="btns"><button onclick="cmd('','al play '+a1mel.value)">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
     <h2>Будильник 2</h2>
-    <div class="card">
+    <div class="card" data-need="audio">
       <div class="row"><input type="time" id="a2t" onchange="cmd('alarms','sal2 '+this.value)">
         <label class="toggle"><input type="checkbox" id="a2on" onchange="cmd('alarms','al 2 '+(this.checked?'on':'off'))"><b></b></label></div>
       <div class="days" id="a2days"></div>
@@ -328,7 +332,7 @@
   <!-- ЗВУК И ДИСПЛЕЙ -->
   <section id="display">
     <h2>Приветствие и уведомления</h2>
-    <div class="card snd">
+    <div class="card snd" data-need="audio">
       <div class="row"><span>Громкость уведомлений</span><b id="vNot">—</b></div><input type="range" id="sNot" oninput="vNot.textContent=this.value+'%';liveCmd('display','snv '+this.value)">
       <div class="row"><span>Приветствие при включении</span>
         <span><select id="greetSel" style="width:auto" onchange="greetSet()"><option value="0">нет</option><option value="255">стандартное</option><option value="n">мелодия №</option></select>
@@ -337,7 +341,7 @@
       <div class="btns"><button onclick="cmd('','greet play')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
     <h2>Бой часов</h2>
-    <div class="card snd">
+    <div class="card snd" data-need="audio">
       <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value)">
         <option value="1">часовой</option><option value="2">получасовой</option><option value="4">четвертной</option><option value="0">выкл</option></select></div>
       <div class="row"><span>Громкость боя</span><b id="vBell">—</b></div><input type="range" id="sBell" oninput="vBell.textContent=this.value+'%';liveCmd('display','sbv '+this.value)">
@@ -356,8 +360,10 @@
     <div class="card">
       <div class="row"><span>Плавная смена цифр</span><b id="vFx">—</b></div>
       <input type="range" id="sFx" min="0" max="600" step="10" oninput="vFx.textContent=fxText(this.value)" onchange="cmd('','disp fx '+this.value)">
-      <div class="row"><span>Автояркость</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
-      <button class="linkbtn" onclick="show('light')">Датчик света ›</button>
+      <div data-need="light">
+        <div class="row"><span>Автояркость (датчик света)</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
+        <button class="linkbtn" onclick="show('light')">Датчик света ›</button>
+      </div>
     </div>
   </section>
 
@@ -432,6 +438,7 @@
       <h2>Модули (макет)</h2>
       <div class="card" id="modCard">
         <div class="row"><span>Звук и будильник</span><label class="toggle"><input type="checkbox" id="mAudio" onchange="cmd('','svc audio '+(this.checked?1:0))"><b></b></label></div>
+        <div class="row"><span>Датчик света (I2C)</span><label class="toggle"><input type="checkbox" id="mLight" onchange="cmd('','svc light '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Датчик движения (IR)</span><label class="toggle"><input type="checkbox" id="mIr" onchange="cmd('','svc ir '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Управление</span><select id="mUi" style="width:auto" onchange="cmd('','svc ui '+this.value)">
           <option value="1">кнопка</option><option value="2">энкодер</option><option value="3">энкодер + кнопка</option></select></div>
@@ -590,7 +597,11 @@ function render() {
   setIf('a2t', hm(a[1])); $('a2on').checked = a[1].on; setIf('a2mel', a[1].melody);
   renderDays(a[1].days);
   // звук и дисплей
-  document.querySelectorAll('.snd').forEach(c => c.style.opacity = s.sound.enabled ? 1 : .45);
+  // модули изделия: чего нет в конфигурации — неактивно (страница одна на все исполнения)
+  const have = {audio: s.sound.enabled, light: !!s.device.lightMod, ir: !!s.device.irMod};
+  document.querySelectorAll('[data-need]').forEach(el => el.classList.toggle('na', !have[el.dataset.need]));
+  [...$('fmTarget').options].forEach(o => { if (o.value !== 'fw') o.disabled = !have.audio; });
+  if (!have.audio && $('fmTarget').value !== 'fw') { $('fmTarget').value = 'fw'; fmUi(); }
   a.forEach((x, i) => { setIf('sA' + (i + 1), x.vol); $('vA' + (i + 1)).textContent = x.vol + '%'; });
   setIf('sBell', s.sound.bell); $('vBell').textContent = s.sound.bell + '%';
   setIf('sNot', s.sound.notify); $('vNot').textContent = s.sound.notify + '%';
@@ -629,7 +640,7 @@ function render() {
     ['Раздел прошивки', d.part]];
   // сервис
   $('svcLogin').hidden = s.serviceOpen; $('svcBody').hidden = !s.serviceOpen;
-  $('mAudio').checked = d.audioMod; $('mIr').checked = d.irMod; setIf('mUi', d.ui);
+  $('mAudio').checked = d.audioMod; $('mIr').checked = d.irMod; $('mLight').checked = !!d.lightMod; setIf('mUi', d.ui);
   $('modCard').style.opacity = d.modules ? 1 : .45;
   $('modHint').textContent = d.modules ? '' : 'На печатной плате набор модулей задан профилем.';
   $('svcRun').textContent = Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60);

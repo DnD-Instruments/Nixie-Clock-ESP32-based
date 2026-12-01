@@ -286,6 +286,7 @@ void handleState() {
     dev["modules"] = !platformGetBinding() || platformGetBinding()->modules_configurable;
     dev["audioMod"] = config.audio_module_enabled;
     dev["irMod"] = config.ir_sensor_enabled;
+    dev["lightMod"] = config.light_sensor_module != 0;
     dev["ui"] = static_cast<int>(config.ui_control_mode);
     doc["serviceLocked"] = config.service_password[0] != '\0';
     doc["serviceOpen"] = serviceOpen();
