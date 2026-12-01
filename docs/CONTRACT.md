@@ -1,6 +1,6 @@
-# Контракт обмена — версия 1.5
+# Контракт обмена — версия 1.6
 
-Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.5`, регистр `0x0105`).
+Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.6`, регистр `0x0106`).
 Правила версий и совместимости — стандарт `{ standarts }`, VERSIONING §9, §9.1 (C1–C6).
 
 ## Транспорт
@@ -40,6 +40,7 @@ VER contract=1.0 fw=1.0.0-a build=1.0.0-alpha+20261130.g1a2b3c4 product=801 hw=0
 
 | Версия | Изменение |
 | --- | --- |
+| 1.6 | Добавлено (совместимо): `svc id set <изделие> <плата> <механика> [PIN]` и `svc id pin <PIN>` — однократно, пока не записано; в `/api/state` поле `device.provisioned`. Изменено: `svc counters reset` — только по кабелю; `bell play` играет бой наступающего часа |
 | 1.5 | Добавлено (совместимо): `svc light 1|0` (модуль «датчик света»); в `/api/state` поле `device.lightMod` |
 | 1.4 | Добавлено (совместимо): команды `alv 1|2 N`, `al play N [1|2]`, `bell play`, `greet 0|std|N|play`; HTTP `/api/sd/list`, `/api/sd/upload?path=&num=`, `/api/sd/delete`; в `/api/state` поля `alarms[].vol`, `sound.greet` |
 | 1.3 | Добавлено (совместимо): команда `tf 12` / `tf 24` (формат времени на лампах); в `/api/state` поля `time.h12`, `display.lit` |
