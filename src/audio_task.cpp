@@ -597,13 +597,13 @@ static void applyVolumeToInterleavedBuffer(int16_t* samples, size_t sampleCount,
         return;
     }
 
-    const uint16_t vol = clampVolumePercent(volumePercent);
-    if (vol >= 100U) {
-        return;
-    }
+    // Потолок громкости: 100% в настройках = kMaxOutputPercent от полной шкалы.
+    // На 5 В усилитель при полной шкале перегружает динамик (хрип), поэтому верх срезан.
+    static constexpr int32_t kMaxOutputPercent = 75;
+    const int32_t vol = clampVolumePercent(volumePercent);
 
     for (size_t i = 0; i < sampleCount; ++i) {
-        const int32_t scaled = (static_cast<int32_t>(samples[i]) * static_cast<int32_t>(vol)) / 100;
+        const int32_t scaled = (static_cast<int32_t>(samples[i]) * vol * kMaxOutputPercent) / 10000;
         samples[i] = static_cast<int16_t>(scaled);
     }
 }
