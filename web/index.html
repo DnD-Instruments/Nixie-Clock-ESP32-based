@@ -403,10 +403,10 @@
     <h2>Файлы</h2>
     <div class="card">
       <div class="row"><span>Что загружаем</span><select id="fmTarget" style="width:auto" onchange="fmUi()">
-        <option value="fw">Прошивка (.bin)</option><option value="bellh">Бой: часовой и получасовой</option>
-        <option value="bellq">Бой: четвертной</option><option value="alarm">Мелодия будильника №</option>
-        <option value="greet">Приветствие №</option></select></div>
-      <div class="row" id="fmNumRow" hidden><span>Номер</span><input type="number" id="fmNum" min="1" max="99" value="1" style="width:90px"></div>
+        <option value="fw">Прошивка (.bin)</option><option value="bellh">Бой: часовой удар</option>
+        <option value="bellq">Бой: фраза четверти</option><option value="alarm">Мелодия будильника</option>
+        <option value="greet">Приветствие</option></select></div>
+      <div class="hint" id="fmNumHint" hidden></div>
       <input type="file" id="fwFile">
       <button class="primary" style="margin-top:10px" onclick="fmUpload()">Загрузить</button>
       <progress id="fwProg" value="0" max="100" hidden></progress>
@@ -445,8 +445,6 @@
         <div class="row"><span>Звук и будильник</span><label class="toggle"><input type="checkbox" id="mAudio" onchange="cmd('','svc audio '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Датчик света (I2C)</span><label class="toggle"><input type="checkbox" id="mLight" onchange="cmd('','svc light '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Датчик движения (IR)</span><label class="toggle"><input type="checkbox" id="mIr" onchange="cmd('','svc ir '+(this.checked?1:0))"><b></b></label></div>
-        <div class="row"><span>Управление</span><select id="mUi" style="width:auto" onchange="cmd('','svc ui '+this.value)">
-          <option value="1">кнопка</option><option value="2">энкодер</option><option value="3">энкодер + кнопка</option></select></div>
         <div class="hint" id="modHint"></div>
       </div>
       <h2>Тест звука</h2>
@@ -660,7 +658,7 @@ function render() {
     ['Раздел прошивки', d.part]];
   // сервис
   $('svcLogin').hidden = s.serviceOpen; $('svcBody').hidden = !s.serviceOpen;
-  $('mAudio').checked = d.audioMod; $('mIr').checked = d.irMod; $('mLight').checked = !!d.lightMod; setIf('mUi', d.ui);
+  $('mAudio').checked = d.audioMod; $('mIr').checked = d.irMod; $('mLight').checked = !!d.lightMod;
   $('modCard').style.opacity = d.modules ? 1 : .45;
   $('modHint').textContent = d.modules ? '' : 'На печатной плате набор модулей задан профилем.';
   $('svcRun').textContent = Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60);
@@ -851,7 +849,8 @@ async function svcLogin() {
 // ---------- менеджер файлов: прошивка в OTA-раздел, звук — на карту
 function fmUi() {
   const t = fmTarget.value;
-  fmNumRow.hidden = !(t === 'alarm' || t === 'greet');
+  fmNumHint.hidden = !(t === 'alarm' || t === 'greet');
+  if (!fmNumHint.hidden) fmNextNum(t).then(n => { fmNumHint.textContent = n ? 'Номер выдаётся автоматически: первый свободный — № ' + n : 'Карта не смонтирована'; });
   fwFile.accept = t === 'fw' ? '.bin' : 'audio/*,.wav,.mp3,.ogg,.m4a,.flac';
 }
 // Любой звук -> WAV PCM16 44,1 кГц, стерео как в исходнике (декодирует и пересэмплирует браузер).
@@ -877,11 +876,22 @@ async function toWav(file) {
   for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++, o += 2) out.setInt16(o, Math.round(data[c][i] * k), true);
   return new Blob([out], {type: 'audio/wav'});
 }
+// Первый свободный номер в /alarms (alarm_N__…) или /system (system_N__…): «окна» заполняются первыми
+async function fmNextNum(t) {
+  try {
+    const r = await api('/api/sd/list'); if (!r.ok) return 0;
+    const pre = t === 'alarm' ? '/alarms/alarm_' : '/system/system_';
+    const used = new Set(r.files.filter(f => f.path.startsWith(pre)).map(f => parseInt(f.path.slice(pre.length))));
+    for (let n = 1; n <= 99; n++) if (!used.has(n)) return n;
+  } catch (e) {}
+  return 0;
+}
 async function fmUpload() {
   const t = fmTarget.value, f = fwFile.files[0];
   if (!f) { toast('Выберите файл', true); return; }
   if (t === 'fw') { upload(); return; }
-  const n = Math.max(1, Math.min(99, +fmNum.value || 1));
+  const n = (t === 'alarm' || t === 'greet') ? await fmNextNum(t) : 0;
+  if ((t === 'alarm' || t === 'greet') && !n) { toast('Нет свободного номера или карта не смонтирована', true); return; }
   const base = f.name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'sound';
   const path = t === 'bellh' ? '/bells/chime_hourly_bell.wav' : t === 'bellq' ? '/bells/chime_quarter.wav'
              : t === 'alarm' ? '/alarms/alarm_' + n + '__' + base + '.wav' : '/system/system_' + n + '__' + base + '.wav';
