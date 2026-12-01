@@ -452,8 +452,8 @@
       <div class="card">
         <div class="row"><span>Моточасы</span><b id="svcRun">—</b></div>
         <div class="row"><span>Последний сервис</span><b id="svcDate">—</b></div>
-        <div class="btns"><button onclick="if(confirm('Отметить проведение сервиса сегодня?'))cmd('','svc service')">Провести сервис</button>
-          <button class="danger" onclick="if(confirm('Сбросить ВСЕ счётчики? Это необратимо.'))cmd('','svc counters reset')">Сбросить счётчики</button></div>
+        <div class="btns"><button onclick="if(confirm('Отметить проведение сервиса сегодня?'))cmd('','svc service')">Провести сервис</button></div>
+        <div class="hint">Сброс счётчиков — только по кабелю.</div>
       </div>
       <h2>Роли (профили) прошивки</h2>
       <div class="card"><button onclick="showProfiles()">Показать таблицу</button><div class="logbox" id="profBox" hidden></div></div>
