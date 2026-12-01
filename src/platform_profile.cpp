@@ -50,6 +50,20 @@ bool platformResolveProfile() {
 }
 
 const VariantBinding* platformGetBinding() { return g_binding; }
+
+const VariantBinding* platformFindProfile(uint16_t productId, uint16_t hwRevision) {
+    for (const VariantBinding& b : kBindings) {
+        if (b.product_id == productId && fwHwRevisionMatches(hwRevision, b.hw_revision)) return &b;
+    }
+    return nullptr;
+}
+
+uint16_t platformHwForMajor(uint16_t productId, uint8_t hwMajor) {
+    for (const VariantBinding& b : kBindings) {
+        if (b.product_id == productId && (b.hw_revision >> 12) == hwMajor) return b.hw_revision;
+    }
+    return 0xFFFF;
+}
 bool platformIsSafeMode() { return g_profileResolved && g_binding == nullptr; }
 
 const char* platformClockTypeName(ClockType type) {

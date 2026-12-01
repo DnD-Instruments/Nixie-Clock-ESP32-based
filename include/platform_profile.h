@@ -38,6 +38,10 @@ struct VariantBinding {
 // безопасный режим без вывода на индикаторы и звука, доступны только консоль и сервис.
 bool platformResolveProfile();
 const VariantBinding* platformGetBinding();   // nullptr в безопасном режиме
+// Профиль этой прошивки под изделие и плату (сравнение по маске) — для проверки PIN до записи
+const VariantBinding* platformFindProfile(uint16_t productId, uint16_t hwRevision);
+// Полная ревизия платы из профиля по мажору (PIN хранит только мажор); 0xFFFF — нет такого
+uint16_t platformHwForMajor(uint16_t productId, uint8_t hwMajor);
 bool platformIsSafeMode();
 
 void platformRefreshCapabilities();
