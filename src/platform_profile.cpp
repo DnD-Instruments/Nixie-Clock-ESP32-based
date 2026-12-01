@@ -102,6 +102,11 @@ void platformRefreshCapabilities() {
     g_caps.encoder_enabled =
         (config.ui_control_mode == UI_CONTROL_ENCODER_ONLY) ||
         (config.ui_control_mode == UI_CONTROL_ENCODER_BUTTON);
+    // Энкодер есть, только если он есть у платы (профиль); настройка пользователя его не включит
+    if (g_binding && g_binding->ui_control_mode == UI_CONTROL_BUTTON_ONLY) {
+        g_caps.encoder_enabled = false;
+        g_caps.button_enabled = true;
+    }
     g_caps.controls_enabled = g_caps.button_enabled || g_caps.encoder_enabled;
 
     // Возможности, зависящие от типа часов

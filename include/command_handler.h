@@ -10,6 +10,7 @@ void handleCommand(String command);
 bool displayWakeByUser(const char* source);   // true — лампы были погашены и разбужены
 void displayReturnToSchedule();               // снова гасить по расписанию
 void displaySleepState(bool& scheduleActive, bool& userWake);
+bool displayLampsOn();                         // лампы сейчас горят (с учётом минутной сверки)
 void printHelp();
 void printSystemInfo();
 void printSettings();

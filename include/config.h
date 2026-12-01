@@ -25,14 +25,11 @@
 #define AUDIO_I2S_LRCLK_PIN 47  // I2S WS/LRCLK
 #define AUDIO_I2S_DOUT_PIN 38    // I2S DOUT (data to DAC)
 
-// microSD (SPI mode)
-#define SD_SPI_SCK_PIN 18
-#define SD_SPI_MOSI_PIN 17
-#define SD_SPI_MISO_PIN 16
-#define SD_SPI_CS_PIN 15
-#define SD_SPI_SCK_PIN 18
-#define SD_SPI_MOSI_PIN 17
-#define SD_SPI_MISO_PIN 16
+// microSD (SPI mode), разводка макета 0.1 (сверено 2026-12-01):
+// слот 2 DAT3 -> CS, 3 CMD -> MOSI, 5 CLK -> SCK, 7 DAT0 -> MISO; DAT1/DAT2 не подключены
+#define SD_SPI_SCK_PIN 8
+#define SD_SPI_MOSI_PIN 16
+#define SD_SPI_MISO_PIN 18
 #define SD_SPI_CS_PIN 15
 
 // Настройки таймера
@@ -178,6 +175,7 @@ struct Config {
     char service_password[16];      // Пароль раздела «Сервис» в вебе; пусто — открыт (добавлено в конец)
     uint8_t chime_active_start_hour_2; // Второй интервал боя [start,end); равные — выключен (добавлено в конец)
     uint8_t chime_active_end_hour_2;
+    uint8_t time_12h;               // 1 — время на лампах в 12-часовом формате (добавлено в конец)
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };

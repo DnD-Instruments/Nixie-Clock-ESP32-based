@@ -9,7 +9,7 @@
 #define FW_PROFILES(X)                                                                            \
     /* 801 SIX IN-12 на макете 0.1: 74HC595 + 6×К155ИД1, СЕК-МИН-ЧАС-СЛУЖ с инверсией нибблов */ \
     X("801_0.1", 0x0321, 0x0100, CLOCK_TYPE_NIXIE, 6, NIX6_OUTPUT_REVERSE_INVERT,                \
-      true, true, false, UI_CONTROL_ENCODER_BUTTON)
+      true, true, false, UI_CONTROL_BUTTON_ONLY)  /* энкодера на макете нет, только кнопка GPIO7 */
 
 // Совместимость платы: мажор + исполнение (маска 0xF00F); у макетов и истории (x = 0)
 // различается и y (маска 0xFF0F) — VERSIONING §7.

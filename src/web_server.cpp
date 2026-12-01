@@ -154,6 +154,8 @@ void handleState() {
     snd["bellFrom2"] = config.chime_active_start_hour_2; snd["bellTo2"] = config.chime_active_end_hour_2;
     snd["startup"] = config.startup_sound_enabled;
 
+    doc["time"]["h12"] = config.time_12h != 0;
+
     JsonObject dsp = doc["display"].to<JsonObject>();
     dsp["fx"] = config.soft_transition_ms;
     {
@@ -161,6 +163,7 @@ void handleState() {
         displaySleepState(schedOn, userWake);
         dsp["schedOn"] = schedOn;    // по расписанию лампы сейчас горят
         dsp["userWake"] = userWake;  // разбужены пользователем до следующего интервала
+        dsp["lit"] = displayLampsOn();
     }
     dsp["autoBright"] = config.brightness_control_enabled;
     dsp["brMax"] = config.brightness_sensor_max;

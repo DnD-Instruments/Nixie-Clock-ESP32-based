@@ -11,9 +11,11 @@
 #define I2C_SCL 40
 #define SQW_PIN 42
 #define POWER_FAIL_PIN 9
+// Энкодер — для платы 1.1; на макете 0.1 не распаян и выключен профилем (пины не настраиваются).
+// ENC_BTN не может быть 8: там SCK карты microSD.
 #define ENC_A 1
 #define ENC_B 2
-#define ENC_BTN 8
+#define ENC_BTN 17
 
 #define ALARM_BTN 7
 
@@ -74,6 +76,11 @@
 #error "Pin conflict: 74HC595 display lines must not overlap with microSD SPI lines"
 #endif
 
+// Кнопки и энкодер не должны пересекаться с SPI microSD
+#if (ALARM_BTN == SD_SPI_SCK_PIN) || (ALARM_BTN == SD_SPI_MOSI_PIN) || (ALARM_BTN == SD_SPI_MISO_PIN) || (ALARM_BTN == SD_SPI_CS_PIN) || 	(ENC_A == SD_SPI_SCK_PIN) || (ENC_A == SD_SPI_MOSI_PIN) || (ENC_A == SD_SPI_MISO_PIN) || (ENC_A == SD_SPI_CS_PIN) || 	(ENC_B == SD_SPI_SCK_PIN) || (ENC_B == SD_SPI_MOSI_PIN) || (ENC_B == SD_SPI_MISO_PIN) || (ENC_B == SD_SPI_CS_PIN) || 	(ENC_BTN == SD_SPI_SCK_PIN) || (ENC_BTN == SD_SPI_MOSI_PIN) || (ENC_BTN == SD_SPI_MISO_PIN) || (ENC_BTN == SD_SPI_CS_PIN)
+#error "Pin conflict: buttons/encoder overlap with microSD SPI lines"
+#endif
+
 // Жёсткая защита от использования memory GPIO в пользовательской обвязке
 #if IS_MEM_GPIO(I2C_SDA) || IS_MEM_GPIO(I2C_SCL) || IS_MEM_GPIO(SQW_PIN) || \
 	IS_MEM_GPIO(POWER_FAIL_PIN) || \
@@ -106,6 +113,7 @@
 
 extern ESP32Encoder encoder;
 extern RTC_DS3231 *rtc;
+void initEncoderHardware();   // пины и счётчик энкодера (только если энкодер есть у платы)
 extern hw_timer_t *timer;
 extern portMUX_TYPE timerMux;
 extern bool ds3231_available;

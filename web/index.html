@@ -210,7 +210,7 @@
   <section id="home" class="on">
     <div class="card clock">
       <div class="tubes" id="tubes"></div>
-      <div class="date" id="date">…</div>
+      <div class="date"><span id="ampm"></span><span id="date">…</span></div>
     </div>
     <div class="card">
       <div class="row"><span>Время UTC</span><b id="utc">…</b></div>
@@ -219,6 +219,7 @@
       <div class="row"><span>Синхронизация</span><b id="lastSync">…</b></div>
       <div class="row"><span>Будильник 1</span><b id="nextA1">…</b></div>
       <div class="row"><span>Будильник 2</span><b id="nextA2">…</b></div>
+      <div class="row"><span>12-часовой формат (AM/PM)</span><label class="toggle"><input type="checkbox" id="h12" onchange="cmd('','tf '+(this.checked?12:24))"><b></b></label></div>
     </div>
     <div class="btns">
       <button onclick="cmd('','sync')">Синхронизировать</button>
@@ -482,7 +483,8 @@ function renderClock() {
   if (!clockBase) return;
   const sec = clockBase.local + Math.floor((Date.now() - clockBase.at) / 1000);
   const h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60, s = sec % 60;
-  const str = pad(h) + pad(m) + pad(s);
+  const str = pad(clockBase.h12 ? (h % 12 || 12) : h) + pad(m) + pad(s);
+  $('ampm').textContent = clockBase.h12 ? (h < 12 ? 'AM · ' : 'PM · ') : '';
   tubes.forEach((t, i) => t.show(str[i]));
   const half = (Date.now() - clockBase.at) % 1000 >= 500;
   seps.forEach(x => x.classList.toggle('off', half));
@@ -522,7 +524,8 @@ const setIf = (id, v) => { const el = $(id); if (document.activeElement !== el) 
 function hm(a) { return pad(a.h) + ':' + pad(a.m); }
 function render() {
   const s = S;
-  clockBase = {local: toSec(s.time.local), utc: toSec(s.time.utc), at: Date.now()};
+  clockBase = {local: toSec(s.time.local), utc: toSec(s.time.utc), at: Date.now(), h12: !!s.time.h12};
+  $('h12').checked = !!s.time.h12;
   renderClock();
   $('hProd').textContent = String(s.device.product).padStart(3, '0');
   $('hSub').textContent = (s.device.profile || 'нет профиля') + ' · ' + s.device.fw;
@@ -558,7 +561,8 @@ function render() {
   // сон ламп: по расписанию / разбужены пользователем до следующего интервала
   const d_ = s.display, sb = $('sleepBtn');
   $('sleepTxt').textContent = d_.schedOn ? 'Сейчас лампы горят по расписанию' :
-    d_.userWake ? 'Лампы включены вручную до следующего интервала' : 'Сейчас лампы погашены по расписанию';
+    d_.userWake ? 'Лампы включены вручную до следующего интервала' :
+    d_.lit ? 'Лампы погаснут по расписанию со сменой минуты' : 'Сейчас лампы погашены по расписанию';
   sb.style.display = d_.schedOn ? 'none' : '';
   sb.textContent = d_.userWake ? 'Погасить' : 'Включить';
   sb.onclick = () => cmd('', d_.userWake ? 'disp sched' : 'disp wake');

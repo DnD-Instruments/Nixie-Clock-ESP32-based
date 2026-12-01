@@ -287,6 +287,7 @@ void initConfiguration() {
     }
     saveConfig();
   }
+  if (config.time_12h > 1) config.time_12h = 0;
   if (config.soft_transition_ms > 600) {
     config.soft_transition_ms = 150;
   }
