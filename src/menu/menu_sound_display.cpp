@@ -1,3 +1,4 @@
+#include "light_sensor.h"
 #include "console_io.h"
 #include "menu/menu_manager.h"
 
@@ -410,28 +411,37 @@ void handleDisplayMenu(String command) {
             return;
         }
 
+        // Пороги — освещённость в люксах с датчика VEML7700 в момент нажатия
         if (lower.equals("mbe") || lower.equals("max brightness learning")) {
-            uint16_t sensor = readLightSensorFiltered(config.light_filter_samples, config.light_sensor_resolution_bits);
-            config.brightness_sensor_max = sensor;
+            float lux = 0;
+            if (!lightSensorLux(lux)) {
+                Console.println("ERR датчик света не отвечает — порог не изменён");
+                return;
+            }
+            config.brightness_sensor_max = static_cast<uint16_t>(constrain(lux + 0.5f, 1.0f, 65535.0f));
             if (config.brightness_sensor_min >= config.brightness_sensor_max) {
-                config.brightness_sensor_min = (config.brightness_sensor_max > 10) ? (config.brightness_sensor_max - 10) : 0;
+                config.brightness_sensor_min = config.brightness_sensor_max / 10;   // «темно» ниже «светло»
             }
             saveConfig();
-            Console.printf("Порог max яркости сохранён: %u\n", static_cast<unsigned>(config.brightness_sensor_max));
+            Console.printf("Порог «светло» сохранён: %u лк\n", static_cast<unsigned>(config.brightness_sensor_max));
             printDisplayMenu();
             return;
         }
 
         if (lower.equals("sbe") || lower.equals("smallest brightness learning")) {
-            uint16_t sensor = readLightSensorFiltered(config.light_filter_samples, config.light_sensor_resolution_bits);
-            if (sensor >= config.brightness_sensor_max) {
-                Console.printf("Ошибка: значение %u не меньше порога max (%u). Повторите процедуру.\n",
-                              static_cast<unsigned>(sensor),
-                              static_cast<unsigned>(config.brightness_sensor_max));
+            float lux = 0;
+            if (!lightSensorLux(lux)) {
+                Console.println("ERR датчик света не отвечает — порог не изменён");
+                return;
+            }
+            const uint16_t v = static_cast<uint16_t>(constrain(lux + 0.5f, 0.0f, 65535.0f));
+            if (v >= config.brightness_sensor_max) {
+                Console.printf("ERR сейчас %u лк — не темнее порога «светло» (%u лк). Затемните и повторите\n",
+                              static_cast<unsigned>(v), static_cast<unsigned>(config.brightness_sensor_max));
             } else {
-                config.brightness_sensor_min = sensor;
+                config.brightness_sensor_min = v;
                 saveConfig();
-                Console.printf("Порог min яркости сохранён: %u\n", static_cast<unsigned>(config.brightness_sensor_min));
+                Console.printf("Порог «темно» сохранён: %u лк\n", static_cast<unsigned>(config.brightness_sensor_min));
             }
             printDisplayMenu();
             return;
