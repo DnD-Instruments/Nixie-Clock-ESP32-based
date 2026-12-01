@@ -42,6 +42,8 @@ const VariantBinding* platformGetBinding();   // nullptr в безопасном
 const VariantBinding* platformFindProfile(uint16_t productId, uint16_t hwRevision);
 // Полная ревизия платы из профиля по мажору (PIN хранит только мажор); 0xFFFF — нет такого
 uint16_t platformHwForMajor(uint16_t productId, uint8_t hwMajor);
+// Читаемое имя изделия (по реестру PRODUCTS.md); nullptr — изделие неизвестно прошивке
+const char* platformProductName(uint16_t productId);
 bool platformIsSafeMode();
 
 void platformRefreshCapabilities();

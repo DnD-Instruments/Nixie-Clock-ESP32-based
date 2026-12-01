@@ -259,6 +259,12 @@ static void printProfilesTable() {
     Console.printf("\n* — текущий. Устройство: изделие %03u, плата %s%s\n",
                   static_cast<unsigned>(id.product_id), hw,
                   cur ? "" : " — нет подходящего профиля (безопасный режим)");
+    // Служебное: то, что убрано с карточки «Изделие» в вебе
+    const char* name = platformProductName(id.product_id);
+    Console.printf("Изделие: %03u%s%s\n", static_cast<unsigned>(id.product_id), name ? " — " : "", name ? name : "");
+    Console.printf("Профиль: %s; идентичность: %s\n", cur ? cur->profile : "нет", identityStateName(identityState()));
+    Console.printf("Сборка: %s; контракт %u.%u\n", FW_VERSION_FULL,
+                   static_cast<unsigned>((CFG_CONTRACT_VERSION >> 8) & 0xFF), static_cast<unsigned>(CFG_CONTRACT_VERSION & 0xFF));
 }
 
 static bool handleIdentityMenu(const String &command) {
