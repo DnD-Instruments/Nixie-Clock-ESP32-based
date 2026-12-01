@@ -565,6 +565,8 @@ async function login(e) {
 // ---------- отрисовка состояния
 const fxText = v => +v ? v + ' мс' : 'выкл';
 const setIf = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+// «1.7.4-beta+20261201.g218cf7c9.dirty» -> «1.7.4-beta от 01.12.2026»: хеш и пометки — только в команде ver
+const buildTxt = b => { const m = /^([^+]+)\+(\d{4})(\d{2})(\d{2})/.exec(b || ''); return m ? m[1] + ' от ' + m[4] + '.' + m[3] + '.' + m[2] : (b || '—'); };
 function hm(a) { return pad(a.h) + ':' + pad(a.m); }
 function render() {
   const s = S;
@@ -631,7 +633,7 @@ function render() {
   const d = s.device, rows = [
     ['Изделие', String(d.product).padStart(3, '0')], ['Плата / механика', d.hw + ' / ' + d.mech],
     ['Серийный номер', d.pin || '— (образец)'], ['Профиль', d.profile || 'не найден'], ['Идентичность', d.identity],
-    ['Прошивка', d.fw], ['Сборка', d.build], ['Контракт', d.contract],
+    ['Прошивка', d.fw], ['Сборка', buildTxt(d.build)], ['Контракт', d.contract],
     ['Моточасы', Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60)],
     ['Последний сервис', d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан'],
     ['Включений', d.boots], ['После сброса', Math.floor(d.uptime / 3600) + ' ч ' + Math.floor(d.uptime / 60) % 60 + ' мин'],
