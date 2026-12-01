@@ -189,7 +189,11 @@ void printDisplayMenu() {
         Console.printf("\n║ Громкость боя:        %3u%%", static_cast<unsigned>(config.chime_volume));
         Console.printf("\n║ Громк. уведомлений:   %3u%%", static_cast<unsigned>(config.notification_volume));
         Console.printf("\n║ Бой:                  %s", chimeModeName(config.chimes_per_hour));
-        Console.printf("\n║ Активность боя:       %u-%u", static_cast<unsigned>(config.chime_active_start_hour), static_cast<unsigned>(config.chime_active_end_hour));
+        {
+            char bell[32];
+            formatBellIntervals(bell, sizeof(bell));
+            Console.printf("\n║ Активность боя:       %s", bell);
+        }
         Console.printf("\n║ Приветствие:          %s", config.startup_sound_enabled ? "on" : "off");
     } else {
         Console.print("\n║ Звуковая подсистема отключена в инженерном меню");
@@ -216,7 +220,7 @@ void printDisplayMenu() {
 
         Console.println("\nНастройка боя:");
         Console.println("  bells per hour / bph 0|1|2|4        - бой: 1=часовой, 2=получасовой, 4=четвертной, 0=выкл");
-        Console.println("  bells time activity / bta HH-HH     - Активность боя (полуинтервал [start,end))");
+        Console.println("  bells time activity / bta HH-HH [HH2-HH2] - Активность боя: один или два интервала [start,end)");
         Console.println("\nПриветственная мелодия:");
         Console.println("  start_sound on/off                     - Вкл/выкл приветственную мелодию при старте");
     } else {
@@ -341,14 +345,22 @@ void handleDisplayMenu(String command) {
             arg = lower.substring(20);
         }
         arg.trim();
-        uint8_t sh = 0, eh = 24;
-        if (!parseHourRange(arg, sh, eh)) {
-            Console.println("Неверный формат. Используйте HH-HH, например: 0-24 или 8-23");
+        // bta 8-23 — один интервал (второй выключается); bta 8-12 14-22 — два (например, днём тихо)
+        uint8_t sh = 0, eh = 24, sh2 = 0, eh2 = 0;
+        const int sp = arg.indexOf(' ');
+        const bool ok = sp < 0 ? parseHourRange(arg, sh, eh)
+                               : (parseHourRange(arg.substring(0, sp), sh, eh) && parseHourRange(arg.substring(sp + 1), sh2, eh2));
+        if (!ok) {
+            Console.println("Неверный формат. Используйте HH-HH или HH-HH HH2-HH2, например: 8-23 или 8-12 14-22");
         } else {
             config.chime_active_start_hour = sh;
             config.chime_active_end_hour = eh;
+            config.chime_active_start_hour_2 = sh2;
+            config.chime_active_end_hour_2 = eh2;
             saveConfig();
-            Console.printf("Активность боя: %u-%u\n", static_cast<unsigned>(sh), static_cast<unsigned>(eh));
+            char bell[32];
+            formatBellIntervals(bell, sizeof(bell));
+            Console.printf("Активность боя: %s\n", bell);
         }
         printDisplayMenu();
         return;

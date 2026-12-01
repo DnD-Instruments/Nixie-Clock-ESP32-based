@@ -176,6 +176,8 @@ struct Config {
     bool startup_sound_enabled;     // Включить приветственную мелодию при старте
     uint16_t soft_transition_ms;    // Плавная смена цифр, мс: 0 — выкл, до 600 (добавлено в конец)
     char service_password[16];      // Пароль раздела «Сервис» в вебе; пусто — открыт (добавлено в конец)
+    uint8_t chime_active_start_hour_2; // Второй интервал боя [start,end); равные — выключен (добавлено в конец)
+    uint8_t chime_active_end_hour_2;
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };
@@ -195,6 +197,9 @@ inline const char* chimeModeName(uint8_t perHour) {
         default: return "?";
     }
 }
+
+// Интервалы боя текстом: «08-12, 14-22» / «08-22» (для меню и журнала)
+void formatBellIntervals(char* out, size_t outSize);
 
 void initConfiguration();
 void setDefaultConfig();

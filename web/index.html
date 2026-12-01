@@ -186,6 +186,10 @@
   .schedtxt { display: flex; justify-content: space-between; align-items: baseline; }
   .schedtxt span { color: var(--glow-hi); font-variant-numeric: tabular-nums; }
   .ivlname { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  /* сутки = две половины в один ряд: до полудня | после полудня */
+  .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .halves .track { padding: 14px 9px; }
+  .halves .track .h { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
 </style>
 </head>
 <body>
@@ -544,7 +548,7 @@ function render() {
   setIf('sBell', s.sound.bell); $('vBell').textContent = s.sound.bell + '%';
   setIf('sNot', s.sound.notify); $('vNot').textContent = s.sound.notify + '%';
   setIf('bph', s.sound.bph);
-  schedBell($('schB'), s.sound.bellFrom, s.sound.bellTo);
+  schedBell($('schB'), [s.sound.bellFrom, s.sound.bellTo, s.sound.bellFrom2 || 0, s.sound.bellTo2 || 0]);
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
@@ -624,19 +628,20 @@ function rangeTrack(el, v, lo, hi, wrap, onCommit, onMove) {
   // v: [начало, конец] в часах; шкала от lo до hi; wrap — можно через полночь (начало > конца)
   if (el._drag) return;                 // пользователь тянет — не перерисовываем из опроса
   el._v = v.slice();
-  const n = hi - lo, ticks = n === 24 ? [0, 6, 12, 18, 24] : [lo, lo + 3, lo + 6, lo + 9, hi];
+  const n = hi - lo, ticks = n === 24 ? [0, 6, 12, 18, 24] : [lo, lo + 6, hi];
   el.innerHTML = '<div class="track"><div class="bar" style="grid-template-columns:repeat(' + n + ',1fr)">' +
     '<i></i>'.repeat(n) + '</div><div class="h"></div><div class="h"></div></div>' +
     '<div class="scale">' + ticks.map(t => '<span>' + pad(t) + '</span>').join('') + '</div>';
   const track = el.querySelector('.track'), cells = [...el.querySelectorAll('.bar i')], hs = [...el.querySelectorAll('.h')];
+  const pad_ = parseFloat(getComputedStyle(track).paddingLeft) || 11;
   const draw = () => {
     const x = el._v;
     cells.forEach((c, k) => c.classList.toggle('on', inIvl(lo + k, x[0], x[1])));
-    hs.forEach((d, i) => { d.style.left = 'calc(11px + (100% - 22px) * ' + ((x[i] - lo) / n) + ')'; });
+    hs.forEach((d, i) => { d.style.left = 'calc(' + pad_ + 'px + (100% - ' + (2 * pad_) + 'px) * ' + ((x[i] - lo) / n) + ')'; });
     if (onMove) onMove(x);
   };
   const hourAt = e => { const r = track.getBoundingClientRect();
-    return lo + Math.max(0, Math.min(n, Math.round((e.clientX - r.left - 11) / (r.width - 22) * n))); };
+    return lo + Math.max(0, Math.min(n, Math.round((e.clientX - r.left - pad_) / (r.width - 2 * pad_) * n))); };
   let active = -1;
   track.onpointerdown = e => {
     e.preventDefault();
@@ -668,34 +673,34 @@ function rangeTrack(el, v, lo, hi, wrap, onCommit, onMove) {
   track.onlostpointercapture = end;
   draw();
 }
-// Активность дисплея: на каждый тип дня — две шкалы, утро (00–12) и вечер (12–24).
-// Команда собирается из обеих: daw 7-9 18-23 (та же, что в терминале).
-function schedDisplay(el, title, command, v) {
+// Сутки из двух половин в один ряд: до полудня (00–12) и после полудня (12–24), у каждой
+// своя пара ручек; ручки вместе — интервал выключен. Сохранённые интервалы могут быть любыми
+// (например, «весь день» 0–24) — считаем горящие часы и раскладываем на две половины.
+function schedHalves(el, title, v, onSend) {
   if (!el._built) {
-    el.innerHTML = '<div class="schedtxt"><b>' + title + '</b><span></span></div>' +
-      '<div class="ivlname">утро</div><div class="am"></div><div class="ivlname">вечер</div><div class="pm"></div>';
+    el.innerHTML = '<div class="schedtxt"><b>' + title + '</b><span></span></div><div class="halves">' +
+      '<div><div class="ivlname">до полудня</div><div class="am"></div></div>' +
+      '<div><div class="ivlname">после полудня</div><div class="pm"></div></div></div>';
     el._built = true;
   }
   const am = el.querySelector('.am'), pm = el.querySelector('.pm');
   if (am._drag || pm._drag) return;
-  // Сохранённые интервалы могут быть любыми (по умолчанию «весь день» 0–24): считаем горящие часы
-  // и раскладываем их на утро (0–12) и вечер (12–24) — так их понимает команда daw/dah.
   const on = []; for (let h = 0; h < 24; h++) on.push(inIvl(h, v[0], v[1]) || inIvl(h, v[2], v[3]));
   const part = (a, b, off) => { let f = -1, l = -1; for (let h = a; h < b; h++) if (on[h]) { if (f < 0) f = h; l = h; } return f < 0 ? [off, off] : [f, l + 1]; };
   el._cur = [...part(0, 12, 0), ...part(12, 24, 12)];
   const label = () => { const c = el._cur; el.querySelector('.schedtxt span').textContent = ivlTxt(c[0], c[1]) + ', ' + ivlTxt(c[2], c[3]); };
-  const send = () => { const c = el._cur; cmd('display', command + ' ' + c[0] + '-' + c[1] + ' ' + c[2] + '-' + c[3]); };
-  rangeTrack(am, [el._cur[0], el._cur[1]], 0, 12, false, x => { el._cur[0] = x[0]; el._cur[1] = x[1]; send(); },
+  rangeTrack(am, [el._cur[0], el._cur[1]], 0, 12, false, x => { el._cur[0] = x[0]; el._cur[1] = x[1]; onSend(el._cur); },
              x => { el._cur[0] = x[0]; el._cur[1] = x[1]; label(); });
-  rangeTrack(pm, [el._cur[2], el._cur[3]], 12, 24, false, x => { el._cur[2] = x[0]; el._cur[3] = x[1]; send(); },
+  rangeTrack(pm, [el._cur[2], el._cur[3]], 12, 24, false, x => { el._cur[2] = x[0]; el._cur[3] = x[1]; onSend(el._cur); },
              x => { el._cur[2] = x[0]; el._cur[3] = x[1]; label(); });
   label();
 }
-function schedBell(el, from, to) {
-  if (!el._built) { el.innerHTML = '<div class="schedtxt"><b>Часы боя</b><span></span></div><div class="trk"></div>'; el._built = true; }
-  const t = el.querySelector('.trk');
-  rangeTrack(t, [from, to], 0, 24, true, x => cmd('display', 'bta ' + x[0] + '-' + x[1]),
-             x => { el.querySelector('.schedtxt span').textContent = ivlTxt(x[0], x[1]); });
+// Команды — те же, что в терминале: daw/dah «до-полудня после-полудня», bta с двумя интервалами
+function schedDisplay(el, title, command, v) {
+  schedHalves(el, title, v, c => cmd('display', command + ' ' + c[0] + '-' + c[1] + ' ' + c[2] + '-' + c[3]));
+}
+function schedBell(el, v) {
+  schedHalves(el, 'Часы боя', v, c => cmd('display', 'bta ' + c[0] + '-' + c[1] + ' ' + c[2] + '-' + c[3]));
 }
 
 // ---------- время и пояса

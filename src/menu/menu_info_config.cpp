@@ -300,9 +300,9 @@ void printConfigMenu() {
     Console.printf("  • Громкость боя: %u%%\n", static_cast<unsigned>(config.chime_volume));
     Console.printf("  • Громкость уведомлений: %u%%\n", static_cast<unsigned>(config.notification_volume));
     Console.printf("  • Бой: %s\n", chimeModeName(config.chimes_per_hour));
-    Console.printf("  • Активность боя: %u-%u\n",
-                  static_cast<unsigned>(config.chime_active_start_hour),
-                  static_cast<unsigned>(config.chime_active_end_hour));
+    char bellIv[32];
+    formatBellIntervals(bellIv, sizeof(bellIv));
+    Console.printf("  • Активность боя: %s\n", bellIv);
 
     if (isNixClockForUserMenu()) {
         char displayIntervalsWorkdays[40] = {0};

@@ -178,13 +178,13 @@ static void printRuntimeStateSnapshot() {
     Console.printf("\n[BELL] %s", bellEnabled ? "Бой включен в настройках" : "Бой отключен в настройках");
     if (bellEnabled) {
         if (bellWindowActive) {
-            Console.printf("\n[BELL] Время активности боя: %u-%u",
-                          static_cast<unsigned>(config.chime_active_start_hour),
-                          static_cast<unsigned>(config.chime_active_end_hour));
+            char bell[32];
+            formatBellIntervals(bell, sizeof(bell));
+            Console.printf("\n[BELL] Время активности боя: %s", bell);
         } else {
-            Console.printf("\n[BELL] Активен режим тишины - бой не активен в данное время (окно %u-%u)",
-                          static_cast<unsigned>(config.chime_active_start_hour),
-                          static_cast<unsigned>(config.chime_active_end_hour));
+            char bell[32];
+            formatBellIntervals(bell, sizeof(bell));
+            Console.printf("\n[BELL] Активен режим тишины - бой не активен в данное время (окно %s)", bell);
         }
     }
 }
