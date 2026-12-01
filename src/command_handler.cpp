@@ -138,7 +138,7 @@ void handleCommand(String command) {
         audioStopPlayback();   // прослушивание боя прерывает текущий звук, иначе бой ждал бы конца трека
         const uint8_t h = chimeSchedulerPreviewNextHour(lt);
         Console.printf("Бой на %u:00: %s%u удар(ов)\n", static_cast<unsigned>((lt.tm_hour + 1) % 24),
-                       (config.chimes_per_hour == 2 || config.chimes_per_hour == 4) ? "4 четверти + " : "",
+                       config.chimes_per_hour == 4 ? "4 четверти + " : "",
                        static_cast<unsigned>(h));
         return;
     }

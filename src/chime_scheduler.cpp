@@ -150,22 +150,25 @@ void chimeSchedulerOnTick(const tm& localTm) {
         return;
     }
 
-    // Как у башенных часов: фраза четверти звучит столько раз, сколько четвертей прошло
-    // (15 мин — 1, 30 — 2, 45 — 3), на час — 4 фразы, затем удары по числу часов.
-    // Часовой режим — только удары; получасовой — 2 фразы в половину и 4 + удары на час.
+    // Классический бой:
+    //   часовой     — только N ударов в :00;
+    //   получасовой — 1 удар (часовым звуком) в :30, в :00 только N ударов (без доп. ударов, чтобы
+    //                 2:00 не звучало как 4 удара);
+    //   четвертной  — фраза четверти 1/2/3 раза в :15/:30/:45, в :00 — 4 фразы, затем N ударов.
+    // N — по 12-часовой шкале (18:00 — 6 ударов, 00:00 — 12).
     if (localTm.tm_min == 0) {
         uint8_t hour12 = static_cast<uint8_t>(localTm.tm_hour % 12);
         if (hour12 == 0) hour12 = 12;
-        if (chimeMode == 1) {
-            scheduleChime(PendingChimeType::Hourly, hour12);
-        } else {
+        if (chimeMode == 4) {
             scheduleChime(PendingChimeType::Quarter, 4, hour12);
+        } else {
+            scheduleChime(PendingChimeType::Hourly, hour12);
         }
         return;
     }
 
     if (chimeMode == 2 && localTm.tm_min == 30) {
-        scheduleChime(PendingChimeType::Quarter, 2);
+        scheduleChime(PendingChimeType::Hourly, 1);
         return;
     }
 
@@ -184,7 +187,7 @@ uint8_t chimeSchedulerPreviewNextHour(const tm& localTm) {
     // Как на ближайшей отметке :00 — без проверки окна активности (это прослушивание)
     uint8_t hour12 = static_cast<uint8_t>((localTm.tm_hour + 1) % 12);
     if (hour12 == 0) hour12 = 12;
-    if (config.chimes_per_hour == 2 || config.chimes_per_hour == 4) {
+    if (config.chimes_per_hour == 4) {
         scheduleChime(PendingChimeType::Quarter, 4, hour12);
     } else {
         scheduleChime(PendingChimeType::Hourly, hour12);
