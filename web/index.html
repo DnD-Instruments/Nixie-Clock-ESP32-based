@@ -193,6 +193,11 @@
   .halves .track .h { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
   /* полдень один на обе половины: «12» по центру между шкалами */
   .halves { position: relative; }
+  /* серийный номер: подпись сверху, длинное поле и кнопка в одну строку */
+  .pinlbl { color: var(--muted); margin: 10px 0 6px; }
+  .pinrow { display: flex; gap: 8px; align-items: center; }
+  .pinrow input { flex: 1; min-width: 0; }
+  .pinrow button { width: auto; flex: none; }
   /* Блок требует модуль, которого нет в конфигурации изделия: виден, но неактивен */
   [data-need].na { opacity: .4; pointer-events: none; user-select: none; }
   .card[data-need].na::before { content: "Модуль не установлен — включается в «Сервисе»"; display: block;
@@ -662,11 +667,11 @@ function render() {
     if (!d.provisioned) {
       idb.innerHTML = '<div class="row"><span>Идентичность</span><b>не записана</b></div>' +
         '<div class="row"><span>Изделие · плата · механика</span><span><input id="idP" value="801" style="width:56px"> <input id="idH" value="0.1" style="width:48px"> <input id="idM" value="1.1" style="width:48px"></span></div>' +
-        '<div class="row"><span>Серийный номер (PIN)</span><input id="idPin" style="width:110px" placeholder="необязательно"></div>' +
+        '<div class="pinlbl">Серийный номер (PIN)</div><div class="pinrow"><input id="idPin" placeholder="необязательно"></div>' +
         '<div class="btns"><button onclick="idWrite()">Записать идентичность</button></div>' +
         '<div class="hint">Записывается один раз; после записи часы перезагрузятся. Изменить потом можно только по кабелю.</div>';
     } else if (!d.pin) {
-      idb.innerHTML = '<div class="row"><span>Серийный номер (PIN)</span><span><input id="idPin" style="width:110px"> <button style="width:auto" onclick="pinWrite()">Записать</button></span></div>' +
+      idb.innerHTML = '<div class="pinlbl">Серийный номер (PIN)</div><div class="pinrow"><input id="idPin"><button onclick="pinWrite()">Записать</button></div>' +
         '<div class="hint">Записывается один раз; изменить потом можно только по кабелю.</div>';
     } else {
       idb.innerHTML = '<div class="row"><span>Серийный номер (PIN)</span><b>' + d.pin + '</b></div><div class="hint">Идентичность записана; изменить можно только по кабелю.</div>';
