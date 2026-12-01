@@ -13,6 +13,7 @@
 #include "profiles.h"
 #include "version.h"
 #include "version_config.h"
+#include "web_server.h"
 
 extern bool printEnabled;
 
@@ -682,10 +683,72 @@ static bool handleCountersMenu(const String &command) {
     return true;
 }
 
+// Однократный ввод идентичности из веба (на собранном изделии, без кабеля): пока не записана.
+// Перезапись — только по кабелю (unlock в инженерном меню): из веба записанное не меняется.
+static void serviceIdentityCommand(String a) {
+    if (identityIsUnlocked()) {
+        Console.println("ERR сейчас открыта перезапись по кабелю (unlock) — закончите её там");
+        return;
+    }
+    if (a.startsWith("pin ")) {
+        String pin = a.substring(4);
+        pin.trim();
+        pin.toUpperCase();
+        if (identityGet().unit_serial[0] != '\0') {
+            Console.println("ERR PIN уже записан — изменить можно только по кабелю");
+            return;
+        }
+        if (pin.length() == 0 || !identityValidateSerial(pin)) {
+            Console.println("ERR PIN: символы 0-9 и A-Z без I, O, Q");
+            return;
+        }
+        Console.println(identityWriteSerial(pin.c_str()) ? "[ID] PIN записан" : "ERR PIN не записан");
+        return;
+    }
+    if (a.startsWith("set ")) {
+        if (identityState() != IDENTITY_UNPROVISIONED) {
+            Console.println("ERR идентичность уже записана — изменить можно только по кабелю");
+            return;
+        }
+        String args[4];
+        int n = 0;
+        String rest = a.substring(4);
+        rest.trim();
+        while (rest.length() > 0 && n < 4) {
+            const int sp = rest.indexOf(' ');
+            args[n++] = (sp < 0) ? rest : rest.substring(0, sp);
+            rest = (sp < 0) ? String("") : rest.substring(sp + 1);
+            rest.trim();
+        }
+        DeviceIdentity id = identityGet();
+        String pin = (n == 4) ? args[3] : String("");
+        pin.toUpperCase();
+        if (n < 3 || rest.length() > 0 ||
+            !identityParseProductId(args[0], id.product_id) ||
+            !identityParseRevision(args[1], id.hw_revision) ||
+            !identityParseRevision(args[2], id.mech_revision) || !identityValidateSerial(pin)) {
+            Console.println("ERR формат: изделие плата механика [PIN], например 801 0.1 1.1 A7K2");
+            return;
+        }
+        strlcpy(id.unit_serial, pin.c_str(), sizeof(id.unit_serial));
+        id.crypto_scheme = CFG_CRYPTO_SCHEME_DEFAULT;
+        if (!identityWrite(id)) {
+            Console.println("ERR запись не удалась (NVS)");
+            return;
+        }
+        (void)runtimeCounterSaveNow();
+        Console.println("[ID] Идентичность записана. Перезагрузка для применения профиля…");
+        webRequestRestart(1500);   // после ответа веба
+        return;
+    }
+    Console.println("ERR svc id set <изделие> <плата> <механика> [PIN] | svc id pin <PIN>");
+}
+
 bool engineeringServiceCommand(const String& lowerCmd) {
     if (!lowerCmd.startsWith("svc ")) return false;
     String a = lowerCmd.substring(4);
     a.trim();
+    if (a.startsWith("id ")) { serviceIdentityCommand(a.substring(3)); return true; }
     // модули макета
     if (a == "audio 1" || a == "audio 0") { handleHardwareMenu(String("1 ") + a.substring(6)); return true; }
     if (a == "ui 1" || a == "ui 2" || a == "ui 3") { handleHardwareMenu(String("2 ") + a.substring(3)); return true; }

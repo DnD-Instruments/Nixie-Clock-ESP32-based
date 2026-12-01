@@ -454,6 +454,7 @@
         <div class="row"><span>Последний сервис</span><b id="svcDate">—</b></div>
         <div class="btns"><button onclick="if(confirm('Отметить проведение сервиса сегодня?'))cmd('','svc service')">Провести сервис</button></div>
         <div class="hint">Сброс счётчиков — только по кабелю.</div>
+        <div id="idBox" style="margin-top:10px"></div>
       </div>
       <h2>Роли (профили) прошивки</h2>
       <div class="card"><button onclick="showProfiles()">Показать таблицу</button><div class="logbox" id="profBox" hidden></div></div>
@@ -567,6 +568,14 @@ const fxText = v => +v ? v + ' мс' : 'выкл';
 const setIf = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
 // «1.7.4-beta+20261201.g218cf7c9.dirty» -> «1.7.4-beta от 01.12.2026»: хеш и пометки — только в команде ver
 const buildTxt = b => { const m = /^([^+]+)\+(\d{4})(\d{2})(\d{2})/.exec(b || ''); return m ? m[1] + ' от ' + m[4] + '.' + m[3] + '.' + m[2] : (b || '—'); };
+function idWrite() {
+  const v = [idP.value, idH.value, idM.value, idPin.value].map(x => x.trim()).filter(Boolean).join(' ');
+  if (confirm('Записать идентичность «' + v + '»? Изменить потом можно только по кабелю.')) cmd('', 'svc id set ' + v);
+}
+function pinWrite() {
+  const p = idPin.value.trim().toUpperCase();
+  if (p && confirm('Записать серийный номер ' + p + '? Изменить потом можно только по кабелю.')) cmd('', 'svc id pin ' + p);
+}
 function hm(a) { return pad(a.h) + ':' + pad(a.m); }
 function render() {
   const s = S;
@@ -647,6 +656,22 @@ function render() {
   $('modHint').textContent = d.modules ? '' : 'На печатной плате набор модулей задан профилем.';
   $('svcRun').textContent = Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60);
   $('svcDate').textContent = d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан';
+  // Идентичность: однократный ввод на собранном изделии; записанное меняется только по кабелю
+  const idb = $('idBox');
+  if (!idb.contains(document.activeElement)) {
+    if (!d.provisioned) {
+      idb.innerHTML = '<div class="row"><span>Идентичность</span><b>не записана</b></div>' +
+        '<div class="row"><span>Изделие · плата · механика</span><span><input id="idP" value="801" style="width:56px"> <input id="idH" value="0.1" style="width:48px"> <input id="idM" value="1.1" style="width:48px"></span></div>' +
+        '<div class="row"><span>Серийный номер (PIN)</span><input id="idPin" style="width:110px" placeholder="необязательно"></div>' +
+        '<div class="btns"><button onclick="idWrite()">Записать идентичность</button></div>' +
+        '<div class="hint">Записывается один раз; после записи часы перезагрузятся. Изменить потом можно только по кабелю.</div>';
+    } else if (!d.pin) {
+      idb.innerHTML = '<div class="row"><span>Серийный номер (PIN)</span><span><input id="idPin" style="width:110px"> <button style="width:auto" onclick="pinWrite()">Записать</button></span></div>' +
+        '<div class="hint">Записывается один раз; изменить потом можно только по кабелю.</div>';
+    } else {
+      idb.innerHTML = '<div class="row"><span>Серийный номер (PIN)</span><b>' + d.pin + '</b></div><div class="hint">Идентичность записана; изменить можно только по кабелю.</div>';
+    }
+  }
   $('devCard').innerHTML = rows.map(r => '<div class="row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
 }
 function renderDays(mask) {
