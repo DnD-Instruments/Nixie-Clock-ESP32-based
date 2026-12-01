@@ -30,6 +30,15 @@ void ConsoleIO::startCapture(size_t maxBytes) {
 
 String ConsoleIO::stopCapture() {
     capturing_ = false;
+    // Обрезка по лимиту могла разрезать UTF-8 символ: убираем незаконченный хвост (иначе JSON битый)
+    int end = capture_.length();
+    int k = end - 1;
+    while (k >= 0 && (static_cast<uint8_t>(capture_[k]) & 0xC0) == 0x80) --k;   // байты продолжения
+    if (k >= 0) {
+        const uint8_t lead = static_cast<uint8_t>(capture_[k]);
+        const int need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+        if (end - k < need) capture_.remove(k);
+    }
     String out = capture_;
     capture_ = "";
     return out;
