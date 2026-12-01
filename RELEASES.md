@@ -20,3 +20,4 @@
 | 2026-12-01 | 1.7.4-beta | 1.5 | 801_0.1 | Module-aware web (sound/light blocks inactive without the module), light sensor module flag; contract 1.5 |
 | 2026-12-01 | 1.8.0-beta | 1.6 | 801_0.1 | One-time identity/PIN entry from web, classic chime logic, 44.1 kHz sound and file uploads, volume ceiling, counters reset cable-only; contract 1.6 |
 | 2026-12-01 | 1.8.1-beta | 1.6 | 801_0.1 | Audio priorities (new sound cancels chime series, alarm over chime), alarm rings at least one minute, PIN-based identity |
+| 2026-12-01 | 1.8.2-beta | 1.7 | 801_0.1 | Button/encoder stops any sound, greeting and alarm melody pickers from SD, PIN-based identity, product name, file manager auto-numbering; contract 1.7 |
