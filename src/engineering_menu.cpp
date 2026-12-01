@@ -685,6 +685,46 @@ static bool handleCountersMenu(const String &command) {
 
 // Однократный ввод идентичности из веба (на собранном изделии, без кабеля): пока не записана.
 // Перезапись — только по кабелю (unlock в инженерном меню): из веба записанное не меняется.
+// Символ PIN -> число (SERIAL_NUMBERS §1: 0-9, затем A..Z без I, O, Q); -1 — недопустимый
+static int pinCharValue(char c) {
+    static const char kAlphabet[] = "0123456789ABCDEFGHJKLMNPRSTUVWXYZ";
+    for (int i = 0; kAlphabet[i]; ++i) if (kAlphabet[i] == c) return i;
+    return -1;
+}
+
+// Идентичность серийного изделия из PIN (SERIAL_NUMBERS §2: PPP M C E S Y Mo D N [-opt]):
+// изделие = PPP, механика = M.C, мажор платы = E; минор платы в PIN не кодируется — берётся
+// из поля «плата» или из профиля прошивки с этим мажором.
+static bool identityFromPin(const String& pinIn, const String& boardIn, DeviceIdentity& id, String& why) {
+    String pin = pinIn;
+    pin.toUpperCase();
+    const int dash = pin.indexOf('-');
+    const String core = dash < 0 ? pin : pin.substring(0, dash);
+    if (!identityValidateSerial(pin) || core.length() < 11) { why = "PIN: формат PPP M C E S Y Mo D N, символы 0-9 и A-Z без I, O, Q"; return false; }
+    for (int i = 0; i < 3; ++i) if (!isDigit(core[i])) { why = "PIN: код изделия — три цифры"; return false; }
+    const int M = pinCharValue(core[3]), C = pinCharValue(core[4]), E = pinCharValue(core[5]);
+    const int Mo = pinCharValue(core[8]), D = pinCharValue(core[9]);
+    if (M < 0 || C < 0 || E < 0 || M > 15 || C > 15 || E > 15) { why = "PIN: модель, версия и плата — до F"; return false; }
+    if (Mo < 1 || Mo > 12 || D < 1 || D > 31) { why = "PIN: неверная дата (месяц 1-C, день 1-Y)"; return false; }
+    if (E == 0) { why = "PIN: плата 0 — электроники нет; макеты пишутся по кабелю (set)"; return false; }
+    id.product_id = static_cast<uint16_t>(core.substring(0, 3).toInt());
+    id.mech_revision = static_cast<uint16_t>((M << 12) | (C << 8));
+    if (boardIn.length()) {
+        if (!identityParseRevision(boardIn, id.hw_revision)) { why = "плата: формат x.y[.z][-n], например 1.2"; return false; }
+        if ((id.hw_revision >> 12) != E) { why = "плата " + boardIn + " не совпадает с мажором платы в PIN (" + String(E) + ")"; return false; }
+    } else {
+        id.hw_revision = platformHwForMajor(id.product_id, static_cast<uint8_t>(E));
+        if (id.hw_revision == 0xFFFF) { why = "в прошивке нет профиля под плату " + String(E) + ".x — укажите плату"; return false; }
+    }
+    if (!platformFindProfile(id.product_id, id.hw_revision)) {
+        why = "эта прошивка не знает изделие " + core.substring(0, 3) + " с такой платой — проверьте PIN и плату";
+        return false;
+    }
+    strlcpy(id.unit_serial, pin.c_str(), sizeof(id.unit_serial));
+    id.crypto_scheme = CFG_CRYPTO_SCHEME_DEFAULT;
+    return true;
+}
+
 static void serviceIdentityCommand(String a) {
     if (identityIsUnlocked()) {
         Console.println("ERR сейчас открыта перезапись по кабелю (unlock) — закончите её там");
@@ -703,6 +743,36 @@ static void serviceIdentityCommand(String a) {
             return;
         }
         Console.println(identityWriteSerial(pin.c_str()) ? "[ID] PIN записан" : "ERR PIN не записан");
+        return;
+    }
+    if (a.startsWith("pinset ")) {
+        if (identityState() != IDENTITY_UNPROVISIONED) {
+            Console.println("ERR идентичность уже записана — изменить можно только по кабелю");
+            return;
+        }
+        String rest = a.substring(7);
+        rest.trim();
+        const int sp = rest.indexOf(' ');
+        const String pin = sp < 0 ? rest : rest.substring(0, sp);
+        String board = sp < 0 ? String("") : rest.substring(sp + 1);
+        board.trim();
+        DeviceIdentity id = identityGet();
+        String why;
+        if (!identityFromPin(pin, board, id, why)) {
+            Console.println("ERR " + why);
+            return;
+        }
+        if (!identityWrite(id)) {
+            Console.println("ERR запись не удалась (NVS)");
+            return;
+        }
+        char hw[16], mech[16];
+        identityFormatHw(id.hw_revision, hw, sizeof(hw));
+        identityFormatMech(id.mech_revision, mech, sizeof(mech));
+        (void)runtimeCounterSaveNow();
+        Console.printf("[ID] Записано: изделие %u, плата %s, механика %s, PIN %s. Перезагрузка…\n",
+                       static_cast<unsigned>(id.product_id), hw, mech, id.unit_serial);
+        webRequestRestart(1500);
         return;
     }
     if (a.startsWith("set ")) {
@@ -741,7 +811,7 @@ static void serviceIdentityCommand(String a) {
         webRequestRestart(1500);   // после ответа веба
         return;
     }
-    Console.println("ERR svc id set <изделие> <плата> <механика> [PIN] | svc id pin <PIN>");
+    Console.println("ERR svc id pinset <PIN> [плата] | svc id pin <PIN>");
 }
 
 bool engineeringServiceCommand(const String& lowerCmd) {

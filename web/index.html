@@ -574,8 +574,10 @@ const setIf = (id, v) => { const el = $(id); if (document.activeElement !== el) 
 // «1.7.4-beta+20261201.g218cf7c9.dirty» -> «1.7.4-beta от 01.12.2026»: хеш и пометки — только в команде ver
 const buildTxt = b => { const m = /^([^+]+)\+(\d{4})(\d{2})(\d{2})/.exec(b || ''); return m ? m[1] + ' от ' + m[4] + '.' + m[3] + '.' + m[2] : (b || '—'); };
 function idWrite() {
-  const v = [idP.value, idH.value, idM.value, idPin.value].map(x => x.trim()).filter(Boolean).join(' ');
-  if (confirm('Записать идентичность «' + v + '»? Изменить потом можно только по кабелю.')) cmd('', 'svc id set ' + v);
+  const p = idPin.value.trim().toUpperCase(), h = idH.value.trim();
+  if (!p) { toast('Введите PIN', true); return; }
+  if (confirm('Записать идентичность по PIN ' + p + (h ? ', плата ' + h : '') + '? Изменить потом можно только по кабелю.'))
+    cmd('', 'svc id pinset ' + p + (h ? ' ' + h : ''));
 }
 function pinWrite() {
   const p = idPin.value.trim().toUpperCase();
@@ -666,10 +668,9 @@ function render() {
   if (!idb.contains(document.activeElement)) {
     if (!d.provisioned) {
       idb.innerHTML = '<div class="row"><span>Идентичность</span><b>не записана</b></div>' +
-        '<div class="row"><span>Изделие · плата · механика</span><span><input id="idP" value="801" style="width:56px"> <input id="idH" value="0.1" style="width:48px"> <input id="idM" value="1.1" style="width:48px"></span></div>' +
-        '<div class="pinlbl">Серийный номер (PIN)</div><div class="pinrow"><input id="idPin" placeholder="необязательно"></div>' +
-        '<div class="btns"><button onclick="idWrite()">Записать идентичность</button></div>' +
-        '<div class="hint">Записывается один раз; после записи часы перезагрузятся. Изменить потом можно только по кабелю.</div>';
+        '<div class="pinlbl">Серийный номер (PIN)</div><div class="pinrow"><input id="idPin" placeholder="например 80111116C11"></div>' +
+        '<div class="pinlbl">Плата, полная версия (необязательно)</div><div class="pinrow"><input id="idH" placeholder="из профиля прошивки"><button onclick="idWrite()">Записать</button></div>' +
+        '<div class="hint">Изделие, механика и мажор платы берутся из PIN; минор платы — из этого поля или из профиля прошивки. Записывается один раз, затем перезагрузка; изменить потом можно только по кабелю.</div>';
     } else if (!d.pin) {
       idb.innerHTML = '<div class="pinlbl">Серийный номер (PIN)</div><div class="pinrow"><input id="idPin"><button onclick="pinWrite()">Записать</button></div>' +
         '<div class="hint">Записывается один раз; изменить потом можно только по кабелю.</div>';
