@@ -173,7 +173,7 @@ bool otaEnable(uint32_t windowMs) {
     constexpr uint16_t kOtaPort = 3232;
     ArduinoOTA.setHostname(kOtaHostname);
     ArduinoOTA.setPort(kOtaPort);
-    ArduinoOTA.setPassword(OTA_PASSWORD);
+    ArduinoOTA.setPassword(accessPassword());   // пароль доступа (меняется в вебе / net pass)
     ArduinoOTA.setRebootOnSuccess(false);  // перезагружаемся сами — только после проверки образа
     setupCallbacks();
     ArduinoOTA.begin();
@@ -270,6 +270,12 @@ void otaDisable() {
 
 // OTA открыта постоянно, пока есть сеть; ota off — выключить до ota on
 static bool g_otaAuto = true;
+
+void otaApplyPassword() {
+#ifdef OTA_PASSWORD
+    if (otaIsEnabled()) ArduinoOTA.setPassword(accessPassword());
+#endif
+}
 
 void otaSetAuto(bool on) {
     g_otaAuto = on;

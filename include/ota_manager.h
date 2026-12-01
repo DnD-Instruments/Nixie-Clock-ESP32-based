@@ -8,6 +8,7 @@ bool otaEnable(uint32_t windowMs = OTA_WINDOW_MS);
 void otaDisable();
 // Постоянная OTA: true (по умолчанию) — открыта всегда, пока есть сеть; ota off выключает до ota on.
 void otaSetAuto(bool on);
+void otaApplyPassword();   // применить новый пароль доступа к OTA сразу
 void otaProcess();
 
 // Колбэк вызывается в момент старта OTA-передачи (ArduinoOTA.onStart).
