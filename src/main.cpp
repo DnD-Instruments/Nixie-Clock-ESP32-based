@@ -158,6 +158,14 @@ bool displayWakeByUser(const char* source) {
     }
     displayManager.triggerSleepOverrideIfNeeded(localTm);
     g_lampsOn = true;
+    // Зажигаем сразу, не дожидаясь секундного тика: сначала свежее время (без плавной смены
+    // со старого кадра), потом снимаем гашение и включаем выходы
+    displayManager.updateFromLocalTime(localTm, millis(),
+                                       config.alarm1.hour, config.alarm1.minute,
+                                       config.alarm2.hour, config.alarm2.minute);
+    displayManager.stopAnimations();
+    displayManager.setBlanked(false);
+    setDisplayOutputEnabled(true);
     Console.printf("\n[DISP] Лампы включены (%s) до следующего интервала активности\n", source);
     return true;
 }
