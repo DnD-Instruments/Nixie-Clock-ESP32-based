@@ -250,6 +250,10 @@ void initConfiguration() {
     config.chimes_per_hour = 1;
   }
   if (config.chime_active_start_hour > 24) config.chime_active_start_hour = 0;
+  if (config.chime_active_start_hour_2 > 24 || config.chime_active_end_hour_2 > 24) {
+    config.chime_active_start_hour_2 = 0;
+    config.chime_active_end_hour_2 = 0;
+  }
   if (config.chime_active_end_hour > 24) config.chime_active_end_hour = 24;
 
   if (config.brightness_sensor_max > 1023) config.brightness_sensor_max = 900;
@@ -453,6 +457,20 @@ void setDefaultConfig() {
     
     saveConfig();
     Console.print("\n[SYSTEM] Установлены настройки по умолчанию\n");
+}
+
+void formatBellIntervals(char* out, size_t outSize) {
+  const bool two = config.chime_active_start_hour_2 != config.chime_active_end_hour_2;
+  if (config.chime_active_start_hour == config.chime_active_end_hour && !two) {
+    strlcpy(out, "выкл", outSize);
+  } else if (!two) {
+    snprintf(out, outSize, "%02u-%02u", config.chime_active_start_hour, config.chime_active_end_hour);
+  } else if (config.chime_active_start_hour == config.chime_active_end_hour) {
+    snprintf(out, outSize, "%02u-%02u", config.chime_active_start_hour_2, config.chime_active_end_hour_2);
+  } else {
+    snprintf(out, outSize, "%02u-%02u, %02u-%02u", config.chime_active_start_hour, config.chime_active_end_hour,
+             config.chime_active_start_hour_2, config.chime_active_end_hour_2);
+  }
 }
 
 void saveConfig() {

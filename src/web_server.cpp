@@ -151,6 +151,7 @@ void handleState() {
     snd["alarm"] = config.alarm_volume; snd["bell"] = config.chime_volume; snd["notify"] = config.notification_volume;
     snd["bph"] = config.chimes_per_hour;
     snd["bellFrom"] = config.chime_active_start_hour; snd["bellTo"] = config.chime_active_end_hour;
+    snd["bellFrom2"] = config.chime_active_start_hour_2; snd["bellTo2"] = config.chime_active_end_hour_2;
     snd["startup"] = config.startup_sound_enabled;
 
     JsonObject dsp = doc["display"].to<JsonObject>();

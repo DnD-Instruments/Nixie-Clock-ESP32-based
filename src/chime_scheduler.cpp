@@ -45,9 +45,12 @@ static bool isHourInHalfOpenRange(uint8_t hour, uint8_t startHour, uint8_t endHo
 
 static bool isBellActiveBySchedule(const tm& localTm) {
     const uint8_t hour = static_cast<uint8_t>((localTm.tm_hour < 0) ? 0 : (localTm.tm_hour % 24));
-    return isHourInHalfOpenRange(hour,
-                                 config.chime_active_start_hour,
-                                 config.chime_active_end_hour);
+    // Два интервала (например, утро и вечер — днём тихо); второй выключен, если начало = концу
+    if (isHourInHalfOpenRange(hour, config.chime_active_start_hour, config.chime_active_end_hour)) {
+        return true;
+    }
+    return config.chime_active_start_hour_2 != config.chime_active_end_hour_2 &&
+           isHourInHalfOpenRange(hour, config.chime_active_start_hour_2, config.chime_active_end_hour_2);
 }
 
 static void scheduleChime(PendingChimeType type, uint8_t repeats) {
