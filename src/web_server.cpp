@@ -147,7 +147,7 @@ void handleServiceLogin() {
 void handleLogin() {
 #ifdef OTA_PASSWORD
     JsonDocument in;
-    if (deserializeJson(in, g_server.arg("plain")) || String(in["password"] | "") != OTA_PASSWORD) {
+    if (deserializeJson(in, g_server.arg("plain")) || String(in["password"] | "") != accessPassword()) {
         delay(400);  // замедляем перебор
         g_server.send(403, "application/json", "{\"error\":\"password\"}");
         return;
@@ -316,7 +316,8 @@ bool cableOnly(const String& cmd) {
     String c = cmd; c.toLowerCase(); c.trim();
     // + шаги, которые ждут ввода с клавиатуры терминала (ручная настройка пояса) — из веба повиснут
     return c == "em" || c.startsWith("pin ") || c == "unlock" || c == "default" || c == "100" ||
-           c.startsWith("svc pass") || c == "svc counters reset";   // моточасы обнуляются только по кабелю
+           c.startsWith("svc pass") || c == "svc counters reset" ||
+           c.startsWith("net pass");   // пароль по кабелю — без старого (физический доступ); в вебе — со старым   // моточасы обнуляются только по кабелю
 }
 
 void handleCmd() {
@@ -389,6 +390,28 @@ void handleScan() {
 
 }  // namespace
 
+// Смена пароля доступа из веба: нужен текущий пароль
+void handlePassword() {
+    if (!requireAuth()) return;
+    JsonDocument in;
+    deserializeJson(in, g_server.arg("plain"));
+    const String oldPw = in["old"] | "";
+    const String newPw = in["new"] | "";
+    JsonDocument out;
+    if (!accessPassword() || oldPw != accessPassword()) {
+        delay(400);
+        out["ok"] = false; out["out"] = "Текущий пароль неверный";
+    } else if (!setAccessPassword(newPw.c_str()) || newPw.length() == 0) {
+        out["ok"] = false; out["out"] = "Новый пароль: 8–32 символа, латиница, цифры и знаки, без пробелов";
+    } else {
+        otaApplyPassword();
+        out["ok"] = true; out["out"] = "Пароль изменён: веб и обновление по сети — сразу, точка доступа часов — при следующем включении";
+        Console.println("\n[WEB] Пароль доступа изменён");
+    }
+    String s; serializeJson(out, s);
+    g_server.send(200, "application/json", s);
+}
+
 void webRequestRestart(uint32_t delayMs) {
     g_restartAt = millis() + delayMs;
 }
@@ -439,6 +462,7 @@ void webInit() {
         }
     });
     // Менеджер файлов: звук на карту (браузер уже перегнал его в WAV PCM16)
+    g_server.on("/api/password", HTTP_POST, handlePassword);
     g_server.on("/api/sd/list", HTTP_GET, handleSdList);
     g_server.on("/api/sd/delete", HTTP_POST, handleSdDelete);
     g_server.on("/api/sd/upload", HTTP_POST, []() {

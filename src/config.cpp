@@ -291,6 +291,14 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.time_12h > 1) config.time_12h = 0;
+  {   // пароль доступа: только печатные символы и конец строки, иначе — пароль сборки
+    bool okPw = memchr(config.access_password, 0, sizeof(config.access_password)) != nullptr;
+    for (size_t i = 0; okPw && config.access_password[i]; ++i) {
+      const char c = config.access_password[i];
+      okPw = c > 0x20 && c < 0x7F;
+    }
+    if (!okPw) memset(config.access_password, 0, sizeof(config.access_password));
+  }
   if (config.light_sensor_module > 1) config.light_sensor_module = 0;
   // Поля 1.8: громкость второго будильника и номер приветствия (раньше — общий будильник и вкл/выкл)
   // sizeof(Config) мог не вырасти (поля легли в выравнивание), поэтому смотрим на метку, а не на размер
@@ -490,6 +498,27 @@ void formatBellIntervals(char* out, size_t outSize) {
     snprintf(out, outSize, "%02u-%02u, %02u-%02u", config.chime_active_start_hour, config.chime_active_end_hour,
              config.chime_active_start_hour_2, config.chime_active_end_hour_2);
   }
+}
+
+const char* accessPassword() {
+  if (config.access_password[0]) return config.access_password;
+#ifdef OTA_PASSWORD
+  return OTA_PASSWORD;
+#else
+  return nullptr;
+#endif
+}
+
+bool setAccessPassword(const char* pw) {
+  const size_t n = pw ? strlen(pw) : 0;
+  if (n != 0 && (n < 8 || n >= sizeof(config.access_password))) return false;   // WPA2 точки доступа — от 8
+  for (size_t i = 0; i < n; ++i) {
+    if (pw[i] <= 0x20 || pw[i] >= 0x7F) return false;
+  }
+  memset(config.access_password, 0, sizeof(config.access_password));
+  if (n) memcpy(config.access_password, pw, n);
+  saveConfig();
+  return true;
 }
 
 void saveConfig() {

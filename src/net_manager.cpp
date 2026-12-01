@@ -70,7 +70,7 @@ void startAp() {
     if (g_apActive) return;
     WiFi.mode(anyConfigured() ? WIFI_AP_STA : WIFI_AP);
 #ifdef OTA_PASSWORD
-    const bool ok = WiFi.softAP(g_apSsid, OTA_PASSWORD);  // пароль экземпляра — пока общий из secrets.ini
+    const bool ok = WiFi.softAP(g_apSsid, accessPassword());  // пароль доступа (меняется в вебе / net pass)
 #else
     const bool ok = WiFi.softAP(g_apSsid);
 #endif

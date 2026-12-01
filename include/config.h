@@ -180,6 +180,7 @@ struct Config {
     uint8_t startup_melody;         // Приветствие: 0 — нет, 1..99 — /system/system_N, 101..199 — мелодия будильника N-100, 255 — стандартное
     uint8_t light_sensor_module;    // 1 — датчик света установлен (I2C); 0 — нет, автояркость недоступна
     uint8_t sound_cfg_rev;          // 2 — поля alarm2_volume/startup_melody заполнены (могли лечь в бывший хвост-выравнивание)
+    char access_password[33];       // Пароль доступа по сети (веб, OTA, точка доступа); пусто — из сборки (secrets.ini)
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };
@@ -202,6 +203,11 @@ inline const char* chimeModeName(uint8_t perHour) {
 
 // Интервалы боя текстом: «08-12, 14-22» / «08-22» (для меню и журнала)
 void formatBellIntervals(char* out, size_t outSize);
+
+// Пароль доступа по сети: заданный пользователем или, если пусто, из сборки; nullptr — паролей нет
+const char* accessPassword();
+// Сменить пароль (8..32 печатных символа без пробелов); пустая строка — вернуть пароль сборки
+bool setAccessPassword(const char* pw);
 
 void initConfiguration();
 void setDefaultConfig();

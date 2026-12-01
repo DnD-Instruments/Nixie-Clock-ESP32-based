@@ -374,6 +374,18 @@
   </section>
 
   <!-- ДАТЧИК СВЕТА -->
+  <section id="pass">
+    <button class="linkbtn" onclick="show('about')">← Устройство</button>
+    <h2>Пароль доступа</h2>
+    <div class="card">
+      <div class="pinlbl">Текущий пароль</div><div class="pinrow"><input id="pwOld" type="password" autocomplete="current-password"></div>
+      <div class="pinlbl">Новый пароль</div><div class="pinrow"><input id="pwNew" type="password" autocomplete="new-password"></div>
+      <div class="pinlbl">Новый пароль ещё раз</div><div class="pinrow"><input id="pwNew2" type="password" autocomplete="new-password"><button onclick="passChange()">Сменить</button></div>
+      <div class="hint">Один пароль на вход в веб, обновление прошивки по сети и точку доступа часов. 8–32 символа без пробелов.
+        Забыли — по кабелю: <code>net pass default</code> вернёт пароль сборки.</div>
+    </div>
+  </section>
+
   <section id="files">
     <button class="linkbtn" onclick="show('about')">← Устройство</button>
     <h2>Файлы на карте <span id="fmFree" style="text-transform:none"></span></h2>
@@ -398,6 +410,7 @@
     <div class="card">
       <div class="row"><span>Wi-Fi</span><b id="devNet">—</b></div>
       <button class="linkbtn" onclick="show('wifi')">Настройки Wi-Fi ›</button>
+      <button class="linkbtn" onclick="show('pass')">Пароль доступа ›</button>
     </div>
     <h2>Изделие</h2>
     <div class="card" id="devCard"></div>
@@ -610,6 +623,14 @@ function idWrite() {
 function pinWrite() {
   const p = idPin.value.trim().toUpperCase();
   if (p && confirm('Записать серийный номер ' + p + '? Изменить потом можно только по кабелю.')) cmd('', 'svc id pin ' + p);
+}
+async function passChange() {
+  if (pwNew.value !== pwNew2.value) { toast('Новые пароли не совпадают', true); return; }
+  try {
+    const r = await api('/api/password', {old: pwOld.value, new: pwNew.value});
+    toast(r.out, !r.ok);
+    if (r.ok) { pwOld.value = pwNew.value = pwNew2.value = ''; show('about'); }
+  } catch (e) {}
 }
 function hm(a) { return pad(a.h) + ':' + pad(a.m); }
 function render() {

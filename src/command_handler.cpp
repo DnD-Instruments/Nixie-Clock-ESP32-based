@@ -181,6 +181,19 @@ void handleCommand(String command) {
         audioPrintSdInfo();
         return;
     }
+    // Пароль доступа по сети — только по кабелю: net pass <новый> | net pass default (из сборки)
+    if (lowerCommand.startsWith("net pass")) {
+        String pw = command.length() > 9 ? command.substring(9) : String("");
+        pw.trim();
+        if (pw.equalsIgnoreCase("default")) pw = "";
+        if (lowerCommand.equals("net pass") || !setAccessPassword(pw.c_str())) {
+            Console.println("ERR net pass <8-32 символа без пробелов> | net pass default");
+            return;
+        }
+        otaApplyPassword();
+        Console.println(pw.length() ? "[NET] Пароль доступа изменён" : "[NET] Пароль доступа — из сборки");
+        return;
+    }
     if (lowerCommand.equals("net")) {
         netPrintStatus();
         return;
