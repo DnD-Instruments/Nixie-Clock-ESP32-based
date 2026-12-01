@@ -351,18 +351,32 @@ static void handleDisplayButtonAction(uint8_t buttonEvent) {
     }
 }
 
+// Любой звук (будильник, бой, приветствие, мелодия) — первое нажатие кнопки или поворот
+// энкодера только глушит его: быстро отменить звук рукой, например во время разговора
+static bool stopSoundByUser(const char* source) {
+    if (alarmIsRinging()) {
+        alarmStopRinging();
+        return true;
+    }
+    if (audioIsPlaying() || chimeSchedulerIsBusy()) {
+        chimeSchedulerCancel();
+        audioStopPlayback();
+        Console.printf("\n[AUDIO] Звук остановлен (%s)\n", source);
+        return true;
+    }
+    return false;
+}
+
 static void onButtonEvent(uint8_t buttonEvent) {
+    if (stopSoundByUser("кнопка")) return;
     // Нажатие на погашенных лампах только будит их (действие не выполняется)
     if (displayWakeByUser("кнопка")) return;
     handleDisplayButtonAction(buttonEvent);
 }
 
 static void onAlarmButtonEvent(uint8_t buttonEvent) {
-    // Звенит будильник — кнопка только выключает его
-    if (alarmIsRinging()) {
-        alarmStopRinging();
-        return;
-    }
+    // Звенит будильник или играет любой звук — кнопка только глушит его
+    if (stopSoundByUser("кнопка")) return;
     if (displayWakeByUser("кнопка")) return;
     handleDisplayButtonAction(buttonEvent);
 
@@ -384,6 +398,7 @@ static void onAlarmButtonEvent(uint8_t buttonEvent) {
 static void onEncoderEvent(int32_t delta, int32_t position) {
     (void)position;
 
+    if (stopSoundByUser("энкодер")) return;
     if (displayWakeByUser("энкодер")) return;
 
     const PlatformCapabilities& caps = platformGetCapabilities();
