@@ -22,6 +22,8 @@
 #include <esp_system.h>
 #include <esp_ota_ops.h>
 #include <Update.h>
+#include <SD.h>
+#include "audio_task.h"
 
 namespace {
 
@@ -31,6 +33,9 @@ String g_serviceToken;          // доступ к разделу «Сервис
 bool g_uploadOk = false;
 String g_uploadMsg;
 size_t g_uploadSize = 0;
+File g_sdFile;                 // приём файла на карту
+String g_sdPath;
+
 uint32_t g_restartAt = 0;
 bool g_started = false;
 
@@ -49,6 +54,72 @@ bool requireAuth() {
     if (authorized()) return true;
     g_server.send(401, "application/json", "{\"error\":\"auth\"}");
     return false;
+}
+
+// Куда можно писать с веба: только звуковые каталоги карты, только .wav, без «..»
+bool sdPathAllowed(const String& p) {
+    if (p.indexOf("..") >= 0 || !p.endsWith(".wav")) return false;
+    return p.startsWith("/alarms/") || p.startsWith("/system/") || p.startsWith("/bells/");
+}
+
+// Удалить файлы с тем же номером (alarm_3__*.wav), чтобы новый не спорил со старым
+void sdRemoveNumbered(const char* dir, const char* prefix, int n) {
+    File folder = SD.open(dir);
+    if (!folder || !folder.isDirectory()) return;
+    String victims[8];
+    int count = 0;
+    File f = folder.openNextFile();
+    while (f && count < 8) {
+        const String name = f.name();
+        f.close();
+        if (name.startsWith(prefix)) {
+            const int num = name.substring(strlen(prefix)).toInt();
+            if (num == n) victims[count++] = String(dir) + "/" + name;
+        }
+        f = folder.openNextFile();
+    }
+    folder.close();
+    for (int i = 0; i < count; ++i) SD.remove(victims[i]);
+}
+
+// Список звуковых файлов на карте
+void handleSdList() {
+    if (!requireAuth()) return;
+    JsonDocument doc;
+    doc["ok"] = audioSdReady();
+    JsonArray files = doc["files"].to<JsonArray>();
+    if (doc["ok"]) {
+        doc["totalMb"] = static_cast<uint32_t>(SD.totalBytes() / (1024ULL * 1024ULL));
+        doc["usedMb"] = static_cast<uint32_t>(SD.usedBytes() / (1024ULL * 1024ULL));
+        static const char* kDirs[] = {"/bells", "/alarms", "/system"};
+        for (const char* dir : kDirs) {
+            File folder = SD.open(dir);
+            if (!folder || !folder.isDirectory()) continue;
+            File f = folder.openNextFile();
+            while (f) {
+                if (!f.isDirectory()) {
+                    JsonObject o = files.add<JsonObject>();
+                    o["path"] = String(dir) + "/" + f.name();
+                    o["kb"] = static_cast<uint32_t>(f.size() / 1024);
+                }
+                f.close();
+                f = folder.openNextFile();
+            }
+            folder.close();
+        }
+    }
+    String s; serializeJson(doc, s);
+    g_server.send(200, "application/json", s);
+}
+
+void handleSdDelete() {
+    if (!requireAuth()) return;
+    JsonDocument in;
+    deserializeJson(in, g_server.arg("plain"));
+    const String p = in["path"] | "";
+    const bool ok = sdPathAllowed(p) && audioSdReady() && SD.remove(p);
+    if (ok) Console.printf("\n[WEB][SD] Удалён %s", p.c_str());
+    g_server.send(200, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false,\"out\":\"не удалось удалить\"}");
 }
 
 bool serviceOpen() {
@@ -357,6 +428,52 @@ void webInit() {
             g_uploadMsg = ok ? String("Образ принят, перезагрузка…") : (why.length() ? why : String("Образ отклонён"));
         } else if (up.status == UPLOAD_FILE_ABORTED) {
             Update.abort();
+            g_uploadMsg = "загрузка прервана";
+        }
+    });
+    // Менеджер файлов: звук на карту (браузер уже перегнал его в WAV PCM16)
+    g_server.on("/api/sd/list", HTTP_GET, handleSdList);
+    g_server.on("/api/sd/delete", HTTP_POST, handleSdDelete);
+    g_server.on("/api/sd/upload", HTTP_POST, []() {
+        if (!authorized()) { g_server.send(401, "application/json", "{\"error\":\"auth\"}"); return; }
+        JsonDocument out;
+        out["ok"] = g_uploadOk;
+        out["out"] = g_uploadMsg;
+        String s; serializeJson(out, s);
+        g_server.send(200, "application/json", s);
+    }, []() {
+        HTTPUpload& up = g_server.upload();
+        if (up.status == UPLOAD_FILE_START) {
+            g_uploadOk = false;
+            g_uploadSize = 0;
+            g_sdPath = g_server.arg("path");
+            if (!authorized()) { g_uploadMsg = "нет доступа"; return; }
+            if (!sdPathAllowed(g_sdPath)) { g_uploadMsg = "недопустимый путь " + g_sdPath; return; }
+            if (!audioSdReady()) { g_uploadMsg = "карта не смонтирована"; return; }
+            audioStopPlayback();   // поток с карты и запись не должны идти одновременно
+            const String dir = g_sdPath.substring(0, g_sdPath.lastIndexOf('/'));
+            if (!SD.exists(dir)) SD.mkdir(dir);
+            const int n = g_server.arg("num").toInt();
+            if (n > 0 && dir == "/alarms") sdRemoveNumbered("/alarms", "alarm_", n);
+            if (n > 0 && dir == "/system") sdRemoveNumbered("/system", "system_", n);
+            if (SD.exists(g_sdPath)) SD.remove(g_sdPath);
+            g_sdFile = SD.open(g_sdPath, FILE_WRITE);
+            g_uploadMsg = g_sdFile ? "приём" : "не удалось создать файл";
+            Console.printf("\n[WEB][SD] Загрузка %s", g_sdPath.c_str());
+        } else if (up.status == UPLOAD_FILE_WRITE) {
+            if (g_sdFile && g_sdFile.write(up.buf, up.currentSize) != up.currentSize) {
+                g_uploadMsg = "ошибка записи на карту";
+                g_sdFile.close();
+            }
+            g_uploadSize += up.currentSize;
+        } else if (up.status == UPLOAD_FILE_END) {
+            if (!g_sdFile) return;
+            g_sdFile.close();
+            g_uploadOk = true;
+            g_uploadMsg = "Записано: " + g_sdPath + " (" + String(static_cast<unsigned>(g_uploadSize / 1024)) + " КБ)";
+            Console.printf("\n[WEB][SD] %s", g_uploadMsg.c_str());
+        } else if (up.status == UPLOAD_FILE_ABORTED) {
+            if (g_sdFile) { g_sdFile.close(); SD.remove(g_sdPath); }
             g_uploadMsg = "загрузка прервана";
         }
     });
