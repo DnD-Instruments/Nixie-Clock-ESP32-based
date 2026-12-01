@@ -678,8 +678,11 @@ function schedDisplay(el, title, command, v) {
   }
   const am = el.querySelector('.am'), pm = el.querySelector('.pm');
   if (am._drag || pm._drag) return;
-  el._cur = [v[0], v[1], v[2] === v[3] ? 12 : v[2], v[2] === v[3] ? 12 : v[3]];
-  if (v[0] === v[1]) { el._cur[0] = 0; el._cur[1] = 0; }
+  // Сохранённые интервалы могут быть любыми (по умолчанию «весь день» 0–24): считаем горящие часы
+  // и раскладываем их на утро (0–12) и вечер (12–24) — так их понимает команда daw/dah.
+  const on = []; for (let h = 0; h < 24; h++) on.push(inIvl(h, v[0], v[1]) || inIvl(h, v[2], v[3]));
+  const part = (a, b, off) => { let f = -1, l = -1; for (let h = a; h < b; h++) if (on[h]) { if (f < 0) f = h; l = h; } return f < 0 ? [off, off] : [f, l + 1]; };
+  el._cur = [...part(0, 12, 0), ...part(12, 24, 12)];
   const label = () => { const c = el._cur; el.querySelector('.schedtxt span').textContent = ivlTxt(c[0], c[1]) + ', ' + ivlTxt(c[2], c[3]); };
   const send = () => { const c = el._cur; cmd('display', command + ' ' + c[0] + '-' + c[1] + ' ' + c[2] + '-' + c[3]); };
   rangeTrack(am, [el._cur[0], el._cur[1]], 0, 12, false, x => { el._cur[0] = x[0]; el._cur[1] = x[1]; send(); },

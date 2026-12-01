@@ -345,7 +345,8 @@ static bool findSdTestWav(char* outPath, size_t outPathSize) {
         File f = folder.openNextFile();
         while (f) {
             if (!f.isDirectory() && pathHasWavExtension(f.name())) {
-                strlcpy(outPath, f.name(), outPathSize);
+                // f.name() — только имя файла (без каталога): собираем полный путь
+                snprintf(outPath, outPathSize, "%s/%s", kAudioDirs[d], f.name());
                 f.close();
                 folder.close();
                 return true;
@@ -401,7 +402,8 @@ static bool findSdAlarmWavByMelody(uint8_t melodyNumber, char* outPath, size_t o
                     if (sscanf(name, "%*[^0-9]%d.wav", &parsed) == 1 ||
                         sscanf(name, "%d.wav", &parsed) == 1) {
                         if (parsed == static_cast<int>(melodyNumber)) {
-                            strlcpy(outPath, name, outPathSize);
+                            // name — без каталога: полный путь /alarms/<имя>
+                            snprintf(outPath, outPathSize, "%s/%s", dir, name);
                             f.close();
                             folder.close();
                             return true;
@@ -1123,6 +1125,43 @@ AudioStartStatus audioPlayFromFlashTest() {
     };
     strlcpy(cmd.path, selectedFlashFile, sizeof(cmd.path));
     return xQueueSend(g_audioQueue, &cmd, 0) == pdTRUE ? AudioStartStatus::Queued : AudioStartStatus::ErrorQueueUnavailable;
+}
+
+// Диагностика карты: смонтирована ли, тип, объём, что лежит в /alarms и /system
+void audioPrintSdInfo() {
+    const bool ok = ensureSdMounted(true);
+    Console.printf("\n[SD] Пины SPI: SCK=%d MISO=%d MOSI=%d CS=%d", SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
+    if (!ok) {
+        Console.println("\n[SD] Карта НЕ смонтирована: нет карты, плохой контакт/питание или не FAT32 (exFAT/NTFS не читаются)");
+        return;
+    }
+    const uint8_t t = SD.cardType();
+    Console.printf("\n[SD] Карта: %s, %llu МБ, занято %llu МБ из %llu МБ\n",
+                   t == CARD_MMC ? "MMC" : t == CARD_SD ? "SDSC" : t == CARD_SDHC ? "SDHC/SDXC" : "неизвестно",
+                   SD.cardSize() / (1024ULL * 1024ULL), SD.usedBytes() / (1024ULL * 1024ULL), SD.totalBytes() / (1024ULL * 1024ULL));
+    static const char* kDirs[] = {"/alarms", "/system", "/sfx"};
+    for (const char* dir : kDirs) {
+        File folder = SD.open(dir);
+        if (!folder || !folder.isDirectory()) {
+            Console.printf("[SD] %s — нет каталога\n", dir);
+            continue;
+        }
+        unsigned n = 0;
+        File f = folder.openNextFile();
+        while (f) {
+            if (!f.isDirectory()) {
+                ++n;
+                if (n <= 25) {
+                    Console.printf("[SD] %s/%s  %u КБ%s\n", dir, f.name(), static_cast<unsigned>(f.size() / 1024),
+                                   pathHasWavExtension(f.name()) ? "" : "  (не .wav — пропускается)");
+                }
+            }
+            f.close();
+            f = folder.openNextFile();
+        }
+        folder.close();
+        Console.printf("[SD] %s — файлов: %u\n", dir, n);
+    }
 }
 
 AudioStartStatus audioPlayFromSdTest() {

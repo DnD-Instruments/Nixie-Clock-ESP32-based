@@ -35,6 +35,7 @@ bool audioPlayTestTone(uint16_t frequencyHz = 880, uint16_t durationMs = 1200);
 bool audioPlaySfx(AudioSfxId id);
 AudioStartStatus audioPlayFromFlashTest();
 AudioStartStatus audioPlayFromSdTest();
+void audioPrintSdInfo();   // команда sd: диагностика карты
 bool audioPlayAlarmMelody(uint8_t melodyNumber);
 bool audioPlayChimeHourlyBell();
 bool audioPlayChimeQuarter();
