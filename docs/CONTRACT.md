@@ -1,6 +1,6 @@
-# Контракт обмена — версия 1.7
+# Контракт обмена — версия 1.8
 
-Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.7`, регистр `0x0107`).
+Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.8`, регистр `0x0108`).
 Правила версий и совместимости — стандарт `{ standarts }`, VERSIONING §9, §9.1 (C1–C6).
 
 ## Транспорт
@@ -40,6 +40,7 @@ VER contract=1.0 fw=1.0.0-a build=1.0.0-alpha+20261130.g1a2b3c4 product=801 hw=0
 
 | Версия | Изменение |
 | --- | --- |
+| 1.8 | Добавлено (совместимо): `net pass <новый>|clear` (только кабель), HTTP `/api/password {old,new}`, команда `light`; в `/api/state` поля `device.needPass`, `device.lightOk`, `device.lux`, `display.bright`. Изменено: пороги `mbe`/`sbe` и `display.brMin/brMax` — в люксах |
 | 1.7 | Добавлено (совместимо): `svc id pinset <PIN> [плата]`; `greet a N` (мелодия будильника как приветствие); в `/api/state` поле `device.productName`. Убрано из веба: выбор управления (`svc ui` — задаёт профиль платы) |
 | 1.6 | Добавлено (совместимо): `svc id set <изделие> <плата> <механика> [PIN]` и `svc id pin <PIN>` — однократно, пока не записано; в `/api/state` поле `device.provisioned`. Изменено: `svc counters reset` — только по кабелю; `bell play` играет бой наступающего часа |
 | 1.5 | Добавлено (совместимо): `svc light 1|0` (модуль «датчик света»); в `/api/state` поле `device.lightMod` |
