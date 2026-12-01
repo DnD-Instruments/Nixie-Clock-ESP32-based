@@ -141,9 +141,10 @@
   .console { font: 13px/1.45 ui-monospace, Consolas, monospace; background: #0c0a09;
              border-radius: 10px; padding: 10px; height: 260px; overflow: auto; white-space: pre-wrap; }
   nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0f0c0b; border-top: 1px solid var(--line);
-        display: grid; grid-template-columns: repeat(5, 1fr); }
-  nav a { color: var(--muted); text-decoration: none; text-align: center; font-size: 11px; padding: 8px 2px 10px; }
-  nav a svg { display: block; width: 26px; height: 26px; margin: 0 auto 2px; fill: none; stroke: currentColor;
+        display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;   /* сколько вкладок — столько равных колонок */
+        padding: 0 max(0px, calc((100% - 560px) / 2)); }   /* на широком экране — по центру, фон на всю ширину */
+  nav a { color: var(--muted); text-decoration: none; text-align: center; font-size: 12px; padding: 8px 2px 10px; }
+  nav a svg { display: block; width: 30px; height: 30px; margin: 0 auto 2px; fill: none; stroke: currentColor;
               stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
   nav a.on svg { filter: drop-shadow(0 0 3px var(--glow)); }
   nav a.on { color: var(--glow); }
