@@ -144,6 +144,7 @@ void handleState() {
         JsonObject o = al.add<JsonObject>();
         o["h"] = a->hour; o["m"] = a->minute; o["on"] = a->enabled;
         o["melody"] = a->melody; o["days"] = a->days_mask; o["once"] = a->once;
+        o["vol"] = (a == &config.alarm1) ? config.alarm_volume : config.alarm2_volume;
     }
 
     JsonObject snd = doc["sound"].to<JsonObject>();
@@ -153,6 +154,7 @@ void handleState() {
     snd["bellFrom"] = config.chime_active_start_hour; snd["bellTo"] = config.chime_active_end_hour;
     snd["bellFrom2"] = config.chime_active_start_hour_2; snd["bellTo2"] = config.chime_active_end_hour_2;
     snd["startup"] = config.startup_sound_enabled;
+    snd["greet"] = config.startup_melody;   // 0 — нет, 255 — стандартное, N — /system/system_N
 
     doc["time"]["h12"] = config.time_12h != 0;
 

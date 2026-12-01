@@ -36,7 +36,8 @@ bool audioPlaySfx(AudioSfxId id);
 AudioStartStatus audioPlayFromFlashTest();
 AudioStartStatus audioPlayFromSdTest();
 void audioPrintSdInfo();   // команда sd: диагностика карты
-bool audioPlayAlarmMelody(uint8_t melodyNumber);
+bool audioPlayAlarmMelody(uint8_t melodyNumber, uint8_t alarmIndex = 1);   // громкость своего будильника
+bool audioPlayGreeting();   // прослушать выбранное приветствие
 bool audioPlayChimeHourlyBell();
 bool audioPlayChimeQuarter();
 void audioStopPlayback();

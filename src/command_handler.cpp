@@ -100,12 +100,58 @@ void handleCommand(String command) {
     }
     // Прослушать мелодию будильника / остановить
     if (lowerCommand.startsWith("al play ")) {
-        const int n = lowerCommand.substring(8).toInt();
-        if (n >= 1 && n <= 99 && audioPlayAlarmMelody(static_cast<uint8_t>(n))) {
+        // al play N [1|2] — второй аргумент: чей будильник (его громкость)
+        String rest = lowerCommand.substring(8);
+        rest.trim();
+        const int sp = rest.indexOf(' ');
+        const int n = (sp < 0 ? rest : rest.substring(0, sp)).toInt();
+        const int who = sp < 0 ? 1 : rest.substring(sp + 1).toInt();
+        if (n >= 1 && n <= 99 && audioPlayAlarmMelody(static_cast<uint8_t>(n), who == 2 ? 2 : 1)) {
             Console.printf("Мелодия %d\n", n);
         } else {
             Console.println("ERR не удалось воспроизвести (звук выключен или нет файла)");
         }
+        return;
+    }
+    // Громкость будильника N: alv 1 70 (меняет звук и во время прослушивания)
+    if (lowerCommand.startsWith("alv ")) {
+        const int sp = lowerCommand.indexOf(' ', 4);
+        const int n = lowerCommand.substring(4, sp < 0 ? lowerCommand.length() : sp).toInt();
+        const long v = sp < 0 ? -1 : lowerCommand.substring(sp + 1).toInt();
+        if ((n != 1 && n != 2) || v < 0 || v > 100) {
+            Console.println("ERR alv: alv 1|2 0..100");
+            return;
+        }
+        if (n == 1) config.alarm_volume = static_cast<uint8_t>(v);
+        else config.alarm2_volume = static_cast<uint8_t>(v);
+        saveConfig();
+        Console.printf("Громкость будильника %d: %ld%%\n", n, v);
+        return;
+    }
+    // Прослушать бой и приветствие
+    if (lowerCommand.equals("bell play")) {
+        Console.println(audioPlayChimeHourlyBell() ? "Бой: воспроизведение" : "ERR файл боя не найден");
+        return;
+    }
+    // Приветствие при включении: greet 0 (нет) | greet std (стандартное) | greet N (/system/system_N) | greet play
+    if (lowerCommand.startsWith("greet")) {
+        String arg = lowerCommand.substring(5);
+        arg.trim();
+        if (arg.equals("play")) {
+            Console.println(audioPlayGreeting() ? "Приветствие: воспроизведение" : "ERR приветствие выключено");
+            return;
+        }
+        const long n = arg.equals("std") ? 255 : (arg.length() ? arg.toInt() : -1);
+        if (!(n == 255 || (n >= 0 && n <= 99)) || (n == 0 && !arg.equals("0"))) {
+            Console.println("ERR greet: 0 | std | 1..99 | play");
+            return;
+        }
+        config.startup_melody = static_cast<uint8_t>(n);
+        config.startup_sound_enabled = n != 0;
+        saveConfig();
+        if (n == 0) Console.println("Приветствие: нет");
+        else if (n == 255) Console.println("Приветствие: стандартное");
+        else Console.printf("Приветствие: мелодия %ld (/system)\n", n);
         return;
     }
     if (lowerCommand.equals("al stop")) {

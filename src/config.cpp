@@ -70,6 +70,9 @@ void applyNewUserSettingsDefaults() {
   config.light_sensor_resolution_bits = 10;
   config.startup_sound_enabled = true;
   config.soft_transition_ms = 150;
+  config.alarm2_volume = 50;
+  config.startup_melody = 255;
+  config.sound_cfg_rev = 2;
 }
 
 } // namespace
@@ -288,6 +291,17 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.time_12h > 1) config.time_12h = 0;
+  // Поля 1.8: громкость второго будильника и номер приветствия (раньше — общий будильник и вкл/выкл)
+  // sizeof(Config) мог не вырасти (поля легли в выравнивание), поэтому смотрим на метку, а не на размер
+  if (stored_size <= offsetof(Config, alarm2_volume) || config.sound_cfg_rev != 2) {
+    config.alarm2_volume = config.alarm_volume;
+    config.startup_melody = config.startup_sound_enabled ? 255 : 0;
+    config.sound_cfg_rev = 2;
+    saveConfig();
+  }
+  if (config.alarm2_volume > 100) config.alarm2_volume = 50;
+  if (config.startup_melody > 99 && config.startup_melody != 255) config.startup_melody = 255;
+  config.startup_sound_enabled = config.startup_melody != 0;
   if (config.soft_transition_ms > 600) {
     config.soft_transition_ms = 150;
   }
@@ -433,6 +447,9 @@ void setDefaultConfig() {
     config.notification_volume = 50;
     config.startup_sound_enabled = true;
     config.soft_transition_ms = 150;
+    config.alarm2_volume = 50;
+    config.startup_melody = 255;
+    config.sound_cfg_rev = 2;
     config.chimes_per_hour = 1;
     config.chime_active_start_hour = 0;
     config.chime_active_end_hour = 24;
