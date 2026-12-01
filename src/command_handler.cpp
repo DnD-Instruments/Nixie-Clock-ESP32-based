@@ -112,6 +112,10 @@ void handleCommand(String command) {
         Console.println("Воспроизведение остановлено");
         return;
     }
+    if (lowerCommand.equals("sd")) {
+        audioPrintSdInfo();
+        return;
+    }
     if (lowerCommand.equals("net")) {
         netPrintStatus();
         return;

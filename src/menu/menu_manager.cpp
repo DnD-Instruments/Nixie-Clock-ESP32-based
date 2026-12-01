@@ -667,6 +667,7 @@ void printQuickHelp() {
     Console.println("  log err      - Ошибки и аварийные перезагрузки (хранятся во флеше)");
     Console.println("  log clear    - Очистить журнал ошибок");
     Console.println("  net          - Состояние сети и адрес веб-интерфейса");
+    Console.println("  sd           - Карта microSD: смонтирована ли, объём, файлы в /alarms и /system");
 
     Console.println("\n  Работа с беспроводными интерфейсами:\n");
     Console.println("  ota on/off   - OTA: постоянно открыта, пока есть сеть / выключить");
