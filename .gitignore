@@ -9,3 +9,7 @@ __pycache__/
 # локальные настройки и секреты — вне git (см. стандарт, черновик «Эксплуатационные секреты»)
 platformio_local.ini
 secrets.ini
+
+# Готовые WAV для карты (сотни МБ) не храним: пересобираются из _source_mp3 скриптом audio/convert_hq.py
+audio/sd_card/alarms/*.wav
+audio/sd_card/system/*.wav
