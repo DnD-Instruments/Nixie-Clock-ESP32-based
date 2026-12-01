@@ -404,7 +404,7 @@
     <div class="card">
       <div class="row"><span>Что загружаем</span><select id="fmTarget" style="width:auto" onchange="fmUi()">
         <option value="fw">Прошивка (.bin)</option><option value="bellh">Бой: часовой удар</option>
-        <option value="bellq">Бой: фраза четверти</option><option value="alarm">Мелодия будильника</option>
+        <option value="bellq">Бой: мелодия четверти</option><option value="alarm">Мелодия будильника</option>
         <option value="greet">Приветствие</option></select></div>
       <div class="hint" id="fmNumHint" hidden></div>
       <input type="file" id="fwFile">
@@ -440,7 +440,7 @@
       <div class="hint" id="svcErr"></div>
     </div>
     <div id="svcBody">
-      <h2>Модули (макет)</h2>
+      <h2>Модули</h2>
       <div class="card" id="modCard">
         <div class="row"><span>Звук и будильник</span><label class="toggle"><input type="checkbox" id="mAudio" onchange="cmd('','svc audio '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Датчик света (I2C)</span><label class="toggle"><input type="checkbox" id="mLight" onchange="cmd('','svc light '+(this.checked?1:0))"><b></b></label></div>
