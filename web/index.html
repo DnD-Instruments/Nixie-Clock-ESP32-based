@@ -382,7 +382,7 @@
       <div class="pinlbl">Новый пароль</div><div class="pinrow"><input id="pwNew" type="password" autocomplete="new-password"></div>
       <div class="pinlbl">Новый пароль ещё раз</div><div class="pinrow"><input id="pwNew2" type="password" autocomplete="new-password"><button onclick="passChange()">Сменить</button></div>
       <div class="hint">Один пароль на вход в веб, обновление прошивки по сети и точку доступа часов. 8–32 символа без пробелов.
-        Забыли — по кабелю: <code>net pass default</code> вернёт пароль сборки.</div>
+        Забыли — по кабелю: <code>net pass clear</code> сбросит пароль, и веб попросит задать новый.</div>
     </div>
   </section>
 
@@ -481,6 +481,17 @@
     </div>
   </section>
 </main>
+
+<div id="firstRun" class="login" hidden>
+  <form class="card" onsubmit="firstRunSet(event)">
+    <h2 style="margin-top:0">Первое включение</h2>
+    <div class="hint" style="margin-top:0">Придумайте пароль для часов: он нужен для входа в эту страницу, обновления по сети и точки доступа часов. 8–32 символа без пробелов.</div>
+    <input type="password" id="frPw" placeholder="Пароль" autocomplete="new-password" style="margin-top:10px">
+    <input type="password" id="frPw2" placeholder="Пароль ещё раз" autocomplete="new-password" style="margin-top:8px">
+    <button class="primary" style="margin-top:10px">Задать пароль</button>
+    <div class="hint" id="frErr"></div>
+  </form>
+</div>
 
 <div id="login" class="login" hidden>
   <form class="card" onsubmit="login(event)">
@@ -623,6 +634,14 @@ function idWrite() {
 function pinWrite() {
   const p = idPin.value.trim().toUpperCase();
   if (p && confirm('Записать серийный номер ' + p + '? Изменить потом можно только по кабелю.')) cmd('', 'svc id pin ' + p);
+}
+// Первое включение: пароль ещё не задан — сначала задаём его, затем настройки WiFi
+async function firstRunSet(e) {
+  e.preventDefault();
+  if (frPw.value !== frPw2.value) { frErr.textContent = 'Пароли не совпадают'; return; }
+  const r = await api('/api/password', {old: '', new: frPw.value});
+  if (!r.ok) { frErr.textContent = r.out; return; }
+  $('firstRun').hidden = true; toast('Пароль задан'); await refresh(); show('wifi');
 }
 async function passChange() {
   if (pwNew.value !== pwNew2.value) { toast('Новые пароли не совпадают', true); return; }
@@ -997,8 +1016,12 @@ const show = id => {
 };
 document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.getAttribute('href').slice(1)); }));
 
-refresh().then(() => { if (S && !S.net.connected && S.net.ap) show('wifi'); });   // точка доступа — сразу WiFi
-setInterval(() => { if (!document.hidden && $('login').hidden) refresh(); }, 3000);
+// Первое включение — сначала пароль; точка доступа (нет сети) — сразу WiFi
+refresh().then(() => {
+  if (S && S.device.needPass) { $('firstRun').hidden = false; return; }
+  if (S && !S.net.connected && S.net.ap) show('wifi');
+});
+setInterval(() => { if (!document.hidden && $('login').hidden && $('firstRun').hidden) refresh(); }, 3000);
 </script>
 
 </body>

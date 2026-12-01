@@ -156,6 +156,10 @@ bool otaEnable(uint32_t windowMs) {
     Console.print("\n[OTA] В этой сборке OTA выключена: нет ota_password в secrets.ini");
     return false;
 #else
+    if (!accessPasswordSet()) {   // без пароля прошивку по сети мог бы залить кто угодно
+        Console.print("\n[OTA] Пароль доступа не задан (первое включение): OTA выключена до его задания");
+        return false;
+    }
     // OTA — подфункция: любая неудача здесь только сообщается и ничего не блокирует.
     const bool haveNetworks = (config.wifi_ssid[0] != '\0') || (config.wifi_ssid_2[0] != '\0');
     if (!haveNetworks) {

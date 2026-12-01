@@ -41,8 +41,9 @@ bool g_started = false;
 
 // ---------- доступ
 bool authorized() {
+    if (!accessPasswordSet()) return true;   // первое включение: пароль ещё не задан
 #ifndef OTA_PASSWORD
-    return true;   // пароль не задан в сборке — доступ без входа (только для разработки)
+    return true;   // сборка без паролей — доступ без входа (только для разработки)
 #else
     if (g_sessionToken.length() == 0 || !g_server.hasHeader("Cookie")) return false;
     const String cookie = g_server.header("Cookie");
@@ -147,6 +148,7 @@ void handleServiceLogin() {
 void handleLogin() {
 #ifdef OTA_PASSWORD
     JsonDocument in;
+    if (!accessPasswordSet()) { g_server.send(200, "application/json", "{\"ok\":true}"); return; }
     if (deserializeJson(in, g_server.arg("plain")) || String(in["password"] | "") != accessPassword()) {
         delay(400);  // замедляем перебор
         g_server.send(403, "application/json", "{\"error\":\"password\"}");
@@ -271,7 +273,8 @@ void handleState() {
     dev["pin"] = id.unit_serial;
     dev["profile"] = b ? b->profile : "";
     dev["identity"] = identityStateName(identityState());
-    dev["provisioned"] = identityState() != IDENTITY_UNPROVISIONED;   // записана ли (однократный ввод из веба)
+    dev["provisioned"] = identityState() != IDENTITY_UNPROVISIONED;
+    dev["needPass"] = !accessPasswordSet();   // первое включение: попросить придумать пароль   // записана ли (однократный ввод из веба)
     dev["fw"] = FW_VERSION_STR;
     dev["build"] = FW_VERSION_FULL;
     snprintf(buf, sizeof(buf), "%u.%u", (CFG_CONTRACT_VERSION >> 8) & 0xFF, CFG_CONTRACT_VERSION & 0xFF);
@@ -398,15 +401,23 @@ void handlePassword() {
     const String oldPw = in["old"] | "";
     const String newPw = in["new"] | "";
     JsonDocument out;
-    if (!accessPassword() || oldPw != accessPassword()) {
+    const bool firstRun = !accessPasswordSet();
+    if (!firstRun && oldPw != accessPassword()) {
         delay(400);
         out["ok"] = false; out["out"] = "Текущий пароль неверный";
-    } else if (!setAccessPassword(newPw.c_str()) || newPw.length() == 0) {
+    } else if (newPw.length() == 0 || !setAccessPassword(newPw.c_str())) {
         out["ok"] = false; out["out"] = "Новый пароль: 8–32 символа, латиница, цифры и знаки, без пробелов";
     } else {
         otaApplyPassword();
-        out["ok"] = true; out["out"] = "Пароль изменён: веб и обновление по сети — сразу, точка доступа часов — при следующем включении";
-        Console.println("\n[WEB] Пароль доступа изменён");
+        if (firstRun) {   // сразу входим с новым паролем
+            char tok[33];
+            for (int i = 0; i < 16; ++i) snprintf(tok + i * 2, 3, "%02x", static_cast<unsigned>(esp_random() & 0xFF));
+            g_sessionToken = tok;
+            g_server.sendHeader("Set-Cookie", "sid=" + g_sessionToken + "; Path=/; HttpOnly; SameSite=Strict");
+        }
+        out["ok"] = true;
+        out["out"] = firstRun ? "Пароль задан" : "Пароль изменён: веб и обновление по сети — сразу, точка доступа часов — при следующем включении";
+        Console.println(firstRun ? "\n[WEB] Пароль доступа задан (первое включение)" : "\n[WEB] Пароль доступа изменён");
     }
     String s; serializeJson(out, s);
     g_server.send(200, "application/json", s);
