@@ -1,3 +1,4 @@
+#include "platform_profile.h"
 #include "console_io.h"
 #include "input_handler.h"
 #include "hardware.h"
@@ -32,7 +33,8 @@ static bool alarmVeryLongPressHandled = false;
 void initInputHandler() {
     // Энкодер уже инициализирован в setup(), просто сбрасываем состояние
     if (!encoderInitialized) {
-        lastEncoderPos = encoder.getCount();
+        // Неподключённый ESP32Encoder (энкодера нет у платы) падает на getCount — не трогаем
+        lastEncoderPos = platformGetCapabilities().encoder_enabled ? encoder.getCount() : 0;
         encoderInitialized = true;
         Console.println("\n[INPUT] Input handler initialized");
     }
@@ -161,7 +163,9 @@ void handleEncoderRotation() {
 // Обработка всех входов (вызывать в loop)
 void processAllInputs() {
     // 1. Проверяем кнопку
-    uint8_t buttonEvent = checkButton();
+    // Кнопка энкодера и вращение — только если энкодер есть у платы
+    const bool enc = platformGetCapabilities().encoder_enabled;
+    uint8_t buttonEvent = enc ? checkButton() : BUTTON_NONE;
     uint8_t alarmButtonEvent = checkAlarmButton();
 
     // Базовая обработка кнопки (если нет коллбэка)
@@ -194,12 +198,12 @@ void processAllInputs() {
     }
     
     // 2. Проверяем энкодер
-    handleEncoderRotation();
+    if (enc) handleEncoderRotation();
 }
 
 // Геттеры
 int32_t getEncoderPosition() {
-    return encoder.getCount();
+    return platformGetCapabilities().encoder_enabled ? encoder.getCount() : 0;
 }
 
 int32_t getEncoderDelta() {
@@ -207,7 +211,7 @@ int32_t getEncoderDelta() {
 }
 
 void resetEncoderPosition() {
-    encoder.setCount(0);
+    if (platformGetCapabilities().encoder_enabled) encoder.setCount(0);
     lastEncoderPos = 0;
     encoderDelta = 0;
 }

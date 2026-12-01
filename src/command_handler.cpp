@@ -144,6 +144,13 @@ void handleCommand(String command) {
         Console.printf("[DISP][FX] Мягкая смена цифр: %ld мс\n", ms);
         return;
     }
+    // Формат времени на лампах: tf 12 / tf 24
+    if (lowerCommand.equals("tf 12") || lowerCommand.equals("tf 24")) {
+        config.time_12h = lowerCommand.endsWith("12") ? 1 : 0;
+        saveConfig();
+        Console.printf("[DISP] Формат времени: %s\n", config.time_12h ? "12 часов (AM/PM)" : "24 часа");
+        return;
+    }
     // Сон дисплея: disp wake — включить лампы до следующего интервала, disp sched — снова по расписанию
     if (lowerCommand.equals("disp wake")) {
         if (!displayWakeByUser("команда")) Console.println("[DISP] Лампы и так включены");

@@ -530,7 +530,11 @@ Nixie6Frame Nixie6SpiDriver::buildTimeFrameFromTm(const tm& sourceTm) const {
     // Для режима времени по умолчанию оба разделителя включены.
     f.startFlags = statusFlagsWithSeparators(true, true);
 
-    const uint8_t hour = static_cast<uint8_t>((sourceTm.tm_hour < 0) ? 0 : sourceTm.tm_hour % 24);
+    uint8_t hour = static_cast<uint8_t>((sourceTm.tm_hour < 0) ? 0 : sourceTm.tm_hour % 24);
+    if (config.time_12h) {
+        hour = static_cast<uint8_t>(hour % 12);   // 12-часовой формат: 00 -> 12, 13 -> 01
+        if (hour == 0) hour = 12;
+    }
     const uint8_t minute = static_cast<uint8_t>((sourceTm.tm_min < 0) ? 0 : sourceTm.tm_min % 60);
     const uint8_t second = static_cast<uint8_t>((sourceTm.tm_sec < 0) ? 0 : sourceTm.tm_sec % 60);
 

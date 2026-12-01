@@ -137,6 +137,11 @@ static void stopCathodesAntiPoisonProcedure(const char* reason = nullptr) {
     }
 }
 
+// Лампы горят / погашены. Расписание сверяется на смене минуты: после включения питания лампы
+// горят до конца текущей минуты, затем подчиняются расписанию. Действия пользователя — сразу.
+static bool g_lampsOn = true;
+static int g_lampsMinute = -1;
+
 static tm currentLocalTm() {
     const time_t localNow = utcToLocal(getCurrentUTCTime());
     tm localTm{};
@@ -152,6 +157,7 @@ bool displayWakeByUser(const char* source) {
         return false;
     }
     displayManager.triggerSleepOverrideIfNeeded(localTm);
+    g_lampsOn = true;
     Console.printf("\n[DISP] Лампы включены (%s) до следующего интервала активности\n", source);
     return true;
 }
@@ -159,10 +165,15 @@ bool displayWakeByUser(const char* source) {
 void displayReturnToSchedule() {
     if (displayManager.isSleepOverrideActive()) {
         displayManager.clearSleepOverride();
+        g_lampsOn = displayManager.isDisplayActiveBySchedule(currentLocalTm());
         Console.println("\n[DISP] Ручное включение снято: гашение по расписанию");
     } else {
         Console.println("\n[DISP] Дисплей и так работает по расписанию");
     }
+}
+
+bool displayLampsOn() {
+    return g_lampsOn;
 }
 
 void displaySleepState(bool& scheduleActive, bool& userWake) {
@@ -403,6 +414,11 @@ void setup() {
     otaSetTransferStartCallback(onOtaTransferStartDisplayMarker);
     otaInit();
     
+    if (platformGetCapabilities().encoder_enabled) {
+        initEncoderHardware();
+    } else {
+        Console.print("\n[INPUT] Энкодер отключён профилем платы: только кнопка");
+    }
     initInputHandler();
     setButtonCallback(onButtonEvent);
     setAlarmButtonCallback(onAlarmButtonEvent);
@@ -681,7 +697,12 @@ void processSecondTick() {
     uint8_t currentSecond = tm_info->tm_sec;
     const bool displayActiveByScheduleNow = displayManager.isDisplayActiveBySchedule(local_tm_info);
     const bool overrideWasActive = displayManager.isSleepOverrideActive();
-    const bool displayActiveNow = displayManager.isDisplayActiveNow(local_tm_info);
+    const bool scheduleOrUserNow = displayManager.isDisplayActiveNow(local_tm_info);
+    if (g_lampsMinute != local_tm_info.tm_min) {
+        if (g_lampsMinute >= 0) g_lampsOn = scheduleOrUserNow;   // первую минуту после старта лампы горят
+        g_lampsMinute = local_tm_info.tm_min;
+    }
+    const bool displayActiveNow = g_lampsOn;
     if (overrideWasActive && !displayManager.isSleepOverrideActive() && displayActiveByScheduleNow) {
         Console.println("\n[DISP] Ручная активация сброшена: наступил штатный интервал активности");
     }

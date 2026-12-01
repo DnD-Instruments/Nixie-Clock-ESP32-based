@@ -20,10 +20,7 @@ static constexpr uint8_t SR595_OE_INACTIVE_LEVEL = HIGH;
 
 void initHardware() {
 // Настройка пинов Энкодера и кнопок
-    pinMode(ENC_A, INPUT_PULLUP);
-    pinMode(ENC_B, INPUT_PULLUP);
-    pinMode(ENC_BTN, INPUT_PULLUP);
-    
+    // Энкодер настраивается позже (initEncoderHardware), только если он есть у платы
     pinMode(ALARM_BTN, INPUT_PULLUP);
 
     // Линии 74HC595: сразу переводим в выход и удерживаем в лог.0
@@ -37,13 +34,17 @@ void initHardware() {
     digitalWrite(SR595_OE_PIN, SR595_OE_ACTIVE_LEVEL);
     displayOutputEnabled = true;
 
-    // Инициализация энкодера
+    Console.begin(115200);
+    delay(300);
+}
+
+void initEncoderHardware() {
+    pinMode(ENC_A, INPUT_PULLUP);
+    pinMode(ENC_B, INPUT_PULLUP);
+    pinMode(ENC_BTN, INPUT_PULLUP);
     encoder.attachSingleEdge(ENC_A, ENC_B);
     encoder.setFilter(15000);
     encoder.setCount(0);
-
-    Console.begin(115200);
-    delay(300);
 }
 
 void setDisplayOutputEnabled(bool enabled) {

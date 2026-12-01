@@ -229,6 +229,8 @@ static bool setI2SRate(uint32_t sampleRate) {
     return true;
 }
 
+static constexpr uint32_t kI2sIdleOffMs = 2000;   // тишина дольше — шина I2S выключается
+
 static void stopI2S() {
     if (!g_i2sReady) {
         return;
@@ -237,6 +239,13 @@ static void stopI2S() {
     i2s_zero_dma_buffer(AUDIO_I2S_PORT);
     i2s_driver_uninstall(AUDIO_I2S_PORT);
     g_i2sReady = false;
+    // Линии держим в нуле: без тактов MAX98357A уходит в отключение и молчит,
+    // а «висящие» входы ловили бы наводки.
+    const uint8_t pins[] = {AUDIO_I2S_BCLK_PIN, AUDIO_I2S_LRCLK_PIN, AUDIO_I2S_DOUT_PIN};
+    for (uint8_t pin : pins) {
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, LOW);
+    }
 }
 
 static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& outStream) {
@@ -967,9 +976,14 @@ static void audioTaskEntry(void* /*param*/) {
             continue;
         }
 
-        if (!g_i2sReady && !initI2S()) {
-            vTaskDelay(pdMS_TO_TICKS(300));
-            continue;
+        // В тишине шину I2S гасим: постоянные такты дают слышимый писк в динамике.
+        // Поднимается снова сама при команде воспроизведения (applyCommand -> initI2S).
+        static uint32_t lastSoundMs = 0;
+        if (wav.active || tone.active) {
+            lastSoundMs = millis();
+        } else if (g_i2sReady && millis() - lastSoundMs > kI2sIdleOffMs) {
+            stopI2S();
+            Console.print("\n[AUDIO] Тишина: шина I2S остановлена");
         }
 
         if (wav.active) {

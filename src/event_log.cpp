@@ -76,7 +76,7 @@ const char* resetName(esp_reset_reason_t r) {
         case ESP_RST_POWERON: return "включение питания";
         case ESP_RST_EXT: return "внешний сброс";
         case ESP_RST_SW: return "программная перезагрузка";
-        case ESP_RST_PANIC: return "ПАНИКА (исключение)";
+        case ESP_RST_PANIC: return "сбой программы (исключение)";
         case ESP_RST_INT_WDT: return "сторож прерываний";
         case ESP_RST_TASK_WDT: return "сторож задач";
         case ESP_RST_WDT: return "сторожевой таймер";
