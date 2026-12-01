@@ -462,9 +462,19 @@ void webInit() {
             g_uploadMsg = g_sdFile ? "приём" : "не удалось создать файл";
             Console.printf("\n[WEB][SD] Загрузка %s", g_sdPath.c_str());
         } else if (up.status == UPLOAD_FILE_WRITE) {
-            if (g_sdFile && g_sdFile.write(up.buf, up.currentSize) != up.currentSize) {
-                g_uploadMsg = "ошибка записи на карту";
-                g_sdFile.close();
+            // Короткая запись (сбой линии на макете) — дописываем остаток, до 3 попыток
+            if (g_sdFile) {
+                size_t done = 0;
+                for (int attempt = 0; attempt < 4 && done < up.currentSize; ++attempt) {
+                    if (attempt) delay(5);
+                    done += g_sdFile.write(up.buf + done, up.currentSize - done);
+                }
+                if (done != up.currentSize) {
+                    g_uploadMsg = "ошибка записи на карту";
+                    g_sdFile.close();
+                    SD.remove(g_sdPath);   // недописанный файл не оставляем
+                    Console.printf("\n[WEB][SD] Сбой записи %s на %u КБ", g_sdPath.c_str(), static_cast<unsigned>(g_uploadSize / 1024));
+                }
             }
             g_uploadSize += up.currentSize;
         } else if (up.status == UPLOAD_FILE_END) {

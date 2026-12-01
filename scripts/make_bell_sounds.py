@@ -56,7 +56,14 @@ def mix(parts, total):
     return buf
 
 
-def save(path, buf, peak=0.8):
+def resample(buf, rate):
+    # линейная интерполяция: синтез идёт в 16 кГц, для карты переводим в 44,1 кГц
+    k = RATE / rate
+    return [buf[min(int(i * k), len(buf) - 1)] * (1 - (i * k) % 1) + buf[min(int(i * k) + 1, len(buf) - 1)] * ((i * k) % 1)
+            for i in range(int(len(buf) / k))]
+
+
+def save(path, buf, peak=0.8, rate=RATE):
     m = max(1e-9, max(abs(v) for v in buf))
     k = peak * 32767 / m
     fade = int(RATE * 0.05)
@@ -69,14 +76,14 @@ def save(path, buf, peak=0.8):
     with wave.open(path, 'wb') as w:
         w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(RATE)
+        w.setframerate(rate)
         w.writeframes(bytes(data))
-    print('%s  %.1f с, %d КБ' % (os.path.relpath(path, ROOT), len(buf) / RATE, len(data) // 1024))
+    print('%s  %.1f с, %d Гц, %d КБ' % (os.path.relpath(path, ROOT), len(buf) / rate, rate, len(data) // 1024))
 
 
 hour = mix([(0.0, strike(392.0, 3.2))], 3.2)                       # соль: один глубокий удар
 quarter = mix([(0.0, strike(659.3, 1.4, 0.8)), (0.45, strike(523.3, 1.6, 0.8))], 2.1)   # ми-до
 
 save(os.path.join(ROOT, 'data', 'sfx_hourly_bell.wav'), hour)
-save(os.path.join(ROOT, 'audio', 'sd_card', 'bells', 'chime_hourly_bell.wav'), hour)
-save(os.path.join(ROOT, 'audio', 'sd_card', 'bells', 'chime_quarter.wav'), quarter)
+save(os.path.join(ROOT, 'audio', 'sd_card', 'bells', 'chime_hourly_bell.wav'), resample(hour, 44100), rate=44100)
+save(os.path.join(ROOT, 'audio', 'sd_card', 'bells', 'chime_quarter.wav'), resample(quarter, 44100), rate=44100)

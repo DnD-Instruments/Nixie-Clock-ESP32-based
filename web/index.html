@@ -406,7 +406,7 @@
       <button class="primary" style="margin-top:10px" onclick="fmUpload()">Загрузить</button>
       <progress id="fwProg" value="0" max="100" hidden></progress>
       <div class="hint" id="fwMsg">Прошивка проверяется до перезагрузки: изделие, плата, версия не ниже текущей (файл без «factory» из releases).
-        Звук — любой формат, который открывает браузер (MP3, WAV, OGG, M4A): перед отправкой он перегоняется в WAV 16 бит, моно, 22 кГц и ложится на карту.</div>
+        Звук — любой формат, который открывает браузер (MP3, WAV, OGG, M4A): перед отправкой он перегоняется в WAV 16 бит, 44,1 кГц (стерео, если исходник стерео) и ложится на карту.</div>
       <button class="linkbtn" onclick="show('files')">Удаление файлов ›</button>
     </div>
     <h2>Журнал</h2>
@@ -819,21 +819,27 @@ function fmUi() {
   fmNumRow.hidden = !(t === 'alarm' || t === 'greet');
   fwFile.accept = t === 'fw' ? '.bin' : 'audio/*,.wav,.mp3,.ogg,.m4a,.flac';
 }
-// Любой звук -> WAV PCM16 моно 22050 Гц (декодирует и пересэмплирует сам браузер)
+// Любой звук -> WAV PCM16 44,1 кГц, стерео как в исходнике (декодирует и пересэмплирует браузер).
+// Пик приводится к -1 дБ: «горячие» MP3 после пересэмплирования вылезают за шкалу и хрипят.
 async function toWav(file) {
-  const RATE = 22050, buf = await file.arrayBuffer();
+  const RATE = 44100, buf = await file.arrayBuffer();
   const ac = new (window.AudioContext || window.webkitAudioContext)();
   const src = await ac.decodeAudioData(buf); ac.close();
-  const off = new OfflineAudioContext(1, Math.ceil(src.duration * RATE), RATE);
+  const ch = Math.min(2, src.numberOfChannels);
+  const off = new OfflineAudioContext(ch, Math.ceil(src.duration * RATE), RATE);
   const node = off.createBufferSource(); node.buffer = src; node.connect(off.destination); node.start();
-  const pcm = (await off.startRendering()).getChannelData(0);
-  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const r = await off.startRendering();
+  const data = [...Array(ch)].map((_, c) => r.getChannelData(c)), n = data[0].length;
+  let peak = 1e-6; data.forEach(d => { for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i])); });
+  const k = 0.89 / peak * 32767;   // -1 дБ от полной шкалы
+  const bytes = n * ch * 2, out = new DataView(new ArrayBuffer(44 + bytes));
   const w = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
-  w(0, 'RIFF'); out.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
-  out.setUint32(24, RATE, true); out.setUint32(28, RATE * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
-  w(36, 'data'); out.setUint32(40, pcm.length * 2, true);
-  for (let i = 0; i < pcm.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+  w(0, 'RIFF'); out.setUint32(4, 36 + bytes, true); w(8, 'WAVE'); w(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true);
+  out.setUint32(24, RATE, true); out.setUint32(28, RATE * ch * 2, true); out.setUint16(32, ch * 2, true); out.setUint16(34, 16, true);
+  w(36, 'data'); out.setUint32(40, bytes, true);
+  let o = 44;
+  for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++, o += 2) out.setInt16(o, Math.round(data[c][i] * k), true);
   return new Blob([out], {type: 'audio/wav'});
 }
 async function fmUpload() {
