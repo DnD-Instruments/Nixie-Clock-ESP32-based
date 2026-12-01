@@ -75,10 +75,6 @@ static constexpr char FLASH_STARTUP_GREETING_WAV[] = "/startup_greeting.wav";
 static constexpr char SD_CHIME_HOUR_WAV[] = "/chime_hourly_bell.wav";
 static constexpr char SD_CHIME_QUARTER_WAV[] = "/chime_quarter.wav";
 static constexpr char SD_STARTUP_GREETING_WAV[] = "/startup_greeting.wav";
-static constexpr char SFX_BLE_ON[] = "/sfx_ble_on.wav";
-static constexpr char SFX_BLE_OFF[] = "/sfx_ble_off.wav";
-static constexpr char SFX_BLE_CONNECTED[] = "/sfx_ble_connected.wav";
-static constexpr char SFX_BLE_DISCONNECTED[] = "/sfx_ble_disconnected.wav";
 static constexpr char SFX_OK[] = "/sfx_ok.wav";
 static constexpr char SFX_ERROR[] = "/sfx_error.wav";
 
@@ -517,10 +513,6 @@ static void logFlashAudioInventory() {
     static const AssetSpec kFlashAssets[] = {
         { FLASH_ALARM_WAV, true },
         { FLASH_CHIMES_WAV, true },
-        { SFX_BLE_ON, true },
-        { SFX_BLE_OFF, true },
-        { SFX_BLE_CONNECTED, true },
-        { SFX_BLE_DISCONNECTED, true },
         { SFX_OK, true },
         { SFX_ERROR, true },
         { FLASH_STARTUP_GREETING_WAV, false }
@@ -674,10 +666,11 @@ static const char* startStatusNameInternal(AudioStartStatus status) {
 
 static const char* sfxPath(AudioSfxId id) {
     switch (id) {
-        case AudioSfxId::BleEnabled: return SFX_BLE_ON;
-        case AudioSfxId::BleDisabled: return SFX_BLE_OFF;
-        case AudioSfxId::BleConnected: return SFX_BLE_CONNECTED;
-        case AudioSfxId::BleDisconnected: return SFX_BLE_DISCONNECTED;
+        // звуки BLE убраны вместе с BLE (1,5 МБ внутренней памяти)
+        case AudioSfxId::BleEnabled:
+        case AudioSfxId::BleDisabled:
+        case AudioSfxId::BleConnected:
+        case AudioSfxId::BleDisconnected: return nullptr;
         case AudioSfxId::OperationOk: return SFX_OK;
         case AudioSfxId::OperationError: return SFX_ERROR;
         default: return nullptr;
