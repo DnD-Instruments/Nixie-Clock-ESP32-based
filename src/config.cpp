@@ -301,7 +301,7 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.alarm2_volume > 100) config.alarm2_volume = 50;
-  if (config.startup_melody > 99 && config.startup_melody != 255) config.startup_melody = 255;
+  if (config.startup_melody > 99 && config.startup_melody != 255 && (config.startup_melody < 101 || config.startup_melody > 199)) config.startup_melody = 255;
   config.startup_sound_enabled = config.startup_melody != 0;
   if (config.soft_transition_ms > 600) {
     config.soft_transition_ms = 150;
