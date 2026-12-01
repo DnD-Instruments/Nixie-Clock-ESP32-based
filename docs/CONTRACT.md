@@ -1,6 +1,6 @@
-# Контракт обмена — версия 1.3
+# Контракт обмена — версия 1.4
 
-Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.3`, регистр `0x0103`).
+Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.4`, регистр `0x0104`).
 Правила версий и совместимости — стандарт `{ standarts }`, VERSIONING §9, §9.1 (C1–C6).
 
 ## Транспорт
@@ -40,6 +40,7 @@ VER contract=1.0 fw=1.0.0-a build=1.0.0-alpha+20261130.g1a2b3c4 product=801 hw=0
 
 | Версия | Изменение |
 | --- | --- |
+| 1.4 | Добавлено (совместимо): команды `alv 1|2 N`, `al play N [1|2]`, `bell play`, `greet 0|std|N|play`; HTTP `/api/sd/list`, `/api/sd/upload?path=&num=`, `/api/sd/delete`; в `/api/state` поля `alarms[].vol`, `sound.greet` |
 | 1.3 | Добавлено (совместимо): команда `tf 12` / `tf 24` (формат времени на лампах); в `/api/state` поля `time.h12`, `display.lit` |
 | 1.2 | Добавлено (совместимо): команды `sd`, `disp wake`, `disp sched`; `bta HH-HH [HH2-HH2]` — второй интервал боя; `daw`/`dah` принимают «до полудня» и «после полудня» (`0-12 12-24`); в `/api/state` поля `sound.bellFrom2/bellTo2`, `display.schedOn/userWake` |
 | 1.1 | Добавлено: HTTP API (`/api/state`, `/api/cmd`, `/api/wifi/scan`, `/api/update`, вход); команды `tz set/presets/offset`, `log`, `log err`, `log clear`, `net`, `ap on`, `disp fx`, `svc …`, `al play/stop`, `wifi "SSID" пароль`; `bph hour/half/quarter/off`. Удалены команды BLE (`bon`, `boff`, `bdbg`) — BLE убран из изделия |
