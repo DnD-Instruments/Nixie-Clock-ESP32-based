@@ -79,6 +79,7 @@ public:
     void serviceTransition(uint32_t nowMs);
     void cancelTransition();
     bool isTransitionActive() const;
+    bool needsFastService() const;   // идёт переход или яркость < 100% — обслуживать ~1 кГц
 
 private:
     enum class MainMode : uint8_t { Time = 0, Date, Alarm1, Alarm2 };
@@ -141,7 +142,17 @@ private:
     // Накопитель доли нового кадра (‰): на каждом выводе прибавляем текущую долю, при
     // переполнении показываем новый кадр. Пропорция точна при любом периоде обслуживания.
     mutable uint16_t ditherAcc_ = 0;
+    // Яркость: накопитель доли «горящих» выводов (‰) и последний выведенный кадр (лишний раз не шлём)
+    uint16_t pwmAcc_ = 0;
+    uint32_t lastOut_ = 0xFFFFFFFFu;
+    void outputLit(const Nixie6Frame& lit);
 };
+
+// Яркость ламп, ‰ (1000 — полная). Не через OE: при снятом OE входы дешифраторов висят и лампы
+// светят мусор. Поэтому яркость — доля выводов «горящего» кадра против пустого (все цифры
+// погашены) в задаче обновления ~1 кГц, с накоплением доли (сигма-дельта): 1000 ступеней.
+void nixie6SetBrightnessPermille(uint16_t permille);
+uint16_t nixie6GetBrightnessPermille();
 
 // Глобальные runtime-настройки soft-transition для Nixie6.
 void nixie6SetSoftTransitionEnabled(bool enabled);

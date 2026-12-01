@@ -1,0 +1,72 @@
+#include "brightness_control.h"
+
+#include <Arduino.h>
+#include <math.h>
+
+#include "config.h"
+#include "light_sensor.h"
+#include "display/nixie_6_spi.h"
+
+namespace {
+
+constexpr uint16_t kMinPermille = 300;      // яркость на пороге «темно» (30%)
+constexpr uint16_t kMaxPermille = 1000;     // яркость на пороге «светло» (100%)
+constexpr uint32_t kTickMs = 20;            // шаг регулятора
+constexpr float kLuxTauS = 2.0f;            // сглаживание освещённости (постоянная времени, с)
+constexpr float kSlewPermillePerS = 350.0f; // скорость изменения яркости: 30% -> 100% за ~2 с
+constexpr float kDeadbandPermille = 15.0f;  // мёртвая зона: мелкие колебания света не трогают яркость
+
+bool g_haveFiltered = false;
+float g_logLux = 0.0f;          // сглаженный ln(лк)
+float g_target = kMaxPermille;  // куда идём
+float g_current = kMaxPermille; // где сейчас (дробная — плавность без ступенек)
+uint32_t g_lastTickMs = 0;
+
+float targetFor(float logLux) {
+    const float lo = logf(static_cast<float>(config.brightness_sensor_min > 0 ? config.brightness_sensor_min : 1));
+    const float hi = logf(static_cast<float>(config.brightness_sensor_max > config.brightness_sensor_min
+                                                 ? config.brightness_sensor_max
+                                                 : config.brightness_sensor_min + 1));
+    float t = (logLux - lo) / (hi - lo);
+    t = t < 0 ? 0 : (t > 1 ? 1 : t);
+    return kMinPermille + t * (kMaxPermille - kMinPermille);
+}
+
+}  // namespace
+
+void brightnessService() {
+    const uint32_t now = millis();
+    if (now - g_lastTickMs < kTickMs) return;
+    const float dt = (now - g_lastTickMs) / 1000.0f;
+    g_lastTickMs = now;
+
+    float lux = 0;
+    const bool active = config.brightness_control_enabled && config.light_sensor_module && lightSensorLux(lux);
+    if (!active) {
+        g_haveFiltered = false;
+        g_target = kMaxPermille;
+    } else {
+        const float l = logf(lux < 0.05f ? 0.05f : lux);   // ниже 0,05 лк — одна и та же «темнота»
+        if (!g_haveFiltered) {
+            g_logLux = l;
+            g_haveFiltered = true;
+        } else {
+            g_logLux += (l - g_logLux) * (dt / (kLuxTauS + dt));
+        }
+        const float want = targetFor(g_logLux);
+        // мёртвая зона — но на краях (30% / 100%) доходим точно
+        if (fabsf(want - g_target) >= kDeadbandPermille || want <= kMinPermille || want >= kMaxPermille) {
+            g_target = want;
+        }
+    }
+
+    const float step = kSlewPermillePerS * dt;
+    if (g_current < g_target) g_current = (g_target - g_current > step) ? g_current + step : g_target;
+    else if (g_current > g_target) g_current = (g_current - g_target > step) ? g_current - step : g_target;
+
+    nixie6SetBrightnessPermille(static_cast<uint16_t>(g_current + 0.5f));
+}
+
+uint16_t brightnessCurrentPermille() {
+    return nixie6GetBrightnessPermille();
+}

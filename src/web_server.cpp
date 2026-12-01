@@ -25,6 +25,7 @@
 #include <SD.h>
 #include "audio_task.h"
 #include "light_sensor.h"
+#include "display/nixie_6_spi.h"
 
 namespace {
 
@@ -242,6 +243,7 @@ void handleState() {
         dsp["lit"] = displayLampsOn();
     }
     dsp["autoBright"] = config.brightness_control_enabled;
+    dsp["bright"] = (nixie6GetBrightnessPermille() + 5) / 10;   // текущая яркость ламп, %
     dsp["brMax"] = config.brightness_sensor_max;
     dsp["brMin"] = config.brightness_sensor_min;
     JsonArray wd = dsp["workdays"].to<JsonArray>();
