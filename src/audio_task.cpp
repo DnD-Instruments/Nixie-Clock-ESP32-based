@@ -35,7 +35,8 @@ enum class AudioVolumeProfile : uint8_t {
     Notification,
     Alarm,
     Chime,
-    Fixed
+    Fixed,
+    Alarm2
 };
 
 struct AudioCommand {
@@ -63,6 +64,7 @@ struct WavStreamState {
     uint32_t sampleRate = AUDIO_SAMPLE_RATE;
     uint8_t channels = 1; // 1 = mono, 2 = stereo
     uint8_t volumePercent = 100;
+    AudioVolumeProfile profile = AudioVolumeProfile::Fixed;   // громкость на лету — из настроек по профилю
     bool isSdStream = false;
     AudioTestSource source = AudioTestSource::None;
 };
@@ -386,6 +388,30 @@ static bool findSdTestWav(char* outPath, size_t outPathSize) {
     return false;
 }
 
+// Файл с номером в каталоге: <любой префикс>N[__что угодно].wav, например system_2__Song.wav
+static bool findSdWavByNumber(const char* dir, uint8_t number, char* outPath, size_t outPathSize) {
+    File folder = SD.open(dir);
+    if (!folder || !folder.isDirectory()) return false;
+    File f = folder.openNextFile();
+    while (f) {
+        const char* name = f.isDirectory() ? nullptr : f.name();
+        if (name && pathHasWavExtension(name)) {
+            const char* p = name;
+            while (*p && !isdigit(static_cast<unsigned char>(*p))) ++p;
+            if (*p && atoi(p) == number) {
+                snprintf(outPath, outPathSize, "%s/%s", dir, name);
+                f.close();
+                folder.close();
+                return true;
+            }
+        }
+        f.close();
+        f = folder.openNextFile();
+    }
+    folder.close();
+    return false;
+}
+
 static bool findSdAlarmWavByMelody(uint8_t melodyNumber, char* outPath, size_t outPathSize) {
     if (!outPath || outPathSize == 0) return false;
     if (!ensureSdMounted()) return false;
@@ -556,6 +582,8 @@ static uint8_t resolveVolumePercent(const AudioCommand& cmd) {
             return clampVolumePercent(config.notification_volume);
         case AudioVolumeProfile::Alarm:
             return clampVolumePercent(config.alarm_volume);
+        case AudioVolumeProfile::Alarm2:
+            return clampVolumePercent(config.alarm2_volume);
         case AudioVolumeProfile::Chime:
             return clampVolumePercent(config.chime_volume);
         case AudioVolumeProfile::Fixed:
@@ -594,6 +622,16 @@ static void playStartupGreetingIfAvailable(ToneState& tone, WavStreamState& wav)
         0,
         {0}
     };
+
+    // Выбранная мелодия /system/system_N; если её нет — стандартное приветствие
+    char numbered[96] = {0};
+    if (config.startup_melody >= 1 && config.startup_melody <= 99 && ensureSdMounted(true) &&
+        findSdWavByNumber("/system", config.startup_melody, numbered, sizeof(numbered))) {
+        cmd.type = AudioCommandType::PlaySdFile;
+        strlcpy(cmd.path, numbered, sizeof(cmd.path));
+        applyCommand(cmd, tone, wav);
+        return;
+    }
 
     if (ensureSdMounted(true) && SD.exists(SD_STARTUP_GREETING_WAV)) {
         cmd.type = AudioCommandType::PlaySdFile;
@@ -670,6 +708,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
             if (ensureFlashFsMounted() && openWavStreamFromFs(SPIFFS, cmd.path, wav)) {
                 wav.isSdStream = false;
                 wav.volumePercent = volumePercent;
+                wav.profile = cmd.volumeProfile;
                 if (setI2SRate(wav.sampleRate)) {
                     wav.source = AudioTestSource::FlashWav;
                     g_lastTestSource = AudioTestSource::FlashWav;
@@ -692,6 +731,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
             if (ensureSdMounted() && openWavStreamFromFs(SD, cmd.path, wav)) {
                 wav.isSdStream = true;
                 wav.volumePercent = volumePercent;
+                wav.profile = cmd.volumeProfile;
                 if (setI2SRate(wav.sampleRate)) {
                     wav.source = AudioTestSource::FlashWav;
                     g_lastTestSource = AudioTestSource::FlashWav;
@@ -735,6 +775,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
             if (path && ensureFlashFsMounted() && openWavStreamFromFs(SPIFFS, path, wav) && setI2SRate(wav.sampleRate)) {
                 wav.isSdStream = false;
                 wav.volumePercent = volumePercent;
+                wav.profile = cmd.volumeProfile;
                 wav.source = AudioTestSource::FlashWav;
                 g_audioPlaybackActive = wav.active;
                 Console.printf("\n[AUDIO][SFX] source: Flash FS: %s", path);
@@ -886,7 +927,14 @@ static void feedWavStreamChunk(WavStreamState& wav) {
         return;
     }
 
-    applyVolumeToInterleavedBuffer(interleaved, static_cast<size_t>(frames) * 2U, wav.volumePercent);
+    // Громкость читаем на каждом куске: ползунок в вебе меняет звук сразу, без перезапуска
+    uint8_t vol = wav.volumePercent;
+    if (wav.profile != AudioVolumeProfile::Fixed) {
+        AudioCommand live = {};
+        live.volumeProfile = wav.profile;
+        vol = resolveVolumePercent(live);
+    }
+    applyVolumeToInterleavedBuffer(interleaved, static_cast<size_t>(frames) * 2U, vol);
 
     const size_t bytesToWrite = static_cast<size_t>(frames) * 2 * sizeof(int16_t);
     size_t totalWritten = 0;
@@ -963,7 +1011,7 @@ static void audioTaskEntry(void* /*param*/) {
     WavStreamState wav;
     AudioCommand cmd;
 
-    if (config.startup_sound_enabled) {
+    if (config.startup_melody != 0) {
         playStartupGreetingIfAvailable(tone, wav);
     }
 
@@ -1220,7 +1268,24 @@ AudioStartStatus audioPlayFromSdTest() {
     return xQueueSend(g_audioQueue, &cmd, 0) == pdTRUE ? AudioStartStatus::Queued : AudioStartStatus::ErrorQueueUnavailable;
 }
 
-bool audioPlayAlarmMelody(uint8_t melodyNumber) {
+// Прослушать приветствие, выбранное в настройках (или стандартное)
+bool audioPlayGreeting() {
+    if (g_audioQueue == nullptr || config.startup_melody == 0) return false;
+    AudioCommand cmd = {AudioCommandType::PlaySdFile, AudioVolumeProfile::Notification, 100, 0, 0, 0, {0}};
+    char path[96] = {0};
+    if (config.startup_melody <= 99 && ensureSdMounted() && findSdWavByNumber("/system", config.startup_melody, path, sizeof(path))) {
+        strlcpy(cmd.path, path, sizeof(cmd.path));
+    } else if (ensureSdMounted() && SD.exists(SD_STARTUP_GREETING_WAV)) {
+        strlcpy(cmd.path, SD_STARTUP_GREETING_WAV, sizeof(cmd.path));
+    } else {
+        cmd.type = AudioCommandType::PlayFlashFile;
+        strlcpy(cmd.path, FLASH_STARTUP_GREETING_WAV, sizeof(cmd.path));
+    }
+    return xQueueSend(g_audioQueue, &cmd, 0) == pdTRUE;
+}
+
+bool audioPlayAlarmMelody(uint8_t melodyNumber, uint8_t alarmIndex) {
+    const AudioVolumeProfile prof = alarmIndex == 2 ? AudioVolumeProfile::Alarm2 : AudioVolumeProfile::Alarm;
     if (g_audioQueue == nullptr) {
         return false;
     }
@@ -1233,7 +1298,7 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber) {
     if (findSdAlarmWavByMelody(melodyNumber, foundPath, sizeof(foundPath))) {
         AudioCommand cmd = {
             AudioCommandType::PlaySdFile,
-            AudioVolumeProfile::Alarm,
+            prof,
             100,
             0,
             0,
@@ -1249,7 +1314,7 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber) {
 
     AudioCommand flashFallback = {
         AudioCommandType::PlayFlashFile,
-        AudioVolumeProfile::Alarm,
+        prof,
         100,
         0,
         0,
@@ -1264,7 +1329,7 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber) {
 
     AudioCommand toneFallback = {
         AudioCommandType::PlayTestTone,
-        AudioVolumeProfile::Alarm,
+        prof,
         100,
         880,
         1200,

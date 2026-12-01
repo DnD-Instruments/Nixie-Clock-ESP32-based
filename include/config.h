@@ -176,6 +176,9 @@ struct Config {
     uint8_t chime_active_start_hour_2; // Второй интервал боя [start,end); равные — выключен (добавлено в конец)
     uint8_t chime_active_end_hour_2;
     uint8_t time_12h;               // 1 — время на лампах в 12-часовом формате (добавлено в конец)
+    uint8_t alarm2_volume;          // Громкость будильника 2, 0..100 (будильник 1 — alarm_volume)
+    uint8_t startup_melody;         // Приветствие: 0 — нет, 1..99 — /system/system_N, 255 — стандартное
+    uint8_t sound_cfg_rev;          // 2 — поля alarm2_volume/startup_melody заполнены (могли лечь в бывший хвост-выравнивание)
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };

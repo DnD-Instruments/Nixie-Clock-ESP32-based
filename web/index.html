@@ -308,6 +308,7 @@
       <div class="row"><span>Режим</span><select id="a1mode" style="width:auto" onchange="cmd('alarms','a1m '+this.value)">
         <option value="daily">Ежедневно</option><option value="once">Один раз</option></select></div>
       <div class="row"><span>Мелодия №</span><input type="number" id="a1mel" min="1" max="99" style="width:90px" onchange="cmd('alarms','a1s '+this.value)"></div>
+      <div class="row"><span>Громкость</span><b id="vA1">—</b></div><input type="range" id="sA1" class="snd" oninput="vA1.textContent=this.value+'%';liveCmd('','alv 1 '+this.value)">
       <div class="btns"><button onclick="cmd('','al play '+a1mel.value)">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
     <h2>Будильник 2</h2>
@@ -317,21 +318,29 @@
       <div class="days" id="a2days"></div>
       <div class="mini"><button onclick="cmd('alarms','a2l workdays')">Будни</button><button onclick="cmd('alarms','a2l weekends')">Выходные</button><button onclick="cmd('alarms','a2l all')">Все дни</button></div>
       <div class="row"><span>Мелодия №</span><input type="number" id="a2mel" min="1" max="99" style="width:90px" onchange="cmd('alarms','a2s '+this.value)"></div>
-      <div class="btns"><button onclick="cmd('','al play '+a2mel.value)">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
+      <div class="row"><span>Громкость</span><b id="vA2">—</b></div><input type="range" id="sA2" class="snd" oninput="vA2.textContent=this.value+'%';liveCmd('','alv 2 '+this.value)">
+      <div class="btns"><button onclick="cmd('','al play '+a2mel.value + ' 2')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
   </section>
 
   <!-- ЗВУК И ДИСПЛЕЙ -->
   <section id="display">
-    <h2>Звук</h2>
-    <div class="card" id="soundCard">
-      <div class="row"><span>Будильник</span><b id="vAl">—</b></div><input type="range" id="sAl" onchange="cmd('display','sav '+this.value)" oninput="vAl.textContent=this.value+'%'">
-      <div class="row"><span>Бой часов</span><b id="vBell">—</b></div><input type="range" id="sBell" onchange="cmd('display','sbv '+this.value)" oninput="vBell.textContent=this.value+'%'">
-      <div class="row"><span>Уведомления</span><b id="vNot">—</b></div><input type="range" id="sNot" onchange="cmd('display','snv '+this.value)" oninput="vNot.textContent=this.value+'%'">
+    <h2>Приветствие и уведомления</h2>
+    <div class="card snd">
+      <div class="row"><span>Громкость уведомлений</span><b id="vNot">—</b></div><input type="range" id="sNot" oninput="vNot.textContent=this.value+'%';liveCmd('display','snv '+this.value)">
+      <div class="row"><span>Приветствие при включении</span>
+        <span><select id="greetSel" style="width:auto" onchange="greetSet()"><option value="0">нет</option><option value="255">стандартное</option><option value="n">мелодия №</option></select>
+        <input type="number" id="greetN" min="1" max="99" style="width:70px" onchange="greetSet()"></span></div>
+      <div class="hint">Мелодии приветствия — файлы <code>/system/system_N…wav</code> на карте; если файла нет, играет стандартное.</div>
+      <div class="btns"><button onclick="cmd('','greet play')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
+    </div>
+    <h2>Бой часов</h2>
+    <div class="card snd">
       <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value)">
         <option value="1">часовой</option><option value="2">получасовой</option><option value="4">четвертной</option><option value="0">выкл</option></select></div>
+      <div class="row"><span>Громкость боя</span><b id="vBell">—</b></div><input type="range" id="sBell" oninput="vBell.textContent=this.value+'%';liveCmd('display','sbv '+this.value)">
       <div class="sched" id="schB"></div>
-      <div class="row"><span>Приветствие при включении</span><label class="toggle"><input type="checkbox" id="startSnd" onchange="cmd('display','start_sound '+(this.checked?'on':'off'))"><b></b></label></div>
+      <div class="btns"><button onclick="cmd('','bell play')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
     <h2>Активность дисплея</h2>
     <div class="card">
@@ -512,6 +521,14 @@ async function cmd(menu, c) {
     return r;
   } catch (e) { if (e.message !== 'auth') toast('Нет связи с часами', true); }
 }
+// Громкость «на лету»: пока тянут ползунок, шлём не чаще раза в 150 мс, без всплывающих сообщений
+const liveCmd = (() => { let t = 0, last = null; return (menu, c) => { last = [menu, c]; if (t) return;
+  t = setTimeout(async () => { t = 0; const [m, x] = last; try { await api('/api/cmd', {menu: m, cmd: x}); } catch (_) {} }, 150); }; })();
+function greetSet() {
+  const v = $('greetSel').value; $('greetN').hidden = v !== 'n';
+  const n = v === 'n' ? Math.max(1, Math.min(99, +$('greetN').value || 1)) : v === '255' ? 'std' : 0;
+  cmd('', 'greet ' + n);
+}
 async function login(e) {
   e.preventDefault();
   const r = await fetch('/api/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: $('pw').value})});
@@ -552,8 +569,8 @@ function render() {
   setIf('a2t', hm(a[1])); $('a2on').checked = a[1].on; setIf('a2mel', a[1].melody);
   renderDays(a[1].days);
   // звук и дисплей
-  $('soundCard').style.opacity = s.sound.enabled ? 1 : .45;
-  setIf('sAl', s.sound.alarm); $('vAl').textContent = s.sound.alarm + '%';
+  document.querySelectorAll('.snd').forEach(c => c.style.opacity = s.sound.enabled ? 1 : .45);
+  a.forEach((x, i) => { setIf('sA' + (i + 1), x.vol); $('vA' + (i + 1)).textContent = x.vol + '%'; });
   setIf('sBell', s.sound.bell); $('vBell').textContent = s.sound.bell + '%';
   setIf('sNot', s.sound.notify); $('vNot').textContent = s.sound.notify + '%';
   setIf('bph', s.sound.bph);
@@ -569,7 +586,11 @@ function render() {
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
-  $('startSnd').checked = s.sound.startup;
+  if (document.activeElement !== $('greetSel') && document.activeElement !== $('greetN')) {
+    const g = s.sound.greet;
+    $('greetSel').value = g === 0 ? '0' : g === 255 ? '255' : 'n';
+    $('greetN').hidden = !(g > 0 && g < 100); if (g > 0 && g < 100) $('greetN').value = g;
+  }
   $('brMin').textContent = s.display.brMin; $('brMax').textContent = s.display.brMax;
   $('bcTxt').textContent = s.display.autoBright ? 'включена' : 'выключена';
   schedDisplay($('schW'), 'Будни', 'daw', s.display.workdays);

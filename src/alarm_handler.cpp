@@ -193,7 +193,7 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
                 if (!audioTaskIsRunning()) {
                     audioTaskStart();
                 }
-                (void)audioPlayAlarmMelody(melody);
+                (void)audioPlayAlarmMelody(melody, num);
             }
         }
     };

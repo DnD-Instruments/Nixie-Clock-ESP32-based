@@ -387,10 +387,12 @@ void handleDisplayMenu(String command) {
             arg.trim();
             if (arg.equals("on")) {
                 config.startup_sound_enabled = true;
+                if (config.startup_melody == 0) config.startup_melody = 255;
                 saveConfig();
                 Console.println("Приветствие: on");
             } else if (arg.equals("off")) {
                 config.startup_sound_enabled = false;
+                config.startup_melody = 0;
                 saveConfig();
                 Console.println("Приветствие: off");
             } else {
