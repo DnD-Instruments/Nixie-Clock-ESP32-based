@@ -154,9 +154,14 @@ static bool ensureSdMounted(bool forceProbe = false) {
     g_lastSdProbeMs = millis();
 
     g_sdSpi.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
-    if (!SD.begin(SD_SPI_CS_PIN, g_sdSpi)) {
+    // 44,1 кГц стерео — 176 КБ/с с карты: берём 8 МГц (20 МГц на проводах макета давали сбои записи), при сбое — 4 МГц
+    if (!SD.begin(SD_SPI_CS_PIN, g_sdSpi, 8000000)) {
         SD.end();
-        return false;
+        if (!SD.begin(SD_SPI_CS_PIN, g_sdSpi, 4000000)) {
+            SD.end();
+            return false;
+        }
+        Console.print("\n[SD] Карта на 4 МГц (8 МГц не прошли)");
     }
 
     if (SD.cardType() == CARD_NONE) {
@@ -181,7 +186,7 @@ static bool initI2S() {
     // Keep classic I2S frame format without using deprecated symbol aliases.
     config.communication_format = static_cast<i2s_comm_format_t>(0x01);
     config.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
-    config.dma_buf_count = 8;
+    config.dma_buf_count = 16;   // запас ~93 мс на 44,1 кГц: паузы чтения карты не слышны
     config.dma_buf_len = 256;
     config.use_apll = false;
     config.tx_desc_auto_clear = true;
