@@ -70,7 +70,8 @@ void handleCommand(String command) {
     }
     // Журнал: log — последние ~16 КБ вывода, log err — ошибки и аварийные перезагрузки (флеш)
     if (lowerCommand.equals("log")) {
-        eventLogPrintRecent();
+        // В веб-ответ влезает ~8 КБ: туда отдаём хвост журнала (самое свежее), по кабелю — весь
+        eventLogPrintRecent(Console.isCapturing() ? 7000 : 16384);
         return;
     }
     if (lowerCommand.equals("log err")) {

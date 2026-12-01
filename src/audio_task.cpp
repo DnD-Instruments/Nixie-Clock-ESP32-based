@@ -266,23 +266,8 @@ static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& ou
         return false;
     }
 
-    uint8_t header[44] = {0};
-    if (f.read(header, sizeof(header)) != sizeof(header)) {
-        f.close();
-        Console.printf("\n[AUDIO] WAV header read failed: %s", path);
-        return false;
-    }
-
-    const bool riffOk = std::memcmp(header + 0, "RIFF", 4) == 0;
-    const bool waveOk = std::memcmp(header + 8, "WAVE", 4) == 0;
-    const bool fmtOk = std::memcmp(header + 12, "fmt ", 4) == 0;
-    const bool dataOk = std::memcmp(header + 36, "data", 4) == 0;
-    if (!riffOk || !waveOk || !fmtOk || !dataOk) {
-        f.close();
-        Console.printf("\n[AUDIO] WAV header unsupported/corrupted: %s", path);
-        return false;
-    }
-
+    // RIFF/WAVE разбираем по блокам: между fmt и data бывают LIST/INFO (теги из редакторов),
+    // fact, bext и т. п. — пропускаем их, а не считаем заголовок фиксированным 44-байтным.
     auto rd16 = [](const uint8_t* p) -> uint16_t {
         return static_cast<uint16_t>(p[0] | (p[1] << 8));
     };
@@ -293,25 +278,56 @@ static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& ou
                (static_cast<uint32_t>(p[3]) << 24);
     };
 
-    const uint16_t audioFormat = rd16(header + 20);
-    const uint16_t channels = rd16(header + 22);
-    const uint32_t sampleRate = rd32(header + 24);
-    const uint16_t bits = rd16(header + 34);
-    const uint32_t dataSize = rd32(header + 40);
-    const uint32_t dataOffset = 44;
-
-    if (audioFormat != 1 || (channels != 1 && channels != 2) || bits != 16 || dataSize == 0 || (dataSize % 2) != 0) {
+    uint8_t riff[12] = {0};
+    if (f.read(riff, sizeof(riff)) != sizeof(riff) ||
+        std::memcmp(riff, "RIFF", 4) != 0 || std::memcmp(riff + 8, "WAVE", 4) != 0) {
         f.close();
-        Console.printf("\n[AUDIO] WAV format must be PCM16 mono/stereo: %s", path);
+        Console.printf("\n[AUDIO] WAV header unsupported/corrupted: %s", path);
         return false;
     }
 
-    if ((44U + dataSize) > fileSize) {
+    bool haveFmt = false;
+    uint16_t audioFormat = 0, channels = 0, bits = 0;
+    uint32_t sampleRate = 0, dataSize = 0, dataOffset = 0;
+    size_t pos = 12;
+    for (int guard = 0; guard < 32 && pos + 8 <= fileSize; ++guard) {
+        uint8_t ch[8];
+        if (!f.seek(pos, SeekSet) || f.read(ch, 8) != 8) break;
+        const uint32_t size = rd32(ch + 4);
+        if (std::memcmp(ch, "fmt ", 4) == 0 && size >= 16) {
+            uint8_t fmt[16];
+            if (f.read(fmt, 16) != 16) break;
+            audioFormat = rd16(fmt + 0);
+            channels = rd16(fmt + 2);
+            sampleRate = rd32(fmt + 4);
+            bits = rd16(fmt + 14);
+            if (audioFormat == 0xFFFE && size >= 40) {   // WAVE_FORMAT_EXTENSIBLE: подформат PCM
+                uint8_t ext[24];
+                if (f.read(ext, 24) == 24) audioFormat = rd16(ext + 8);
+            }
+            haveFmt = true;
+        } else if (std::memcmp(ch, "data", 4) == 0) {
+            dataOffset = static_cast<uint32_t>(pos + 8);
+            dataSize = size;
+            if (dataOffset + dataSize > fileSize) {   // обрезанный файл: играем, сколько есть
+                dataSize = static_cast<uint32_t>(fileSize - dataOffset);
+            }
+            break;
+        }
+        pos += 8 + size + (size & 1);
+    }
+
+    if (!haveFmt || dataOffset == 0) {
         f.close();
-        Console.printf("\n[AUDIO] WAV data chunk inconsistent: %s (data=%lu, file=%lu)",
-                      path,
-                      static_cast<unsigned long>(dataSize),
-                      static_cast<unsigned long>(fileSize));
+        Console.printf("\n[AUDIO] WAV header unsupported/corrupted: %s", path);
+        return false;
+    }
+
+    dataSize &= ~1U;
+    if (audioFormat != 1 || (channels != 1 && channels != 2) || bits != 16 || dataSize == 0) {
+        f.close();
+        Console.printf("\n[AUDIO] WAV format must be PCM16 mono/stereo: %s (fmt=%u, ch=%u, bits=%u)",
+                       path, audioFormat, channels, bits);
         return false;
     }
 

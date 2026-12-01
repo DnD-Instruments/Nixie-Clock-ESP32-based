@@ -21,6 +21,7 @@ public:
 
     // Перехват вывода (для веба): всё, что печатается между start и stop, копируется в буфер.
     void startCapture(size_t maxBytes = 8192);
+    bool isCapturing() const { return capturing_; }
     String stopCapture();
 
 private:
