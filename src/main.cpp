@@ -9,6 +9,7 @@
 #include "audio_task.h"
 #include "chime_scheduler.h"
 #include "light_sensor.h"
+#include "brightness_control.h"
 #include "ota_manager.h"
 #include "display/display_manager.h"
 #include "display/nixie_6_spi.h"
@@ -77,6 +78,10 @@ static void displayRefreshTask(void* param) {
         } else {
             // Жёстко гасим остатки анимации вне режима отображения времени.
             displayManager.stopAnimations();
+            // Яркость < 100% (вывод кадрами) нужна на любом экране, кроме антиотравления
+            if (isDisplayOutputEnabled() && !isAntiPoisonActive()) {
+                displayManager.serviceAnimations(nowMs);
+            }
         }
 
         // 2) Во время sync подстраховываем периодический апдейт времени,
@@ -101,7 +106,7 @@ static void displayRefreshTask(void* param) {
 
         // 3) В обычном режиме: если есть активная анимация — держим >=1кГц сервис,
         // иначе спим дольше для экономии CPU.
-        if (displayManager.hasActiveAnimation()) {
+        if (displayManager.needsFastService()) {
             vTaskDelay(pdMS_TO_TICKS(1));
         } else {
             vTaskDelay(pdMS_TO_TICKS(20));
@@ -552,6 +557,7 @@ void loop() {
     }
     chimeSchedulerService();
     lightSensorService();
+    brightnessService();
     alarmService();
  
     // === ОБРАБОТКА СЕКУНДНЫХ СОБЫТИЙ ===

@@ -376,6 +376,11 @@ void DisplayManager::stopAnimations() {
     d->cancelTransition();
 }
 
+bool DisplayManager::needsFastService() const {
+    if (!driver_ || !isNixie6_) return false;
+    return static_cast<const Nixie6SpiDriver*>(driver_)->needsFastService();
+}
+
 bool DisplayManager::hasActiveAnimation() const {
     if (!driver_ || !isNixie6_) {
         return false;

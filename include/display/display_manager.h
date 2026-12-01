@@ -45,7 +45,8 @@ public:
     void setBrightness(uint8_t level);
     void showTime(uint8_t hours, uint8_t minutes, uint8_t seconds, bool showColon);
     void showUniformDigits(uint8_t digit);
-    void setBlanked(bool blanked);  // режим сна: гасим лампы пустым кадром
+    void setBlanked(bool blanked);
+    bool needsFastService() const;   // переход цифр или яркость < 100%  // режим сна: гасим лампы пустым кадром
     void testPattern();
 
     // Универсальный апдейт из processSecondTick()

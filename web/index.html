@@ -397,6 +397,7 @@
     <h2>Датчик света</h2>
     <div class="card">
       <div class="row"><span>Освещённость сейчас</span><b id="luxNow">—</b></div>
+      <div class="row"><span>Яркость ламп сейчас</span><b id="brNow">—</b></div>
       <div class="row"><span>Автояркость</span><b id="bcTxt">—</b></div>
       <div class="row"><span>Порог «темно» (мин.)</span><b id="brMin">—</b></div>
       <div class="row"><span>Порог «светло» (макс.)</span><b id="brMax">—</b></div>
@@ -719,6 +720,7 @@ function render() {
   }
   $('brMin').textContent = s.display.brMin + ' лк'; $('brMax').textContent = s.display.brMax + ' лк';
   $('bcTxt').textContent = s.display.autoBright ? 'включена' : 'выключена';
+  $('brNow').textContent = s.display.bright + ' %';
   schedDisplay($('schW'), 'Будни', 'daw', s.display.workdays);
   schedDisplay($('schH'), 'Выходные', 'dah', s.display.holidays);
   // устройство

@@ -45,6 +45,7 @@ constexpr uint32_t DISPLAY_SPI_HZ = 15000000;  // 15 МГц
 constexpr bool DEBUG_KEEP_SECONDS_IN_ALARM_VIEW = false;
 
 bool g_softTransitionEnabled = true;
+volatile uint16_t g_brightnessPermille = 1000;
 uint16_t g_transitionDurationMs = 150;
 
 SPIClass g_displaySpi(HSPI);
@@ -93,6 +94,39 @@ inline uint8_t reverseNibbleBits(uint8_t nibble) {
 
 Nixie6SpiDriver::Nixie6SpiDriver(uint8_t latchPin, uint8_t sckPin, uint8_t mosiPin)
     : latchPin_(latchPin), sckPin_(sckPin), mosiPin_(mosiPin) {}
+
+void nixie6SetBrightnessPermille(uint16_t permille) {
+    g_brightnessPermille = permille > 1000 ? 1000 : permille;
+}
+
+uint16_t nixie6GetBrightnessPermille() {
+    return g_brightnessPermille;
+}
+
+// Вывод кадра с учётом яркости: доля «горящих» выводов = яркость, остальное — пустой кадр.
+// Переход цифр (доля нового кадра) живёт внутри горящей доли: максимум свечения = текущая яркость.
+void Nixie6SpiDriver::outputLit(const Nixie6Frame& lit) {
+    const uint16_t b = g_brightnessPermille;
+    Nixie6Frame out = lit;
+    if (b < 1000) {
+        pwmAcc_ = static_cast<uint16_t>(pwmAcc_ + b);
+        if (pwmAcc_ >= 1000) {
+            pwmAcc_ = static_cast<uint16_t>(pwmAcc_ - 1000);
+        } else {
+            out.startFlags = 0;
+            for (uint8_t i = 0; i < 6; ++i) out.nibbles[i] = 0x0F;   // 0x0F — цифра погашена
+        }
+    }
+    const uint32_t packed = out.pack();
+    if (packed != lastOut_) {   // одинаковый кадр не перешлём — экономим шину
+        shiftOut32(packed);
+        lastOut_ = packed;
+    }
+}
+
+bool Nixie6SpiDriver::needsFastService() const {
+    return transitionActive_ || g_brightnessPermille < 1000;
+}
 
 void nixie6SetSoftTransitionEnabled(bool enabled) {
     g_softTransitionEnabled = enabled;
@@ -191,6 +225,7 @@ void Nixie6SpiDriver::showUniformDigits(uint8_t digit) {
     transitionActive_ = false;  // антиотравление/ручные шаблоны — без soft-transition
     const Nixie6Frame f = applyOutputMode(buildUniformFrame(digit));
     shiftOut32(f.pack());
+    lastOut_ = f.pack();
 }
 
 void Nixie6SpiDriver::trigger1(bool allowAlarmViews) {
@@ -471,10 +506,10 @@ void Nixie6SpiDriver::pushFrame() {
         off.startFlags = 0;
         for (uint8_t i = 0; i < 6; ++i) off.nibbles[i] = 0x0F;  // 0x0F — цифра погашена
         shiftOut32(off.pack());
+        lastOut_ = off.pack();
         return;
     }
-    const Nixie6Frame out = frameForOutputNow(millis());
-    shiftOut32(out.pack());
+    outputLit(frameForOutputNow(millis()));
 }
 
 void Nixie6SpiDriver::serviceTransition(uint32_t nowMs) {
@@ -483,16 +518,15 @@ void Nixie6SpiDriver::serviceTransition(uint32_t nowMs) {
         return;
     }
 
-    if (!transitionActive_ || blanked_) {
+    if (blanked_ || (!transitionActive_ && g_brightnessPermille >= 1000)) {
         return;
     }
-    if ((nowMs - transitionStartMs_) >= transitionDurationMs_) {
+    if (transitionActive_ && (nowMs - transitionStartMs_) >= transitionDurationMs_) {
         transitionActive_ = false;
-        shiftOut32(transitionTo_.pack());
+        outputLit(transitionTo_);
         return;
     }
-    const Nixie6Frame out = frameForOutputNow(nowMs);
-    shiftOut32(out.pack());
+    outputLit(frameForOutputNow(nowMs));
 }
 
 void Nixie6SpiDriver::cancelTransition() {
