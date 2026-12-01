@@ -15,3 +15,4 @@
 | 2026-11-30 | 1.6.1-beta | 1.1 | 801_0.1 | OTA-safe sync, IN12A SemiBold digits and palette; maturity alpha -> beta |
 | 2026-12-01 | 1.7.0-beta | 1.2 | 801_0.1 | Display sleep blanks lamps, wake by button/web until next interval, second bell interval, SD diagnostics; contract 1.2 |
 | 2026-12-01 | 1.7.1-beta | 1.3 | 801_0.1 | Minute-based display sleep, 12/24 format, SD pins of board 0.1, encoder off on 0.1, I2S off when silent; contract 1.3 |
+| 2026-12-01 | 1.7.2-beta | 1.3 | 801_0.1 | WAV chunk parser (SD melodies and greeting play), fresh log tail in web, lighter anode mesh |
