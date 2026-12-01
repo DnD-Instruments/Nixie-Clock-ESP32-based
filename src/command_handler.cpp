@@ -9,6 +9,7 @@
 #include "ota_manager.h"
 #include "audio_task.h"
 #include "chime_scheduler.h"
+#include "light_sensor.h"
 #include "runtime_counter.h"
 #include "net_manager.h"
 #include "event_log.h"
@@ -175,6 +176,10 @@ void handleCommand(String command) {
         chimeSchedulerCancel();
         audioStopPlayback();
         Console.println("Воспроизведение остановлено");
+        return;
+    }
+    if (lowerCommand.equals("light")) {
+        lightSensorPrintInfo();
         return;
     }
     if (lowerCommand.equals("sd")) {
