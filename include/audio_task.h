@@ -35,7 +35,8 @@ bool audioPlayTestTone(uint16_t frequencyHz = 880, uint16_t durationMs = 1200);
 bool audioPlaySfx(AudioSfxId id);
 AudioStartStatus audioPlayFromFlashTest();
 AudioStartStatus audioPlayFromSdTest();
-void audioPrintSdInfo();   // команда sd: диагностика карты
+void audioPrintSdInfo();
+bool audioSdReady();        // карта смонтирована (для менеджера файлов)   // команда sd: диагностика карты
 bool audioPlayAlarmMelody(uint8_t melodyNumber, uint8_t alarmIndex = 1);   // громкость своего будильника
 bool audioPlayGreeting();   // прослушать выбранное приветствие
 bool audioPlayChimeHourlyBell();

@@ -375,12 +375,20 @@
   <!-- ОБ УСТРОЙСТВЕ -->
   <section id="about">
     <div class="card" id="devCard"></div>
-    <h2>Обновление прошивки</h2>
+    <h2>Файлы</h2>
     <div class="card">
-      <input type="file" id="fwFile" accept=".bin">
-      <button class="primary" style="margin-top:10px" onclick="upload()">Загрузить и проверить</button>
+      <div class="row"><span>Что загружаем</span><select id="fmTarget" style="width:auto" onchange="fmUi()">
+        <option value="fw">Прошивка (.bin)</option><option value="bellh">Бой: часовой и получасовой</option>
+        <option value="bellq">Бой: четвертной</option><option value="alarm">Мелодия будильника №</option>
+        <option value="greet">Приветствие №</option></select></div>
+      <div class="row" id="fmNumRow" hidden><span>Номер</span><input type="number" id="fmNum" min="1" max="99" value="1" style="width:90px"></div>
+      <input type="file" id="fwFile">
+      <button class="primary" style="margin-top:10px" onclick="fmUpload()">Загрузить</button>
       <progress id="fwProg" value="0" max="100" hidden></progress>
-      <div class="hint" id="fwMsg">Образ проверяется до перезагрузки: изделие, плата, версия не ниже текущей. Брать файл без «factory» из releases.</div>
+      <div class="hint" id="fwMsg">Прошивка проверяется до перезагрузки: изделие, плата, версия не ниже текущей (файл без «factory» из releases).
+        Звук — любой формат, который открывает браузер (MP3, WAV, OGG, M4A): перед отправкой он перегоняется в WAV 16 бит, моно, 22 кГц и ложится на карту.</div>
+      <h3 style="margin:14px 0 6px;font-size:14px;color:var(--muted)">На карте <span id="fmFree"></span></h3>
+      <div id="fmList_" class="hint">—</div>
     </div>
     <h2>Журнал</h2>
     <div class="card">
@@ -781,6 +789,61 @@ async function svcLogin() {
   const r = await fetch('/api/service/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: svcPw.value})});
   if (r.ok) { svcErr.textContent = ''; refresh(); } else svcErr.textContent = 'Неверный пароль';
 }
+// ---------- менеджер файлов: прошивка в OTA-раздел, звук — на карту
+function fmUi() {
+  const t = fmTarget.value;
+  fmNumRow.hidden = !(t === 'alarm' || t === 'greet');
+  fwFile.accept = t === 'fw' ? '.bin' : 'audio/*,.wav,.mp3,.ogg,.m4a,.flac';
+}
+// Любой звук -> WAV PCM16 моно 22050 Гц (декодирует и пересэмплирует сам браузер)
+async function toWav(file) {
+  const RATE = 22050, buf = await file.arrayBuffer();
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  const src = await ac.decodeAudioData(buf); ac.close();
+  const off = new OfflineAudioContext(1, Math.ceil(src.duration * RATE), RATE);
+  const node = off.createBufferSource(); node.buffer = src; node.connect(off.destination); node.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const w = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); out.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, RATE, true); out.setUint32(28, RATE * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
+  w(36, 'data'); out.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+  return new Blob([out], {type: 'audio/wav'});
+}
+async function fmUpload() {
+  const t = fmTarget.value, f = fwFile.files[0];
+  if (!f) { toast('Выберите файл', true); return; }
+  if (t === 'fw') { upload(); return; }
+  const n = Math.max(1, Math.min(99, +fmNum.value || 1));
+  const base = f.name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'sound';
+  const path = t === 'bellh' ? '/bells/chime_hourly_bell.wav' : t === 'bellq' ? '/bells/chime_quarter.wav'
+             : t === 'alarm' ? '/alarms/alarm_' + n + '__' + base + '.wav' : '/system/system_' + n + '__' + base + '.wav';
+  fwMsg.textContent = 'Перевожу в WAV…';
+  let wav; try { wav = await toWav(f); } catch (e) { fwMsg.textContent = 'Браузер не смог открыть этот звук'; return; }
+  const x = new XMLHttpRequest(), fd = new FormData(); fd.append('f', wav, 'sound.wav');
+  fwProg.hidden = false; fwProg.value = 0; fwMsg.textContent = 'Загрузка ' + Math.round(wav.size / 1024) + ' КБ…';
+  x.upload.onprogress = e => { if (e.lengthComputable) fwProg.value = e.loaded * 100 / e.total; };
+  x.onload = () => { try { const r = JSON.parse(x.responseText); fwMsg.textContent = r.out; toast(r.out, !r.ok); fmList(); }
+                     catch (e) { fwMsg.textContent = 'Ошибка: ' + x.status; } };
+  x.onerror = () => { fwMsg.textContent = 'Связь прервана'; };
+  x.open('POST', '/api/sd/upload?path=' + encodeURIComponent(path) + (t === 'alarm' || t === 'greet' ? '&num=' + n : ''));
+  x.send(fd);
+}
+async function fmList() {
+  try {
+    const r = await api('/api/sd/list');
+    if (!r.ok) { $('fmList_').textContent = 'Карта не смонтирована'; return; }
+    fmFree.textContent = '· занято ' + r.usedMb + ' из ' + r.totalMb + ' МБ';
+    $('fmList_').innerHTML = r.files.map(f => '<div class="row"><span style="word-break:break-all">' + f.path + ' · ' + f.kb + ' КБ</span>' +
+      '<button style="width:auto" onclick="fmDel(\'' + f.path.replace(/'/g, "\\'") + '\')">✕</button></div>').join('') || 'Файлов нет';
+  } catch (e) {}
+}
+async function fmDel(path) {
+  if (!confirm('Удалить ' + path + ' с карты?')) return;
+  const r = await api('/api/sd/delete', {path}); toast(r.ok ? 'Удалено' : r.out, !r.ok); fmList();
+}
 function upload() {
   const f = fwFile.files[0]; if (!f) { toast('Выберите файл .bin', true); return; }
   if (/factory/i.test(f.name)) { toast('Нужен образ приложения, не factory', true); return; }
@@ -798,6 +861,7 @@ const show = id => {
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
   window.scrollTo(0, 0);
+  if (id === 'about') fmList();
 };
 document.querySelectorAll('nav a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.getAttribute('href').slice(1)); }));
 

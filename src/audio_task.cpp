@@ -1205,6 +1205,11 @@ AudioStartStatus audioPlayFromFlashTest() {
     return xQueueSend(g_audioQueue, &cmd, 0) == pdTRUE ? AudioStartStatus::Queued : AudioStartStatus::ErrorQueueUnavailable;
 }
 
+// Карта для менеджера файлов (веб): смонтировать при необходимости
+bool audioSdReady() {
+    return ensureSdMounted(true);
+}
+
 // Диагностика карты: смонтирована ли, тип, объём, что лежит в /alarms и /system
 void audioPrintSdInfo() {
     const bool ok = ensureSdMounted(true);
