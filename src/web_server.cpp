@@ -265,6 +265,7 @@ void handleState() {
     const VariantBinding* b = platformGetBinding();
     JsonObject dev = doc["device"].to<JsonObject>();
     dev["product"] = id.product_id;
+    dev["productName"] = platformProductName(id.product_id) ? platformProductName(id.product_id) : "";
     identityFormatHw(id.hw_revision, buf, sizeof(buf)); dev["hw"] = buf;
     identityFormatMech(id.mech_revision, buf, sizeof(buf)); dev["mech"] = buf;
     dev["pin"] = id.unit_serial;

@@ -461,7 +461,7 @@
         <div class="hint">Сброс счётчиков — только по кабелю.</div>
         <div id="idBox" style="margin-top:10px"></div>
       </div>
-      <h2>Роли (профили) прошивки</h2>
+      <h2>Профили и служебные сведения</h2>
       <div class="card"><button onclick="showProfiles()">Показать таблицу</button><div class="logbox" id="profBox" hidden></div></div>
       <h2>Настройки</h2>
       <div class="card"><button class="danger" onclick="if(confirm('Сбросить все настройки к заводским? WiFi, будильники и звук вернутся к умолчаниям. Идентичность и моточасы не изменятся.'))cmd('','svc default')">Сбросить настройки к заводским</button>
@@ -647,12 +647,14 @@ function render() {
   schedDisplay($('schH'), 'Выходные', 'dah', s.display.holidays);
   // устройство
   const d = s.device, rows = [
-    ['Изделие', String(d.product).padStart(3, '0')], ['Плата / механика', d.hw + ' / ' + d.mech],
-    ['Серийный номер', d.pin || '— (образец)'], ['Профиль', d.profile || 'не найден'], ['Идентичность', d.identity],
-    ['Прошивка', d.fw], ['Сборка', buildTxt(d.build)], ['Контракт', d.contract],
+    // профиль, идентичность, сборка с хешем и контракт — в Сервисе, в таблице профилей
+    ['Изделие', d.productName || ('№ ' + String(d.product).padStart(3, '0'))], ['Плата / механика', d.hw + ' / ' + d.mech],
+    ['Серийный номер', !d.provisioned ? 'идентичность?' : (d.pin || '— (образец)')],
+    ['Прошивка', buildTxt(d.build)],
+    ['Включений', d.boots],
     ['Моточасы', Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60)],
     ['Последний сервис', d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан'],
-    ['Включений', d.boots], ['После сброса', Math.floor(d.uptime / 3600) + ' ч ' + Math.floor(d.uptime / 60) % 60 + ' мин'],
+    ['После сброса', Math.floor(d.uptime / 3600) + ' ч ' + Math.floor(d.uptime / 60) % 60 + ' мин'],
     ['Свободная память', Math.round(d.heap / 1024) + ' КБ'],
     ['Температура ESP32 / DS3231', (d.tEsp ? d.tEsp.toFixed(1) : '—') + ' / ' + (d.tRtc > -100 ? d.tRtc.toFixed(1) : '—') + ' °C'],
     ['Раздел прошивки', d.part]];

@@ -58,6 +58,14 @@ const VariantBinding* platformFindProfile(uint16_t productId, uint16_t hwRevisio
     return nullptr;
 }
 
+const char* platformProductName(uint16_t productId) {
+    // Имена изделий семейства — как в реестре PRODUCTS.md (номер изделия и так в PIN)
+    switch (productId) {
+        case 0x0321: return "Nixie Clock SIX IN-12";   // 801
+        default: return nullptr;
+    }
+}
+
 uint16_t platformHwForMajor(uint16_t productId, uint8_t hwMajor) {
     for (const VariantBinding& b : kBindings) {
         if (b.product_id == productId && (b.hw_revision >> 12) == hwMajor) return b.hw_revision;
