@@ -59,8 +59,8 @@ void applyNewUserSettingsDefaults(size_t storedSize) {
   if (CFG_NEW_FIELD(chime_active_end_hour)) config.chime_active_end_hour = 24;
 
   if (CFG_NEW_FIELD(brightness_control_enabled)) config.brightness_control_enabled = false;
-  if (CFG_NEW_FIELD(brightness_sensor_max)) config.brightness_sensor_max = 900;
-  if (CFG_NEW_FIELD(brightness_sensor_min)) config.brightness_sensor_min = 100;
+  if (CFG_NEW_FIELD(brightness_sensor_max)) config.brightness_sensor_max = 300;   // лк
+  if (CFG_NEW_FIELD(brightness_sensor_min)) config.brightness_sensor_min = 10;    // лк
   if (CFG_NEW_FIELD(display_active_start_hour)) config.display_active_start_hour = 0;
   if (CFG_NEW_FIELD(display_active_end_hour)) config.display_active_end_hour = 24;
   if (CFG_NEW_FIELD(display_active_start_hour_2)) config.display_active_start_hour_2 = 0;
@@ -76,7 +76,7 @@ void applyNewUserSettingsDefaults(size_t storedSize) {
   if (CFG_NEW_FIELD(soft_transition_ms)) config.soft_transition_ms = 150;
   if (CFG_NEW_FIELD(alarm2_volume)) config.alarm2_volume = 50;
   if (CFG_NEW_FIELD(startup_melody)) config.startup_melody = 255;
-  if (CFG_NEW_FIELD(sound_cfg_rev)) config.sound_cfg_rev = 2;
+  if (CFG_NEW_FIELD(sound_cfg_rev)) config.sound_cfg_rev = 3;
 }
 
 } // namespace
@@ -264,11 +264,9 @@ void initConfiguration() {
   }
   if (config.chime_active_end_hour > 24) config.chime_active_end_hour = 24;
 
-  if (config.brightness_sensor_max > 1023) config.brightness_sensor_max = 900;
-  if (config.brightness_sensor_min > 1023) config.brightness_sensor_min = 100;
   if (config.brightness_sensor_min >= config.brightness_sensor_max) {
-    config.brightness_sensor_min = 100;
-    config.brightness_sensor_max = 900;
+    config.brightness_sensor_min = 10;
+    config.brightness_sensor_max = 300;
   }
   if (config.display_active_start_hour > 24) config.display_active_start_hour = 0;
   if (config.display_active_end_hour > 24) config.display_active_end_hour = 24;
@@ -314,7 +312,7 @@ void initConfiguration() {
   if (config.light_sensor_module > 1) config.light_sensor_module = 0;
   // Поля 1.8: громкость второго будильника и номер приветствия (раньше — общий будильник и вкл/выкл)
   // sizeof(Config) мог не вырасти (поля легли в выравнивание), поэтому смотрим на метку, а не на размер
-  if (stored_size <= offsetof(Config, alarm2_volume) || config.sound_cfg_rev != 2) {
+  if (stored_size <= offsetof(Config, alarm2_volume) || config.sound_cfg_rev < 2) {
     config.alarm2_volume = config.alarm_volume;
     config.startup_melody = config.startup_sound_enabled ? 255 : 0;
     config.sound_cfg_rev = 2;
@@ -323,6 +321,14 @@ void initConfiguration() {
   if (config.alarm2_volume > 100) config.alarm2_volume = 50;
   if (config.startup_melody > 99 && config.startup_melody != 255 && (config.startup_melody < 101 || config.startup_melody > 199)) config.startup_melody = 255;
   config.startup_sound_enabled = config.startup_melody != 0;
+  // Метка 3: пороги автояркости — в люксах (VEML7700). Старые были в условных единицах
+  // аналогового датчика 0..1023 — один раз заменяем на типичные: темно 10 лк, светло 300 лк.
+  if (config.sound_cfg_rev < 3) {
+    config.brightness_sensor_min = 10;
+    config.brightness_sensor_max = 300;
+    config.sound_cfg_rev = 3;
+    saveConfig();
+  }
   if (config.soft_transition_ms > 600) {
     config.soft_transition_ms = 150;
   }
@@ -473,14 +479,14 @@ void setDefaultConfig() {
     config.soft_transition_ms = 150;
     config.alarm2_volume = 50;
     config.startup_melody = 255;
-    config.sound_cfg_rev = 2;
+    config.sound_cfg_rev = 3;
     config.chimes_per_hour = 1;
     config.chime_active_start_hour = 0;
     config.chime_active_end_hour = 24;
 
     config.brightness_control_enabled = false;
-    config.brightness_sensor_max = 900;
-    config.brightness_sensor_min = 100;
+    config.brightness_sensor_max = 300;   // лк
+    config.brightness_sensor_min = 10;    // лк
     config.display_active_start_hour = 0;
     config.display_active_end_hour = 24;
     config.display_active_start_hour_2 = 0;

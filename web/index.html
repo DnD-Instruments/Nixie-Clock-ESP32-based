@@ -717,7 +717,7 @@ function render() {
       g === 255 ? 'Стандартное приветствие из памяти часов.' :
       has ? 'Звучит файл с карты.' : 'Файла с этим номером на карте нет — звучит стандартное приветствие из памяти часов.';
   }
-  $('brMin').textContent = s.display.brMin; $('brMax').textContent = s.display.brMax;
+  $('brMin').textContent = s.display.brMin + ' лк'; $('brMax').textContent = s.display.brMax + ' лк';
   $('bcTxt').textContent = s.display.autoBright ? 'включена' : 'выключена';
   schedDisplay($('schW'), 'Будни', 'daw', s.display.workdays);
   schedDisplay($('schH'), 'Выходные', 'dah', s.display.holidays);
