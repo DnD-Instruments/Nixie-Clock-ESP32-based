@@ -395,7 +395,7 @@
   <section id="about">
     <h2>Сеть</h2>
     <div class="card">
-      <div class="row"><span>Wi-Fi</span><b id="netNow">—</b></div>
+      <div class="row"><span>Wi-Fi</span><b id="devNet">—</b></div>
       <button class="linkbtn" onclick="show('wifi')">Настройки Wi-Fi ›</button>
     </div>
     <h2>Изделие</h2>
@@ -591,7 +591,7 @@ function render() {
   renderClock();
   $('hProd').textContent = String(s.device.product).padStart(3, '0');
   $('hSub').textContent = (s.device.profile || 'нет профиля') + ' · ' + s.device.fw;
-  $('netNow').textContent = s.net.connected ? s.net.ssid + ' · ' + s.net.ip : s.net.ap ? 'точка доступа ' + s.net.apSsid : 'нет сети';
+  $('devNet').textContent = s.net.connected ? s.net.ssid + ' · ' + s.net.ip : s.net.ap ? 'точка доступа ' + s.net.apSsid : 'нет сети';
   $('hNet').innerHTML = s.net.connected ? '<i></i>' + s.net.ssid + ' · ' + s.net.ip
                                         : '<i class="off"></i>' + (s.net.ap ? 'точка доступа ' + s.net.apSsid : 'нет сети');
   const off = s.time.offset >= 0 ? '+' + s.time.offset : s.time.offset;
