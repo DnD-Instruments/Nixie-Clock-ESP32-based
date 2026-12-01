@@ -157,7 +157,11 @@ bool otaEnable(uint32_t windowMs) {
     return false;
 #else
     if (!accessPasswordSet()) {   // без пароля прошивку по сети мог бы залить кто угодно
-        Console.print("\n[OTA] Пароль доступа не задан (первое включение): OTA выключена до его задания");
+        static bool told = false;
+        if (!told) {
+            told = true;
+            Console.print("\n[OTA] Пароль доступа не задан (первое включение): OTA выключена до его задания");
+        }
         return false;
     }
     // OTA — подфункция: любая неудача здесь только сообщается и ничего не блокирует.

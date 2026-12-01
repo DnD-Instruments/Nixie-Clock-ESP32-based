@@ -46,33 +46,37 @@ struct ConfigLegacyV1 {
   AlarmSettings alarm2;
 };
 
-void applyNewUserSettingsDefaults() {
-  config.alarm_volume = 50;
-  config.chime_volume = 50;
-  config.notification_volume = 50;
-  config.chimes_per_hour = 1;
-  config.chime_active_start_hour = 0;
-  config.chime_active_end_hour = 24;
+// Значения по умолчанию только для полей, которых нет в сохранённой конфигурации размера storedSize
+// (0 — все). Поле новое, если сохранённый блок не накрывает его целиком — с учётом выравнивания:
+// новые uint8 могли лечь в бывший хвост структуры. Раньше здесь затирались все настройки разом.
+#define CFG_NEW_FIELD(f) (storedSize < offsetof(Config, f) + sizeof(config.f))
+void applyNewUserSettingsDefaults(size_t storedSize) {
+  if (CFG_NEW_FIELD(alarm_volume)) config.alarm_volume = 50;
+  if (CFG_NEW_FIELD(chime_volume)) config.chime_volume = 50;
+  if (CFG_NEW_FIELD(notification_volume)) config.notification_volume = 50;
+  if (CFG_NEW_FIELD(chimes_per_hour)) config.chimes_per_hour = 1;
+  if (CFG_NEW_FIELD(chime_active_start_hour)) config.chime_active_start_hour = 0;
+  if (CFG_NEW_FIELD(chime_active_end_hour)) config.chime_active_end_hour = 24;
 
-  config.brightness_control_enabled = false;
-  config.brightness_sensor_max = 900;
-  config.brightness_sensor_min = 100;
-  config.display_active_start_hour = 0;
-  config.display_active_end_hour = 24;
-  config.display_active_start_hour_2 = 0;
-  config.display_active_end_hour_2 = 0;
-  config.display_holiday_active_start_hour = 0;
-  config.display_holiday_active_end_hour = 24;
-  config.display_holiday_active_start_hour_2 = 0;
-  config.display_holiday_active_end_hour_2 = 0;
+  if (CFG_NEW_FIELD(brightness_control_enabled)) config.brightness_control_enabled = false;
+  if (CFG_NEW_FIELD(brightness_sensor_max)) config.brightness_sensor_max = 900;
+  if (CFG_NEW_FIELD(brightness_sensor_min)) config.brightness_sensor_min = 100;
+  if (CFG_NEW_FIELD(display_active_start_hour)) config.display_active_start_hour = 0;
+  if (CFG_NEW_FIELD(display_active_end_hour)) config.display_active_end_hour = 24;
+  if (CFG_NEW_FIELD(display_active_start_hour_2)) config.display_active_start_hour_2 = 0;
+  if (CFG_NEW_FIELD(display_active_end_hour_2)) config.display_active_end_hour_2 = 0;
+  if (CFG_NEW_FIELD(display_holiday_active_start_hour)) config.display_holiday_active_start_hour = 0;
+  if (CFG_NEW_FIELD(display_holiday_active_end_hour)) config.display_holiday_active_end_hour = 24;
+  if (CFG_NEW_FIELD(display_holiday_active_start_hour_2)) config.display_holiday_active_start_hour_2 = 0;
+  if (CFG_NEW_FIELD(display_holiday_active_end_hour_2)) config.display_holiday_active_end_hour_2 = 0;
 
-  config.light_filter_samples = 8;
-  config.light_sensor_resolution_bits = 10;
-  config.startup_sound_enabled = true;
-  config.soft_transition_ms = 150;
-  config.alarm2_volume = 50;
-  config.startup_melody = 255;
-  config.sound_cfg_rev = 2;
+  if (CFG_NEW_FIELD(light_filter_samples)) config.light_filter_samples = 8;
+  if (CFG_NEW_FIELD(light_sensor_resolution_bits)) config.light_sensor_resolution_bits = 10;
+  if (CFG_NEW_FIELD(startup_sound_enabled)) config.startup_sound_enabled = true;
+  if (CFG_NEW_FIELD(soft_transition_ms)) config.soft_transition_ms = 150;
+  if (CFG_NEW_FIELD(alarm2_volume)) config.alarm2_volume = 50;
+  if (CFG_NEW_FIELD(startup_melody)) config.startup_melody = 255;
+  if (CFG_NEW_FIELD(sound_cfg_rev)) config.sound_cfg_rev = 2;
 }
 
 } // namespace
@@ -136,7 +140,7 @@ void initConfiguration() {
       config.alarm1 = oldCfg.alarm1;
       config.alarm2 = oldCfg.alarm2;
 
-      applyNewUserSettingsDefaults();
+      applyNewUserSettingsDefaults(0);
       Console.print("\n[SYSTEM] Применена точная миграция legacy-конфигурации (с сохранением будильников)");
     } else {
       // Универсальная миграция (best effort)
@@ -145,7 +149,7 @@ void initConfiguration() {
       preferences.getBytes("data", &config, copy_size);
 
       if (stored_size < sizeof(config)) {
-        applyNewUserSettingsDefaults();
+        applyNewUserSettingsDefaults(stored_size);   // только новые поля, старые настройки сохраняются
       }
     }
     
@@ -194,10 +198,11 @@ void initConfiguration() {
     }
 
     // Новые платформенные поля отсутствовали в старой версии структуры
-    if (stored_size < sizeof(config)) {
-      config.audio_module_enabled = true;
-      config.ir_sensor_enabled = false;
-      config.ui_control_mode = UI_CONTROL_ENCODER_BUTTON;
+    {
+      const size_t storedSize = stored_size;
+      if (CFG_NEW_FIELD(audio_module_enabled)) config.audio_module_enabled = true;
+      if (CFG_NEW_FIELD(ir_sensor_enabled)) config.ir_sensor_enabled = false;
+      if (CFG_NEW_FIELD(ui_control_mode)) config.ui_control_mode = UI_CONTROL_ENCODER_BUTTON;
     }
 
     if (config.ui_control_mode < UI_CONTROL_BUTTON_ONLY || config.ui_control_mode > UI_CONTROL_ENCODER_BUTTON) {
@@ -291,7 +296,7 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.time_12h > 1) config.time_12h = 0;
-  if (stored_size != 0 && stored_size <= offsetof(Config, access_password)) {
+  if (stored_size != 0 && stored_size < offsetof(Config, access_password) + sizeof(config.access_password)) {
     // Часы, уже работавшие до появления смены пароля, продолжают входить по паролю сборки
 #ifdef OTA_PASSWORD
     strlcpy(config.access_password, OTA_PASSWORD, sizeof(config.access_password));
