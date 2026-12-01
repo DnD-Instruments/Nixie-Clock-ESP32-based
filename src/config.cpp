@@ -291,7 +291,14 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.time_12h > 1) config.time_12h = 0;
-  {   // пароль доступа: только печатные символы и конец строки, иначе — пароль сборки
+  if (stored_size != 0 && stored_size <= offsetof(Config, access_password)) {
+    // Часы, уже работавшие до появления смены пароля, продолжают входить по паролю сборки
+#ifdef OTA_PASSWORD
+    strlcpy(config.access_password, OTA_PASSWORD, sizeof(config.access_password));
+#endif
+    saveConfig();
+  }
+  {   // пароль доступа: только печатные символы и конец строки, иначе — пустой (первое включение)
     bool okPw = memchr(config.access_password, 0, sizeof(config.access_password)) != nullptr;
     for (size_t i = 0; okPw && config.access_password[i]; ++i) {
       const char c = config.access_password[i];
@@ -371,8 +378,11 @@ void setDefaultConfig() {
   ClockType saved_clock_type = config.clock_type;
   uint8_t saved_clock_digits = config.clock_digits;
   Nix6OutputMode saved_nix6_output_mode = config.nix6_output_mode;
+  char saved_access_password[sizeof(config.access_password)];   // сброс настроек пароль доступа не трогает
+  memcpy(saved_access_password, config.access_password, sizeof(saved_access_password));
 
   memset(&config, 0, sizeof(config));
+  memcpy(config.access_password, saved_access_password, sizeof(config.access_password));
     
     // WiFi
     // Сети по умолчанию — из secrets.ini (флаги сборки), в исходниках их нет
@@ -501,12 +511,11 @@ void formatBellIntervals(char* out, size_t outSize) {
 }
 
 const char* accessPassword() {
-  if (config.access_password[0]) return config.access_password;
-#ifdef OTA_PASSWORD
-  return OTA_PASSWORD;
-#else
-  return nullptr;
-#endif
+  return config.access_password;
+}
+
+bool accessPasswordSet() {
+  return config.access_password[0] != '\0';
 }
 
 bool setAccessPassword(const char* pw) {

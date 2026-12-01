@@ -69,11 +69,8 @@ void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
 void startAp() {
     if (g_apActive) return;
     WiFi.mode(anyConfigured() ? WIFI_AP_STA : WIFI_AP);
-#ifdef OTA_PASSWORD
-    const bool ok = WiFi.softAP(g_apSsid, accessPassword());  // пароль доступа (меняется в вебе / net pass)
-#else
-    const bool ok = WiFi.softAP(g_apSsid);
-#endif
+    // Пароль доступа задан — точка доступа с ним; первое включение — открытая (WPA2 требует от 8 символов)
+    const bool ok = accessPasswordSet() ? WiFi.softAP(g_apSsid, accessPassword()) : WiFi.softAP(g_apSsid);
     if (!ok) {
         Console.print("\n[NET][ERR] Не удалось поднять точку доступа");
         return;
