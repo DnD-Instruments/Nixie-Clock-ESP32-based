@@ -314,7 +314,7 @@ bool cableOnly(const String& cmd) {
     String c = cmd; c.toLowerCase(); c.trim();
     // + шаги, которые ждут ввода с клавиатуры терминала (ручная настройка пояса) — из веба повиснут
     return c == "em" || c.startsWith("pin ") || c == "unlock" || c == "default" || c == "100" ||
-           c.startsWith("svc pass");
+           c.startsWith("svc pass") || c == "svc counters reset";   // моточасы обнуляются только по кабелю
 }
 
 void handleCmd() {
