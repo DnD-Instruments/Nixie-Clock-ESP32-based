@@ -291,6 +291,7 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.time_12h > 1) config.time_12h = 0;
+  if (config.light_sensor_module > 1) config.light_sensor_module = 0;
   // Поля 1.8: громкость второго будильника и номер приветствия (раньше — общий будильник и вкл/выкл)
   // sizeof(Config) мог не вырасти (поля легли в выравнивание), поэтому смотрим на метку, а не на размер
   if (stored_size <= offsetof(Config, alarm2_volume) || config.sound_cfg_rev != 2) {
