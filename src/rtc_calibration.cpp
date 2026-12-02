@@ -56,6 +56,18 @@ void save() {
 
 }  // namespace
 
+void rtcSetupBatteryMode() {
+    // writeSqwPinMode() библиотеки не трогает EOSC и BBSQW, а эти биты хранятся, пока жива батарейка.
+    // EOSC=0: генератор идёт и от батарейки; BBSQW=0: меандр SQW без питания выключен;
+    // A1IE=A2IE=0: будильники DS3231 не используются. INTCN и частоту SQW задаёт writeSqwPinMode().
+    uint8_t ctrl = 0;
+    if (!readReg(kRegControl, ctrl)) return;
+    const uint8_t want = ctrl & static_cast<uint8_t>(~(0x80 | 0x40 | 0x20 | 0x03));
+    if ((ctrl & 0xC3) == 0) return;
+    const bool ok = writeReg(kRegControl, want);
+    Console.printf("\n[RTC] Режим батарейки: регистр 0x0E 0x%02X → 0x%02X%s", ctrl, want, ok ? "" : " (ошибка записи)");
+}
+
 void rtcCalInit() {
     Preferences p;
     if (p.begin("rtccal", true, "cfg_nvs") || p.begin("rtccal", true)) {
@@ -117,6 +129,12 @@ time_t rtcCalBase() { return static_cast<time_t>(g_state.base); }
 void rtcCalPrintInfo() {
     uint8_t v = 0;
     if (ds3231_available && readReg(kRegAging, v)) g_aging = static_cast<int8_t>(v);
+    uint8_t ctrl = 0, st = 0;
+    if (ds3231_available && readReg(kRegControl, ctrl) && readReg(kRegStatus, st)) {
+        Console.printf("[RTC] Регистры: 0x0E=0x%02X 0x0F=0x%02X. На батарейке: генератор %s, SQW %s, 32 кГц %s\n",
+                       ctrl, st, (ctrl & 0x80) ? "СТОИТ" : "идёт", (ctrl & 0x40) ? "АКТИВЕН" : "выключен",
+                       (st & 0x08) ? "включён" : "выключен");
+    }
     Console.printf("[RTC][CAL] Aging: %d (≈ %+.1f ppm поправки)\n", g_aging, -g_aging * kLsbPpm);
     if (g_state.lastEval) {
         Console.printf("[RTC][CAL] Последняя оценка ухода: %+.2f ppm\n", g_state.lastPpm);

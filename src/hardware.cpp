@@ -1,5 +1,6 @@
 #include "console_io.h"
 #include "hardware.h"
+#include "rtc_calibration.h"
 #include "config.h"
 
 #include <math.h>
@@ -81,6 +82,7 @@ void setupInterrupts() {
         if (rtc) {
             rtc->writeSqwPinMode(DS3231_SquareWave1Hz);
             rtc->disable32K();
+            rtcSetupBatteryMode();   // на батарейке работает только счёт времени
         }
 
         // Работаем от DS3231 - настраиваем SQW
