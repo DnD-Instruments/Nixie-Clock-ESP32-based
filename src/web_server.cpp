@@ -23,7 +23,7 @@
 #include <esp_ota_ops.h>
 #include <Update.h>
 #include <esp_task_wdt.h>
-#include <SD.h>
+#include <FS.h>
 #include "audio_task.h"
 #include "light_sensor.h"
 #include "lamp_counter.h"
@@ -70,7 +70,7 @@ bool sdPathAllowed(const String& p) {
 
 // Удалить файлы с тем же номером (alarm_3__*.wav), чтобы новый не спорил со старым
 void sdRemoveNumbered(const char* dir, const char* prefix, int n) {
-    File folder = SD.open(dir);
+    File folder = audioSdFs().open(dir);
     if (!folder || !folder.isDirectory()) return;
     String victims[8];
     int count = 0;
@@ -85,7 +85,7 @@ void sdRemoveNumbered(const char* dir, const char* prefix, int n) {
         f = folder.openNextFile();
     }
     folder.close();
-    for (int i = 0; i < count; ++i) SD.remove(victims[i]);
+    for (int i = 0; i < count; ++i) audioSdFs().remove(victims[i]);
 }
 
 // Список звуковых файлов на карте
@@ -95,11 +95,11 @@ void handleSdList() {
     doc["ok"] = audioSdReady();
     JsonArray files = doc["files"].to<JsonArray>();
     if (doc["ok"]) {
-        doc["totalMb"] = static_cast<uint32_t>(SD.totalBytes() / (1024ULL * 1024ULL));
-        doc["usedMb"] = static_cast<uint32_t>(SD.usedBytes() / (1024ULL * 1024ULL));
+        doc["totalMb"] = static_cast<uint32_t>(audioSdTotalBytes() / (1024ULL * 1024ULL));
+        doc["usedMb"] = static_cast<uint32_t>(audioSdUsedBytes() / (1024ULL * 1024ULL));
         static const char* kDirs[] = {"/bells", "/alarms", "/system"};
         for (const char* dir : kDirs) {
-            File folder = SD.open(dir);
+            File folder = audioSdFs().open(dir);
             if (!folder || !folder.isDirectory()) continue;
             File f = folder.openNextFile();
             while (f) {
@@ -123,7 +123,7 @@ void handleSdDelete() {
     JsonDocument in;
     deserializeJson(in, g_server.arg("plain"));
     const String p = in["path"] | "";
-    const bool ok = sdPathAllowed(p) && audioSdReady() && SD.remove(p);
+    const bool ok = sdPathAllowed(p) && audioSdReady() && audioSdFs().remove(p);
     if (ok) Console.printf("\n[WEB][SD] Удалён %s", p.c_str());
     g_server.send(200, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false,\"out\":\"не удалось удалить\"}");
 }
@@ -514,12 +514,12 @@ void webInit() {
             if (!audioSdReady()) { g_uploadMsg = "карта не смонтирована"; return; }
             audioStopPlayback();   // поток с карты и запись не должны идти одновременно
             const String dir = g_sdPath.substring(0, g_sdPath.lastIndexOf('/'));
-            if (!SD.exists(dir)) SD.mkdir(dir);
+            if (!audioSdFs().exists(dir)) audioSdFs().mkdir(dir);
             const int n = g_server.arg("num").toInt();
             if (n > 0 && dir == "/alarms") sdRemoveNumbered("/alarms", "alarm_", n);
             if (n > 0 && dir == "/system") sdRemoveNumbered("/system", "system_", n);
-            if (SD.exists(g_sdPath)) SD.remove(g_sdPath);
-            g_sdFile = SD.open(g_sdPath, FILE_WRITE);
+            if (audioSdFs().exists(g_sdPath)) audioSdFs().remove(g_sdPath);
+            g_sdFile = audioSdFs().open(g_sdPath, FILE_WRITE);
             g_uploadMsg = g_sdFile ? "приём" : "не удалось создать файл";
             Console.printf("\n[WEB][SD] Загрузка %s", g_sdPath.c_str());
         } else if (up.status == UPLOAD_FILE_WRITE) {
@@ -534,7 +534,7 @@ void webInit() {
                 if (done != up.currentSize) {
                     g_uploadMsg = "ошибка записи на карту";
                     g_sdFile.close();
-                    SD.remove(g_sdPath);   // недописанный файл не оставляем
+                    audioSdFs().remove(g_sdPath);   // недописанный файл не оставляем
                     Console.printf("\n[WEB][SD] Сбой записи %s на %u КБ", g_sdPath.c_str(), static_cast<unsigned>(g_uploadSize / 1024));
                 }
             }
@@ -546,7 +546,7 @@ void webInit() {
             g_uploadMsg = "Записано: " + g_sdPath + " (" + String(static_cast<unsigned>(g_uploadSize / 1024)) + " КБ)";
             Console.printf("\n[WEB][SD] %s", g_uploadMsg.c_str());
         } else if (up.status == UPLOAD_FILE_ABORTED) {
-            if (g_sdFile) { g_sdFile.close(); SD.remove(g_sdPath); }
+            if (g_sdFile) { g_sdFile.close(); audioSdFs().remove(g_sdPath); }
             g_uploadMsg = "загрузка прервана";
         }
     });

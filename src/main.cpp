@@ -11,6 +11,7 @@
 #include "light_sensor.h"
 #include "lamp_counter.h"
 #include "rtc_calibration.h"
+#include "boot_reset.h"
 #include <esp_task_wdt.h>
 #include "brightness_control.h"
 #include "ota_manager.h"
@@ -31,7 +32,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 
 static bool sqwFailed = false;
 extern bool printEnabled;
-static DisplayManager displayManager;
+DisplayManager displayManager;
 static bool displayEditMode = false;
 static TaskHandle_t g_displayRefreshTaskHandle = nullptr;
 static volatile bool g_powerFailDetected = false;
@@ -460,6 +461,7 @@ void setup() {
         Console.print("\n[INPUT] Энкодер отключён профилем платы: только кнопка");
     }
     initInputHandler();
+    bootResetInit();     // BOOT после старта: сброс сети и пароля
     setButtonCallback(onButtonEvent);
     setAlarmButtonCallback(onAlarmButtonEvent);
     setEncoderCallback(onEncoderEvent);
@@ -544,6 +546,7 @@ void loop() {
         handleCommand(command);
     }
 
+    bootResetService();
     netProcess();
     eventLogProcess();
     webProcess();
@@ -793,9 +796,11 @@ void processSecondTick() {
     }
 
     // Сон: сначала пустой кадр, потом OE (одного OE мало — см. Nixie6SpiDriver::setBlanked)
-    displayManager.setBlanked(!displayShouldBeEnabled);
-    if (isDisplayOutputEnabled() != displayShouldBeEnabled) {
-        setDisplayOutputEnabled(displayShouldBeEnabled);
+    if (!bootResetPrompting()) {   // ждём подтверждения сброса — лампы мигают, тик их не трогает
+        displayManager.setBlanked(!displayShouldBeEnabled);
+        if (isDisplayOutputEnabled() != displayShouldBeEnabled) {
+            setDisplayOutputEnabled(displayShouldBeEnabled);
+        }
     }
 
     const bool bellEnabled = bellSchedulerIsEnabled();

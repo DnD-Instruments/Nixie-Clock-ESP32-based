@@ -15,6 +15,7 @@ ESP32-S3, Arduino core 2.0.17 (IDF 4.4), PlatformIO. План превращен
 | `light_sensor`, `brightness_control` | VEML7700 и автояркость |
 | `alarm_handler`, `chime_scheduler`, `audio_task` | будильники, бой, воспроизведение (I2S, карта, SPIFFS) |
 | `input_handler` | кнопка, энкодер |
+| `boot_reset` | сброс сети и пароля кнопкой BOOT после старта |
 | `net_manager`, `web_server`, `ota_manager` | Wi-Fi и точка доступа, веб и HTTP API, OTA с проверкой образа |
 | `command_handler`, `menu/*`, `engineering_menu` | команды терминала и веба, меню |
 | `console`, `console_io` | единый вывод: USB, веб, журнал |
@@ -44,12 +45,15 @@ ESP32-S3, Arduino core 2.0.17 (IDF 4.4), PlatformIO. План превращен
 | Блок контроллера | Кто занимает |
 | --- | --- |
 | HSPI (SPI3) | 74HC595 |
-| FSPI (SPI2) | microSD, 8 МГц, откат на 4 МГц |
+| SDMMC, 1 бит | microSD, 10 МГц |
+| FSPI (SPI2) | microSD, запасной режим: 8 МГц, откат на 4 МГц |
 | I2C 100 кГц | DS3231 (0x68), VEML7700 (0x10) |
 | I2S | MAX98357A |
 | USB OTG | консоль CDC |
 
-Свободных пользовательских SPI нет. Блок SDMMC свободен — см. [HW_REQUIREMENTS_1.1.md](HW_REQUIREMENTS_1.1.md).
+Карта, уже работавшая в режиме SPI, вернётся в режим SD только после снятия питания: до этого
+SDMMC не отвечает и прошивка берёт запасной SPI. Режим показывает команда `sd`.
+На плате 1.1 запасного SPI не будет, SPI2 отдаётся W5500 ([HW_REQUIREMENTS_1.1.md](HW_REQUIREMENTS_1.1.md)).
 
 ## 4. Профиль изделия
 
