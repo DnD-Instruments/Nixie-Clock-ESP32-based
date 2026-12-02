@@ -396,7 +396,6 @@ void initConfiguration() {
   }
   if (config.led_module > 1) config.led_module = 0;
   if (config.led_brightness > 100) config.led_brightness = 40;
-  if (config.led_count < 1 || config.led_count > LED_STRIP_MAX) config.led_count = 6;
   if (config.soft_transition_ms > 600) {
     config.soft_transition_ms = 150;
   }

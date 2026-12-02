@@ -99,12 +99,16 @@ bool parseNumber(const String& s, long lo, long hi, long& out) {
 
 }  // namespace
 
+uint8_t ledStripCount() {
+    // по одному светодиоду на лампу; число ламп задаёт профиль изделия
+    return config.clock_digits > LED_STRIP_MAX ? LED_STRIP_MAX : config.clock_digits;
+}
+
 void ledStripDefaults() {
     config.led_module = 0;
     config.led_on = 1;
     config.led_gradient = 0;
     config.led_brightness = 40;
-    config.led_count = 6;
     config.led_color[0] = 255;
     config.led_color[1] = 100;
     config.led_color[2] = 20;
@@ -138,9 +142,10 @@ void ledStripService() {
         return;
     }
     if (!ensureDriver()) return;
-    if (config.led_count != g_sentCount) {
+    if (!ledStripCount()) return;
+    if (ledStripCount() != g_sentCount) {
         blackout();   // лишние светодиоды прежней длины не должны остаться гореть
-        g_sentCount = config.led_count;
+        g_sentCount = ledStripCount();
         g_sentAt = now - kKeepAliveMs;
         return;
     }
@@ -163,12 +168,12 @@ void ledStripService() {
     if (memcmp(frame, g_sent, bytes) == 0 && now - g_sentAt < kKeepAliveMs) return;
     memcpy(g_sent, frame, bytes);
     g_sentAt = now;
-    send(g_sent, g_sentCount, false);   // кадр до 2 мс, шаг 25 мс: прошлый уже ушёл
+    send(g_sent, g_sentCount, false);   // кадр меньше 1 мс, шаг 25 мс: прошлый уже ушёл
 }
 
 void ledStripPrintInfo() {
     Console.printf("\n[LED] Модуль: %s, GPIO%d, светодиодов: %u\n", config.led_module ? "ЕСТЬ" : "НЕТ", LED_STRIP_PIN,
-                   static_cast<unsigned>(config.led_count));
+                   static_cast<unsigned>(ledStripCount()));
     if (config.led_module && !pinFree()) Console.println("[LED] Пин занят кнопкой энкодера — лента не работает");
     Console.printf("[LED] Подсветка: %s, уставка %u%%\n", config.led_on ? "ВКЛ" : "ВЫКЛ",
                    static_cast<unsigned>(config.led_brightness));
@@ -219,7 +224,6 @@ bool ledStripCommand(const String& lowerCmd) {
 }
 
 bool ledStripServiceCommand(const String& a) {
-    long v = 0;
     if (a == "rgb 1" || a == "rgb 0") {
         if (a.endsWith("1") && !pinFree()) {
             Console.println("ERR пин ленты занят кнопкой энкодера");
@@ -228,16 +232,6 @@ bool ledStripServiceCommand(const String& a) {
         config.led_module = a.endsWith("1") ? 1 : 0;
         saveConfig();
         Console.println(config.led_module ? "[HW] Подсветка: ЕСТЬ" : "[HW] Подсветка: НЕТ");
-        return true;
-    }
-    if (a.startsWith("rgb count ")) {
-        if (!parseNumber(a.substring(10), 1, LED_STRIP_MAX, v)) {
-            Console.printf("ERR svc rgb count 1..%d\n", LED_STRIP_MAX);
-            return true;
-        }
-        config.led_count = static_cast<uint8_t>(v);
-        saveConfig();
-        Console.printf("[HW] Светодиодов в ленте: %ld\n", v);
         return true;
     }
     return false;
