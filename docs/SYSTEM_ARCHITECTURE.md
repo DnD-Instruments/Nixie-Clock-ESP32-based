@@ -15,6 +15,7 @@ ESP32-S3, Arduino core 2.0.17 (IDF 4.4), PlatformIO. План превращен
 | `light_sensor`, `brightness_control` | VEML7700 и автояркость |
 | `alarm_handler`, `chime_scheduler`, `audio_task` | будильники, бой, воспроизведение (I2S, карта, SPIFFS) |
 | `input_handler` | кнопка, энкодер |
+| `led_strip` | подсветка WS2812B: RMT, 4 блока памяти; яркость = уставка × яркость ламп |
 | `boot_reset` | сброс сети и пароля кнопкой BOOT после старта |
 | `net_manager`, `web_server`, `ota_manager` | Wi-Fi и точка доступа, веб и HTTP API, OTA с проверкой образа |
 | `command_handler`, `menu/*`, `engineering_menu` | команды терминала и веба, меню |

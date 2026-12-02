@@ -1,4 +1,6 @@
 #include "console_io.h"
+#include "led_strip.h"
+#include "alarm_handler.h"
 #include "web_server.h"
 
 #include "config.h"
@@ -245,11 +247,19 @@ void handleState() {
         dsp["schedOn"] = schedOn;    // по расписанию лампы сейчас горят
         dsp["userWake"] = userWake;  // разбужены пользователем до следующего интервала
         dsp["lit"] = displayLampsOn();
+        dsp["alarmLit"] = alarmWantsLamps();   // горят из-за будильника
     }
     dsp["autoBright"] = config.brightness_control_enabled;
     dsp["bright"] = (nixie6GetBrightnessPermille() + 5) / 10;   // текущая яркость ламп, %
     dsp["brMax"] = config.brightness_sensor_max;
     dsp["brMin"] = config.brightness_sensor_min;
+    dsp["ledOn"] = config.led_on != 0;
+    dsp["ledBr"] = config.led_brightness;                        // уставка, % при лампах на 100%
+    dsp["ledNow"] = (ledStripEffectivePermille() + 5) / 10;      // фактическая яркость ленты, %
+    dsp["ledGrad"] = config.led_gradient != 0;
+    snprintf(buf, sizeof(buf), "#%02x%02x%02x", config.led_color[0], config.led_color[1], config.led_color[2]);
+    dsp["ledColor"] = buf;
+    dsp["ledCount"] = config.led_count;
     JsonArray wd = dsp["workdays"].to<JsonArray>();
     wd.add(config.display_active_start_hour); wd.add(config.display_active_end_hour);
     wd.add(config.display_active_start_hour_2); wd.add(config.display_active_end_hour_2);
@@ -306,6 +316,7 @@ void handleState() {
     dev["audioMod"] = config.audio_module_enabled;
     dev["irMod"] = config.ir_sensor_enabled;
     dev["lightMod"] = config.light_sensor_module != 0;
+    dev["ledMod"] = config.led_module != 0;
     dev["lightOk"] = lightSensorPresent();   // датчик найден и отвечает
     {
         float lux = 0;

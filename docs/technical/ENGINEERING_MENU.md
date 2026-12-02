@@ -109,7 +109,7 @@
 
 | Команда | Что |
 | --- | --- |
-| `svc audio 0\|1`, `svc ir 0\|1`, `svc light 0\|1`, `svc ui 1\|2\|3` | модули (на плате заданы профилем) |
+| `svc audio 0\|1`, `svc ir 0\|1`, `svc light 0\|1`, `svc rgb 0\|1`, `svc rgb count 1..60`, `svc ui 1\|2\|3` | модули (на плате заданы профилем) |
 | `svc test sd\|flash\|tone\|stop` | тест звука |
 | `svc service` | отметить сервис |
 | `svc lamps reset` | отметить замену ламп, обнулить наработку ламп |

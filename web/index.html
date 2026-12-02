@@ -118,6 +118,13 @@
                   border-radius: 10px; padding: 11px; font-size: 16px; }
   input[type=range] { padding: 0; accent-color: var(--glow); }
   input[type=time] { width: auto; }
+  .act { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+  .act > span { flex: 0 0 92px; color: var(--muted); }
+  .act > .set { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; transition: opacity .2s; }
+  .act > .set input[type=range] { flex: 1; min-width: 0; }
+  .act > .set b { flex: 0 0 44px; text-align: right; }
+  .act > .set input[type=color] { flex: 1; min-width: 0; height: 30px; padding: 2px; cursor: pointer; }
+  .act.off, .act .off { opacity: .35; pointer-events: none; }
   .toggle { position: relative; width: 48px; height: 28px; flex: none; }
   .toggle input { display: none; }
   .toggle b { position: absolute; inset: 0; border-radius: 28px; background: #3a302a; transition: .2s; }
@@ -370,6 +377,13 @@
         <div class="row"><span>Автояркость (датчик света)</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
         <button class="linkbtn" onclick="show('light')">Датчик света ›</button>
       </div>
+      <div data-need="led">
+        <div class="act"><span>Подсветка</span><label class="toggle"><input type="checkbox" id="ledOn" onchange="ledUi();cmd('','rgb '+(this.checked?'on':'off'))"><b></b></label>
+          <div class="set" id="ledBrSet"><input type="range" id="sLed" min="0" max="100" aria-label="Яркость подсветки" oninput="vLed.textContent=this.value+'%';liveCmd('','rgb br '+this.value)"><b id="vLed">—</b></div></div>
+        <div class="act" id="ledGradRow"><span>Градиент</span><label class="toggle"><input type="checkbox" id="ledGrad" onchange="ledUi();cmd('','rgb grad '+(this.checked?'on':'off'))"><b></b></label>
+          <div class="set" id="ledColSet"><input type="color" id="ledCol" aria-label="Цвет подсветки" oninput="liveCmd('','rgb color '+this.value.slice(1))"></div></div>
+        <div class="hint" id="ledHint"></div>
+      </div>
     </div>
   </section>
 
@@ -382,7 +396,8 @@
       <div class="pinlbl">Новый пароль</div><div class="pinrow"><input id="pwNew" type="password" autocomplete="new-password"></div>
       <div class="pinlbl">Новый пароль ещё раз</div><div class="pinrow"><input id="pwNew2" type="password" autocomplete="new-password"><button onclick="passChange()">Сменить</button></div>
       <div class="hint">Один пароль на вход в веб, обновление прошивки по сети и точку доступа часов. 8–32 символа без пробелов.
-        Забыли — по кабелю: <code>net pass clear</code> сбросит пароль, и веб попросит задать новый.</div>
+        Забыли — по кабелю: <code>net pass clear</code> сбросит пароль, и веб попросит задать новый.
+        Без кабеля — кнопкой BOOT на работающих часах: держать 10 с, лампы замигают, отпустить и в течение 5 с коротко нажать ещё раз. Сотрутся пароль и сети Wi-Fi.</div>
     </div>
   </section>
 
@@ -461,6 +476,8 @@
         <div class="row"><span>Звук и будильник</span><label class="toggle"><input type="checkbox" id="mAudio" onchange="cmd('','svc audio '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Датчик света (I2C)</span><label class="toggle"><input type="checkbox" id="mLight" onchange="cmd('','svc light '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Датчик движения (IR)</span><label class="toggle"><input type="checkbox" id="mIr" onchange="cmd('','svc ir '+(this.checked?1:0))"><b></b></label></div>
+        <div class="row"><span>Подсветка (лента WS2812B)</span><label class="toggle"><input type="checkbox" id="mLed" onchange="cmd('','svc rgb '+(this.checked?1:0))"><b></b></label></div>
+        <div class="row"><span>Светодиодов в ленте</span><input type="number" id="ledCnt" min="1" max="60" style="width:80px" onchange="cmd('','svc rgb count '+this.value)"></div>
         <div class="hint" id="modHint"></div>
       </div>
       <h2>Тест звука</h2>
@@ -629,6 +646,10 @@ async function login(e) {
 
 // ---------- отрисовка состояния
 const fxText = v => +v ? v + ' мс' : 'выкл';
+// Подсветка: настройка рядом с переключателем активна, только когда она действует
+const ledUi = () => { const on = $('ledOn').checked, g = $('ledGrad').checked;
+  $('ledBrSet').classList.toggle('off', !on); $('ledGradRow').classList.toggle('off', !on); $('ledColSet').classList.toggle('off', g);
+  $('sLed').disabled = !on; $('ledGrad').disabled = !on; $('ledCol').disabled = !on || g; };
 const setIf = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
 // «1.7.4-beta+20261201.g218cf7c9.dirty» -> «1.7.4-beta от 01.12.2026»: хеш и пометки — только в команде ver
 const buildTxt = b => { const m = /^([^+]+)\+(\d{4})(\d{2})(\d{2})/.exec(b || ''); return m ? m[1] + ' от ' + m[4] + '.' + m[3] + '.' + m[2] : (b || '—'); };
@@ -692,7 +713,7 @@ function render() {
   renderDays(a[1].days);
   // звук и дисплей
   // модули изделия: чего нет в конфигурации — неактивно (страница одна на все исполнения)
-  const have = {audio: s.sound.enabled, light: !!s.device.lightMod && !!s.device.lightOk, ir: !!s.device.irMod};
+  const have = {audio: s.sound.enabled, light: !!s.device.lightMod && !!s.device.lightOk, ir: !!s.device.irMod, led: !!s.device.ledMod};
   $('luxNow').textContent = !s.device.lightMod ? 'датчик не установлен' : !s.device.lightOk ? 'датчик не отвечает' :
     s.device.lux === undefined ? 'измеряю…' : (s.device.lux < 10 ? s.device.lux.toFixed(1) : Math.round(s.device.lux)) + ' лк';
   document.querySelectorAll('[data-need]').forEach(el => el.classList.toggle('na', !have[el.dataset.need]));
@@ -706,6 +727,7 @@ function render() {
   // сон ламп: по расписанию / разбужены пользователем до следующего интервала
   const d_ = s.display, sb = $('sleepBtn');
   $('sleepTxt').textContent = d_.schedOn ? 'Сейчас лампы горят по расписанию' :
+    d_.alarmLit && !d_.userWake ? 'Лампы включены на время будильника' :
     d_.userWake ? 'Лампы включены вручную до следующего интервала' :
     d_.lit ? 'Лампы погаснут по расписанию со сменой минуты' : 'Сейчас лампы погашены по расписанию';
   sb.style.display = d_.schedOn ? 'none' : '';
@@ -714,6 +736,11 @@ function render() {
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
+  $('ledOn').checked = d_.ledOn; $('ledGrad').checked = d_.ledGrad;
+  setIf('sLed', d_.ledBr); if (document.activeElement !== $('sLed')) $('vLed').textContent = d_.ledBr + '%';
+  setIf('ledCol', d_.ledColor); setIf('ledCnt', d_.ledCount); ledUi();
+  $('ledHint').textContent = !s.device.ledMod ? 'Модуль подсветки не включён в «Сервисе».' :
+    'Яркость задаётся для ламп на 100% и следует за ними. Сейчас лампы ' + (d_.lit ? d_.bright : 0) + '%, лента ' + d_.ledNow + '%.';
   melFill($('greetSel'), s.sound.greet, 'greet');
   // Откуда возьмётся звук: карта, если там есть выбранный файл; иначе — стандартное из памяти часов
   if (sdMel) {
@@ -744,7 +771,7 @@ function render() {
     ['Раздел прошивки', d.part]];
   // сервис
   $('svcLogin').hidden = s.serviceOpen; $('svcBody').hidden = !s.serviceOpen;
-  $('mAudio').checked = d.audioMod; $('mIr').checked = d.irMod; $('mLight').checked = !!d.lightMod;
+  $('mAudio').checked = d.audioMod; $('mIr').checked = d.irMod; $('mLight').checked = !!d.lightMod; $('mLed').checked = !!d.ledMod;
   $('modCard').style.opacity = d.modules ? 1 : .45;
   $('modHint').textContent = d.modules ? '' : 'На печатной плате набор модулей задан профилем.';
   $('svcRun').textContent = Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60);

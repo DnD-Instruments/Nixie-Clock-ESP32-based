@@ -181,6 +181,14 @@ struct Config {
     uint8_t light_sensor_module;    // 1 — датчик света установлен (I2C); 0 — нет, автояркость недоступна
     uint8_t sound_cfg_rev;          // 2 — поля alarm2_volume/startup_melody заполнены (могли лечь в бывший хвост-выравнивание)
     char access_password[33];       // Пароль доступа по сети (веб, OTA, точка доступа); пусто — первое включение, пароль не задан
+    // Подсветка WS2812B (led_strip.cpp). led_cfg_rev == 1 — поля заполнены (могли лечь в бывший хвост-выравнивание)
+    uint8_t led_cfg_rev;
+    uint8_t led_module;             // 1 — лента установлена
+    uint8_t led_on;
+    uint8_t led_gradient;           // 1 — плывущий градиент, 0 — led_color
+    uint8_t led_brightness;         // уставка 0..100 % при лампах на 100 %
+    uint8_t led_count;              // 1..LED_STRIP_MAX
+    uint8_t led_color[3];           // RGB
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };

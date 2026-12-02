@@ -1,4 +1,5 @@
 #include "console_io.h"
+#include "led_strip.h"
 #include "config.h"
 #include "hardware.h"
 #include "time_utils.h"  // Для ntpUDP
@@ -389,6 +390,13 @@ void initConfiguration() {
     config.sound_cfg_rev = 3;
     saveConfig();
   }
+  if (config.led_cfg_rev != 1) {   // поля подсветки появились после 1.9.0
+    ledStripDefaults();
+    saveConfig();
+  }
+  if (config.led_module > 1) config.led_module = 0;
+  if (config.led_brightness > 100) config.led_brightness = 40;
+  if (config.led_count < 1 || config.led_count > LED_STRIP_MAX) config.led_count = 6;
   if (config.soft_transition_ms > 600) {
     config.soft_transition_ms = 150;
   }
@@ -540,6 +548,7 @@ void setDefaultConfig() {
     config.alarm2_volume = 50;
     config.startup_melody = 255;
     config.sound_cfg_rev = 3;
+    ledStripDefaults();
     config.chimes_per_hour = 1;
     config.chime_active_start_hour = 0;
     config.chime_active_end_hour = 24;

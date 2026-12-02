@@ -1,4 +1,5 @@
 #include "console_io.h"
+#include "led_strip.h"
 #include "engineering_menu.h"
 #include "menu/menu_manager.h"
 #include "config.h"
@@ -837,6 +838,7 @@ bool engineeringServiceCommand(const String& lowerCmd) {
         Console.println(config.light_sensor_module ? "[HW] Датчик света: ЕСТЬ" : "[HW] Датчик света: НЕТ");
         return true;
     }
+    if (ledStripServiceCommand(a)) return true;
     // тест звука
     if (a == "test sd") { handleTestingMenu("1"); return true; }
     if (a == "test flash") { handleTestingMenu("2"); return true; }
@@ -876,7 +878,7 @@ bool engineeringServiceCommand(const String& lowerCmd) {
         Console.println(pw.length() ? "\n[SVC] Пароль сервиса задан" : "\n[SVC] Пароль сервиса убран (раздел открыт)");
         return true;
     }
-    Console.println("\nERR svc: audio 0|1, ui 1|2|3, ir 0|1, test sd|flash|tone|stop, service, counters reset, profiles, default, pass");
+    Console.println("\nERR svc: audio 0|1, ui 1|2|3, ir 0|1, light 0|1, rgb 0|1, rgb count N, test sd|flash|tone|stop, service, counters reset, profiles, default, pass");
     return true;
 }
 
