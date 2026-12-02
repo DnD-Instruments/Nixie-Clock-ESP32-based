@@ -10,6 +10,7 @@
 #include "audio_task.h"
 #include "chime_scheduler.h"
 #include "light_sensor.h"
+#include "rtc_calibration.h"
 #include "runtime_counter.h"
 #include "net_manager.h"
 #include "event_log.h"
@@ -176,6 +177,10 @@ void handleCommand(String command) {
         chimeSchedulerCancel();
         audioStopPlayback();
         Console.println("Воспроизведение остановлено");
+        return;
+    }
+    if (lowerCommand.equals("rtc cal")) {
+        rtcCalPrintInfo();
         return;
     }
     if (lowerCommand.equals("light")) {

@@ -1,3 +1,4 @@
+#include <esp_task_wdt.h>
 #include "console_io.h"
 #include "ota_manager.h"
 
@@ -117,6 +118,7 @@ void setupCallbacks() {
     });
 
     ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
+        esp_task_wdt_reset();   // приём образа идёт внутри одного прохода loop()
         unsigned int percent = (total > 0) ? (progress * 100U / total) : 0;
         g_otaImageSize = total;
         g_lastProgressMs = millis();

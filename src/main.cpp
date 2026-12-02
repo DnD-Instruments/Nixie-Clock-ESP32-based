@@ -10,6 +10,8 @@
 #include "chime_scheduler.h"
 #include "light_sensor.h"
 #include "lamp_counter.h"
+#include "rtc_calibration.h"
+#include <esp_task_wdt.h>
 #include "brightness_control.h"
 #include "ota_manager.h"
 #include "display/display_manager.h"
@@ -445,6 +447,7 @@ void setup() {
     initNTPClient();
     checkTimeSource(); 
     lightSensorInit();   // VEML7700 на той же шине I2C; нет — работаем без него
+    rtcCalInit();        // подстройка хода DS3231 по NTP (Aging)
     printDS3231Temperature();
     printESP32Temperature();
 
@@ -460,6 +463,13 @@ void setup() {
     setButtonCallback(onButtonEvent);
     setAlarmButtonCallback(onAlarmButtonEvent);
     setEncoderCallback(onEncoderEvent);
+
+    // Сторож основного цикла: 30 с без прохода loop() — перезагрузка (причина пишется в журнал ошибок).
+    // Кормится каждым проходом loop(), а не секундным SQW: его может и не быть. Долгие операции
+    // (приём файлов и прошивки, ожидание ввода в терминале) кормят сторожа сами.
+    esp_task_wdt_init(30, true);
+    esp_task_wdt_add(NULL);
+    Console.print("\n[WDT] Сторож основного цикла: 30 с");
 
     pinMode(POWER_FAIL_PIN, INPUT_PULLUP);
     attachInterrupt(digitalPinToInterrupt(POWER_FAIL_PIN), onPowerFailInterrupt, FALLING);
@@ -504,6 +514,7 @@ void setup() {
 }
 
 void loop() {
+    esp_task_wdt_reset();
     static unsigned long lastSecondCheck = 0;
     static unsigned long lastSQWCheck = 0;
     static bool sqwMonitorArmed = false;
