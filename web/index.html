@@ -380,8 +380,8 @@
     <div class="card">
       <div class="row"><span>Плавная смена цифр</span><b id="vFx">—</b></div>
       <input type="range" id="sFx" min="0" max="600" step="10" oninput="vFx.textContent=fxText(this.value)" onchange="cmd('','disp fx '+this.value)">
-      <div data-need="light">
-        <div class="row"><span>Автояркость (датчик света)</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
+      <div data-need="light" style="border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:4px">
+        <div class="row" style="border-bottom:0;padding-bottom:2px"><span>Автояркость (датчик света)</span><label class="toggle"><input type="checkbox" id="bc" onchange="cmd('display',this.checked?'bc1':'bc0')"><b></b></label></div>
         <button class="linkbtn" onclick="show('light')">Датчик света ›</button>
       </div>
       <div data-need="led">
