@@ -7,7 +7,7 @@
 
 - Платформа: ESP32-S3 (16 MB), Arduino framework, PlatformIO.
 - Репозиторий: `DnD-Instruments/Nixie-Clock-ESP32-based` (приватный).
-- История изменений: [CHANGELOG.md](CHANGELOG.md).
+- Выпуски: [RELEASES.md](RELEASES.md); [CHANGELOG.md](CHANGELOG.md) — история до 2026-11-30.
 
 ## Структура
 
@@ -15,9 +15,12 @@
 | --- | --- |
 | `src/`, `include/` | исходники (подсистемы `display/`, `menu/`) |
 | `data/` | содержимое SPIFFS: звуки по умолчанию во внутренней памяти |
-| `audio/` | подготовка звуков для microSD: `sd_card/` (готовые WAV и `_source_mp3`), `convert_mp3_to_wav.py`, исходники звуков |
+| `audio/` | подготовка звуков для microSD: `sd_card/` (готовые WAV и `_source_mp3`), `convert_hq.py`, `convert_mp3_to_wav.py` |
 | `boards/` | описание платы ESP32-S3 16 MB |
-| `scripts/` | скрипты сборки PlatformIO (OTA, заливка SPIFFS) |
+| `web/` | страница веб-интерфейса, вшивается в прошивку |
+| `scripts/` | скрипты сборки, OTA, выпуска |
+| `releases/` | готовые выпуски |
+| `standards/` | стандарт `{ standarts }` (submodule) |
 | `docs/` | документация; начать с [docs/README.md](docs/README.md) |
 | `_archive/` | устаревшее |
 
@@ -29,4 +32,4 @@ pio run -e esp32s3_16mb -t upload        # прошивка по USB
 pio run -e esp32s3_16mb_ota -t upload    # прошивка по OTA
 ```
 
-Подробнее — [docs/QUICKSTART.md](docs/QUICKSTART.md), [docs/ONBOARDING_AND_OTA.md](docs/ONBOARDING_AND_OTA.md).
+Подробнее — [docs/ONBOARDING_AND_OTA.md](docs/ONBOARDING_AND_OTA.md).

@@ -334,7 +334,7 @@ MenuState menuFromName(const String& n, bool& ok) {
 }
 
 bool cableOnly(const String& cmd) {
-    // Инженерное меню (в т.ч. запись идентичности) и сброс настроек — только по кабелю (ROADMAP §2)
+    // Инженерное меню (в т.ч. запись идентичности) и сброс настроек — только по кабелю (docs/WEB_UI.md)
     String c = cmd; c.toLowerCase(); c.trim();
     // + шаги, которые ждут ввода с клавиатуры терминала (ручная настройка пояса) — из веба повиснут
     return c == "em" || c.startsWith("pin ") || c == "unlock" || c == "default" || c == "100" ||
