@@ -256,7 +256,7 @@ void handleState() {
     dsp["ledOn"] = config.led_on != 0;
     dsp["ledBr"] = config.led_brightness;                        // уставка, % при лампах на 100%
     dsp["ledNow"] = (ledStripEffectivePermille() + 5) / 10;      // фактическая яркость ленты, %
-    dsp["ledGrad"] = config.led_gradient != 0;
+    dsp["ledAuto"] = config.led_gradient != 0;
     snprintf(buf, sizeof(buf), "#%02x%02x%02x", config.led_color[0], config.led_color[1], config.led_color[2]);
     dsp["ledColor"] = buf;
     dsp["ledCount"] = ledStripCount();

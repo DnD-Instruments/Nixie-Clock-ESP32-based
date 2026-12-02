@@ -213,7 +213,7 @@ void printDisplayMenu() {
         if (config.led_module) {
             Console.printf("\n║ Подсветка:            %s, яркость %u%%", config.led_on ? "ВКЛ" : "ВЫКЛ",
                           static_cast<unsigned>(config.led_brightness));
-            if (config.led_gradient) Console.print("\n║ Цвет подсветки:       градиент");
+            if (config.led_gradient) Console.print("\n║ Цвет подсветки:       авто");
             else Console.printf("\n║ Цвет подсветки:       #%02X%02X%02X", config.led_color[0], config.led_color[1], config.led_color[2]);
         } else {
             Console.print("\n║ Подсветка:            модуль не установлен");
@@ -252,8 +252,8 @@ void printDisplayMenu() {
             Console.println("\nПодсветка:");
             Console.println("  rgb on/off                            - Вкл/выкл подсветку");
             Console.println("  rgb br 0...100                        - Яркость при лампах на 100%, дальше следует за лампами");
-            Console.println("  rgb grad on/off                       - Вкл/выкл градиент");
-            Console.println("  rgb color RRGGBB                      - Цвет, когда градиент выключен");
+            Console.println("  rgb auto on/off                       - Цвет подсветки: авто (плавно меняется) или свой");
+            Console.println("  rgb color RRGGBB                      - Свой цвет, когда авто выключено");
             Console.println("  rgb                                   - Состояние подсветки");
         }
     }

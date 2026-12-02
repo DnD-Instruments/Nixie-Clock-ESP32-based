@@ -177,7 +177,7 @@ void ledStripPrintInfo() {
     if (config.led_module && !pinFree()) Console.println("[LED] Пин занят кнопкой энкодера — лента не работает");
     Console.printf("[LED] Подсветка: %s, уставка %u%%\n", config.led_on ? "ВКЛ" : "ВЫКЛ",
                    static_cast<unsigned>(config.led_brightness));
-    Console.printf("[LED] Градиент: %s, цвет #%02X%02X%02X\n", config.led_gradient ? "ВКЛ" : "ВЫКЛ", config.led_color[0],
+    Console.printf("[LED] Цвет авто: %s, выбранный цвет #%02X%02X%02X\n", config.led_gradient ? "ВКЛ" : "ВЫКЛ", config.led_color[0],
                    config.led_color[1], config.led_color[2]);
     Console.printf("[LED] Сейчас: лампы %u%%, лента %u%%\n",
                    static_cast<unsigned>((nixie6GetBrightnessPermille() + 5) / 10),
@@ -196,9 +196,9 @@ bool ledStripCommand(const String& lowerCmd) {
     if (a.equals("on") || a.equals("off")) {
         config.led_on = a.equals("on");
         Console.printf("Подсветка: %s\n", config.led_on ? "ВКЛ" : "ВЫКЛ");
-    } else if (a.equals("grad on") || a.equals("grad off")) {
-        config.led_gradient = a.equals("grad on");
-        Console.printf("Градиент: %s\n", config.led_gradient ? "ВКЛ" : "ВЫКЛ");
+    } else if (a.equals("auto on") || a.equals("auto off")) {
+        config.led_gradient = a.equals("auto on");
+        Console.printf("Цвет подсветки авто: %s\n", config.led_gradient ? "ВКЛ" : "ВЫКЛ");
     } else if (a.startsWith("br ") && parseNumber(a.substring(3), 0, 100, v)) {
         config.led_brightness = static_cast<uint8_t>(v);
         Console.printf("Яркость подсветки: %ld%% (при лампах на 100%%)\n", v);
@@ -215,7 +215,7 @@ bool ledStripCommand(const String& lowerCmd) {
         config.led_color[2] = c & 0xFF;
         Console.printf("Цвет подсветки: #%06lX\n", static_cast<unsigned long>(c));
     } else {
-        Console.println("ERR rgb: on | off | br 0..100 | grad on|off | color RRGGBB");
+        Console.println("ERR rgb: on | off | br 0..100 | auto on|off | color RRGGBB");
         return true;
     }
     if (!config.led_module) Console.println("Модуль подсветки выключен: svc rgb 1");
