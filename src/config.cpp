@@ -15,6 +15,65 @@ namespace {
 constexpr const char* kConfigPrefsNamespace = "config";
 constexpr const char* kConfigPrefsPartition = "cfg_nvs";
 
+// ===== Две копии настроек с контрольной суммой (MEMORY_PROTECTION §6) =====
+// «data» + «meta» — основная, «data_b» + «meta_b» — резервная. meta = {номер записи, длина, CRC}.
+// Арбитраж при старте: целая копия с бо́льшим номером — истина; битая чинится из целой.
+// Старые часы без meta (до 1.9.1) читаются как раньше; первая запись создаст обе копии.
+struct ConfigMeta { uint32_t seq; uint32_t len; uint32_t crc; };
+static uint32_t g_cfgSeq = 0;
+
+static uint32_t cfgCrc(const uint8_t* p, size_t n) {
+  uint32_t h = 2166136261u;   // FNV-1a
+  for (size_t i = 0; i < n; ++i) { h ^= p[i]; h *= 16777619u; }
+  return h;
+}
+
+// Копия целая? Тогда blob/meta заполнены. blob выделяется здесь, освобождает вызывающий.
+static bool cfgReadCopy(const char* dataKey, const char* metaKey, uint8_t*& blob, ConfigMeta& meta) {
+  blob = nullptr;
+  const size_t len = preferences.getBytesLength(dataKey);
+  if (len == 0 || len > 4096 || preferences.getBytesLength(metaKey) != sizeof(ConfigMeta)) return false;
+  preferences.getBytes(metaKey, &meta, sizeof(meta));
+  if (meta.len != len) return false;
+  blob = static_cast<uint8_t*>(malloc(len));
+  if (!blob) return false;
+  preferences.getBytes(dataKey, blob, len);
+  if (cfgCrc(blob, len) != meta.crc) { free(blob); blob = nullptr; return false; }
+  return true;
+}
+
+// Записать текущие настройки в обе копии (preferences уже открыт). Сначала основная, затем
+// резервная: оборванная запись портит только одну из них.
+static void cfgWriteBoth() {
+  ConfigMeta meta = {++g_cfgSeq, static_cast<uint32_t>(sizeof(config)),
+                     cfgCrc(reinterpret_cast<const uint8_t*>(&config), sizeof(config))};
+  preferences.putBytes("data", &config, sizeof(config));
+  preferences.putBytes("meta", &meta, sizeof(meta));
+  preferences.putBytes("data_b", &config, sizeof(config));
+  preferences.putBytes("meta_b", &meta, sizeof(meta));
+}
+
+static void cfgArbitrate() {
+  uint8_t* a = nullptr;
+  uint8_t* b = nullptr;
+  ConfigMeta ma = {}, mb = {};
+  const bool okA = cfgReadCopy("data", "meta", a, ma);
+  const bool okB = cfgReadCopy("data_b", "meta_b", b, mb);
+  const bool hasMetaA = preferences.getBytesLength("meta") == sizeof(ConfigMeta);
+  if (okB && (!okA || mb.seq > ma.seq)) {
+    // резервная новее или основная битая — восстанавливаем основную из резервной
+    preferences.putBytes("data", b, mb.len);
+    preferences.putBytes("meta", &mb, sizeof(mb));
+    Console.printf("\n[SYSTEM][WARN] Настройки: основная копия %s — восстановлена из резервной",
+                   okA ? "старее резервной" : "повреждена");
+  } else if (!okA && hasMetaA) {
+    Console.print("\n[SYSTEM][ERR] Настройки: обе копии повреждены — читаю основную как есть");
+  }
+  g_cfgSeq = okA && okB ? (ma.seq > mb.seq ? ma.seq : mb.seq) : (okA ? ma.seq : (okB ? mb.seq : 0));
+  free(a);
+  free(b);
+}
+
 bool beginConfigPreferences(bool readOnly) {
   if (preferences.begin(kConfigPrefsNamespace, readOnly, kConfigPrefsPartition)) {
     return true;
@@ -84,6 +143,7 @@ void applyNewUserSettingsDefaults(size_t storedSize) {
 void initConfiguration() {
   beginConfigPreferences(false);
   
+  cfgArbitrate();   // две копии: выбрать целую и новую, битую починить
   size_t stored_size = preferences.getBytesLength("data");
 
   // Одноразовая миграция: если в выделенном cfg_nvs ничего нет,
@@ -216,8 +276,8 @@ void initConfiguration() {
     if (config.alarm2.days_mask == 0) config.alarm2.days_mask = 0x7F;
     // alarm1.once по умолчанию = false
     
-    // Пересохраняем с новым размером
-    preferences.putBytes("data", &config, sizeof(config));
+    // Пересохраняем с новым размером — в обе копии с контрольной суммой
+    cfgWriteBoth();
     Console.print("\n[SYSTEM] Миграция завершена");
   } else {
     // Загружаем сохраненную конфигурацию
@@ -543,7 +603,7 @@ bool setAccessPassword(const char* pw) {
 
 void saveConfig() {
   beginConfigPreferences(false);
-  preferences.putBytes("data", &config, sizeof(config));
+  cfgWriteBoth();
   preferences.end();
   platformRefreshCapabilities();
 }

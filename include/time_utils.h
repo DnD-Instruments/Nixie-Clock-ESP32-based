@@ -57,4 +57,7 @@ bool setManualLocalDate(const String &dateStr);  // Установка лока�
 // Флаг: время было изменено вручную/по синхронизации и основной цикл должен
 // переинициализировать внутреннюю секундантную базу немедленно.
 bool consumeTimeAdjustedFlag();
+bool timeIsApproximate();      // время — приблизительная оценка (нет RTC и сети)
+uint32_t timeDs3231BadReads(); // отброшенные чтения DS3231 с начала работы
+bool i2cBusRecover();          // освободить зажатую шину I2C (9 тактов + STOP)
 void requestTimeTickResync();

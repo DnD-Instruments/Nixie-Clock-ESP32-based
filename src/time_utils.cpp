@@ -4,6 +4,10 @@
 #include "hardware.h"
 #include "timezone_manager.h"
 #include <ezTime.h>
+#include "identity.h"
+#include "runtime_counter.h"
+#include "version.h"
+#include "rtc_calibration.h"
 
 extern WiFiUDP ntpUDP;         // Определен где-то еще (возможно в .ino)
 extern NTPClient *timeClient;  // Определен в config.cpp
@@ -15,6 +19,54 @@ static bool syncLastResult = false;
 static bool syncForceFlag = false;
 static uint8_t syncPreferredNtpIndex = 0;
 static volatile bool timeAdjustedFlag = false;
+
+// ===== Надёжность времени =====
+// g_sysTrusted — системные часы ESP32 этой загрузки проверены (NTP, ручная установка, валидный
+// DS3231 или перезагрузка без потери питания). Только проверенное время можно записать в DS3231.
+// g_timeApprox — время приблизительное (оценка из даты производства/сборки и наработки).
+static bool g_sysTrusted = false;
+static bool g_timeApprox = false;
+static bool g_dsMismatch = false;         // чтение DS3231 расходится с системным временем
+static long long g_dsMismatchOffset = 0;
+static uint32_t g_dsMismatchSinceMs = 0;
+static uint32_t g_dsBadReads = 0;          // отброшенные чтения DS3231 (для сервиса)
+static bool g_adjustFromNtp = false;       // DS3231 выставляется от NTP (новая база для подстройки хода)
+
+// Дни от 1970-01-01 по григорианскому календарю (без mktime и часового пояса)
+static long long daysFromCivil(int y, unsigned m, unsigned d) {
+    y -= m <= 2;
+    const long long era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = static_cast<unsigned>(y - era * 400);
+    const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + static_cast<long long>(doe) - 719468;
+}
+
+// Дата сборки прошивки (FW_VERSION_FULL: «x.y.z-beta+YYYYMMDD…») — раньше неё время быть не может
+static time_t buildEpoch() {
+    const char* p = strchr(FW_VERSION_FULL, '+');
+    int y = 2026, m = 1, d = 1;
+    if (p && strlen(p) >= 9) {
+        y = (p[1] - '0') * 1000 + (p[2] - '0') * 100 + (p[3] - '0') * 10 + (p[4] - '0');
+        m = (p[5] - '0') * 10 + (p[6] - '0');
+        d = (p[7] - '0') * 10 + (p[8] - '0');
+    }
+    return static_cast<time_t>(daysFromCivil(y, m, d) * 86400LL);
+}
+
+// Дата производства из PIN (SERIAL_NUMBERS §4: Y — цикл 30 лет от 2020, Mo 1..C, D 1..Y); 0 — нет PIN
+static time_t pinProductionEpoch() {
+    static const char kAlphabet[] = "0123456789ABCDEFGHJKLMNPRSTUVWXYZ";
+    auto val = [](char c) -> int { for (int i = 0; kAlphabet[i]; ++i) if (kAlphabet[i] == c) return i; return -1; };
+    const char* pin = identityGet().unit_serial;
+    if (strlen(pin) < 11) return 0;
+    const int y = val(pin[7]), m = val(pin[8]), d = val(pin[9]);
+    if (y < 0 || m < 1 || m > 12 || d < 1 || d > 31) return 0;
+    return static_cast<time_t>(daysFromCivil(2020 + y, m, d) * 86400LL);
+}
+
+bool timeIsApproximate() { return g_timeApprox; }
+uint32_t timeDs3231BadReads() { return g_dsBadReads; }
 static bool syncAutoEnabledSnapshot = false;
 static char syncSsid1[sizeof(config.wifi_ssid)] = {0};
 static char syncPass1[sizeof(config.wifi_pass)] = {0};
@@ -78,6 +130,38 @@ static bool isDs3231DateTimeValid(const DateTime& dt) {
     return true;
 }
 
+// Освобождение шины I2C: если SDA прижата ведомым, тактуем SCL, пока он не отпустит линию,
+// затем STOP. Возвращает true, если шина была зажата и отпущена.
+bool i2cBusRecover() {
+    Wire.end();
+    pinMode(I2C_SDA, INPUT_PULLUP);
+    pinMode(I2C_SCL, INPUT_PULLUP);
+    delayMicroseconds(5);
+    const bool stuck = digitalRead(I2C_SDA) == LOW;
+    if (stuck) {
+        pinMode(I2C_SCL, OUTPUT_OPEN_DRAIN);
+        for (int i = 0; i < 9 && digitalRead(I2C_SDA) == LOW; ++i) {
+            digitalWrite(I2C_SCL, LOW);
+            delayMicroseconds(5);
+            digitalWrite(I2C_SCL, HIGH);
+            delayMicroseconds(5);
+        }
+        // STOP: SDA low -> high при высоком SCL
+        pinMode(I2C_SDA, OUTPUT_OPEN_DRAIN);
+        digitalWrite(I2C_SDA, LOW);
+        delayMicroseconds(5);
+        digitalWrite(I2C_SCL, HIGH);
+        delayMicroseconds(5);
+        digitalWrite(I2C_SDA, HIGH);
+        delayMicroseconds(5);
+        Console.printf("\n[I2C] Шина была зажата — освобождена (SDA=%d)", digitalRead(I2C_SDA));
+    }
+    Wire.begin(I2C_SDA, I2C_SCL);
+    Wire.setClock(100000);
+    Wire.setTimeOut(20);
+    return stuck;
+}
+
 // Основная функция проверки и инициализации источников времени
 // Вызывается при старте и потом при каждом получении времени
 void checkTimeSource() {
@@ -102,11 +186,25 @@ void checkTimeSource() {
 
     Wire.beginTransmission(0x68);
     bool ds3231_now_available = (Wire.endTransmission() == 0);
+    if (!ds3231_now_available) {
+        // Зависшая шина (SDA прижата после оборванного обмена): 9 тактов SCL + STOP и заново Wire
+        static uint32_t lastRecoverMs = 0;
+        if (millis() - lastRecoverMs >= 10000UL) {
+            lastRecoverMs = millis();
+            if (i2cBusRecover()) {
+                Wire.beginTransmission(0x68);
+                ds3231_now_available = (Wire.endTransmission() == 0);
+            }
+        }
+    }
 
     // Первичное решение источника на старте принимаем ПОСЛЕ probing I2C,
     // чтобы не уходить преждевременно во внутренний RTC, когда DS3231 доступен.
     if (firstRunMessage) {
         firstRunMessage = false;
+        time_t bootSys = 0;
+        time(&bootSys);
+        g_sysTrusted = bootSys >= buildEpoch();   // часы ESP32 пережили программную перезагрузку
         if (!ds3231_now_available) {
             currentTimeSource = INTERNAL_RTC;
             Console.print("\n✓ Используются внутренние часы RTC");
@@ -149,6 +247,7 @@ void checkTimeSource() {
                     struct timeval tv = { currentTime, 0 };
                     settimeofday(&tv, NULL);
                 }
+                g_sysTrusted = true;
 
                 if (osfSetOnInit) {
                     Console.print("\n[DS3231][OSF][INIT] время валидно, копирую DS3231 -> RTC ESP32");
@@ -212,6 +311,7 @@ void checkTimeSource() {
                         struct timeval tv = { currentTime, 0 };
                         settimeofday(&tv, NULL);
                     }
+                    g_sysTrusted = true;
                     showConnectionMessage = true;
                 }
             }
@@ -286,9 +386,42 @@ time_t getCurrentUTCTime() {
     }
     
     if (currentTimeSource == EXTERNAL_DS3231 && rtc && ds3231_available) {
-        // ТОЛЬКО чтение, БЕЗ обновления системного времени
-        DateTime now = rtc->now();
-        return convertDateTimeToTimeT(now);
+        time_t sys_time;
+        time(&sys_time);
+        const DateTime now = rtc->now();
+        if (!isDs3231DateTimeValid(now)) {
+            // мусор с шины (0xFF и т. п.): чтение отбрасываем, идём по системным часам
+            if ((g_dsBadReads++ % 60) == 0) Console.print("\n[DS3231][WARN] невалидное чтение — отброшено");
+            return sys_time;
+        }
+        const time_t t = convertDateTimeToTimeT(now);
+        const long long d = static_cast<long long>(t) - static_cast<long long>(sys_time);
+        if (g_sysTrusted && (d > 2 || d < -2)) {
+            // Скачок относительно своих часов. Случайная помеха даёт разные сдвиги — отбрасываем.
+            // Устойчивый сдвиг дольше 10 с — это не помеха (ESP32 ушли): DS3231 точнее, принимаем.
+            const long long dd = d - g_dsMismatchOffset;
+            if (!g_dsMismatch || dd > 2 || dd < -2) {
+                g_dsMismatch = true;
+                g_dsMismatchOffset = d;
+                g_dsMismatchSinceMs = millis();
+                g_dsBadReads++;
+                Console.printf("\n[DS3231][WARN] чтение отличается от своих часов на %lld с — отброшено", d);
+                return sys_time;
+            }
+            if (millis() - g_dsMismatchSinceMs < 10000UL) return sys_time;
+            Console.printf("\n[DS3231] устойчивый сдвиг %lld с — подстраиваю часы ESP32 по DS3231", d);
+            struct timeval tv = { t, 0 };
+            settimeofday(&tv, NULL);
+            g_dsMismatch = false;
+            return t;
+        }
+        g_dsMismatch = false;
+        if (d > 1 || d < -1) {   // держим часы ESP32 рядом с DS3231 (±1 с — это шаг DS3231, не трогаем)
+            struct timeval tv = { t, 0 };
+            settimeofday(&tv, NULL);
+        }
+        g_sysTrusted = true;
+        return t;
     } else {
         // Берем системное время
         time_t sys_time;
@@ -337,11 +470,15 @@ void setTimeToAllSources(time_t utcTime) {
         DateTime dt = convertTimeTToDateTime(utcTime);
         rtc->adjust(dt);
         Console.print("\n[DS3231] обновлен");
+        rtcCalNoteDsAdjusted(utcTime, g_adjustFromNtp);   // от NTP — база для оценки хода, вручную — неизвестна
     }
     
    // Console.print("Текущее время: ");
    // printTimeFromTimeT(utcTime);
     timeAdjustedFlag = true;
+    g_sysTrusted = true;
+    g_timeApprox = false;
+    g_dsMismatch = false;
 }
 
 bool consumeTimeAdjustedFlag() {
@@ -370,8 +507,20 @@ static bool applyNtpTime(time_t utcTime, bool force, bool auto_sync_was_enabled)
                tm_utc->tm_year + 1900, tm_utc->tm_mon + 1, tm_utc->tm_mday,
                tm_utc->tm_hour, tm_utc->tm_min, tm_utc->tm_sec);
 
-    // Устанавливаем UTC время во все источники и поднимаем флаг коррекции времени.
-    setTimeToAllSources(utcTime);
+    // Подстройка хода DS3231: если он в пределах ±1 с от NTP, его не трогаем (копим уход для оценки),
+    // выставляем только часы ESP32. Иначе — оценка ухода, поправка Aging и выставление обоих.
+    if (rtcCalOnNtp(utcTime)) {
+        g_adjustFromNtp = true;
+        setTimeToAllSources(utcTime);
+        g_adjustFromNtp = false;
+    } else {
+        struct timeval tv = { utcTime, 0 };
+        settimeofday(&tv, NULL);
+        timeAdjustedFlag = true;
+        g_sysTrusted = true;
+        g_timeApprox = false;
+        Console.print("\n[NTP] DS3231 в пределах 1 с — не трогаю (копится статистика хода)");
+    }
     
     // Показываем информацию о режиме работы с часовыми поясами
     if (config.time_config.automatic_localtime) {
@@ -689,6 +838,30 @@ void printTimeFromTimeT(time_t utcTime) {
 
 // Установка времени по умолчанию: 7:05 6.07.2025
 void setDefaultTimeToAllSources() {
+    time_t sys = 0;
+    time(&sys);
+    if (g_sysTrusted && sys >= buildEpoch()) {
+        // DS3231 вернул мусор, а часы ESP32 шли верно — записываем их время в DS3231, а не наоборот
+        Console.print("\n[SYSTEM] Время ESP32 проверенное — записываю его в DS3231");
+        if (ds3231_available && rtc) rtc->adjust(convertTimeTToDateTime(sys));
+        timeAdjustedFlag = true;
+        return;
+    }
+    // Нет ни RTC, ни сети: оценка «дата производства (PIN) или сборки + наработка».
+    // Не точно (не знает, сколько часы лежали выключенными), но не год назад; помечается как приблизительное.
+    const time_t pinEpoch = pinProductionEpoch();
+    const time_t fromPin = pinEpoch ? pinEpoch + static_cast<time_t>(runtimeCounterGetTotalRunSeconds()) : 0;
+    const time_t estimate = fromPin > buildEpoch() ? fromPin : buildEpoch();
+    if (estimate > 0) {
+        struct tm e;
+        gmtime_r(&estimate, &e);
+        Console.printf("\n[SYSTEM] Время неизвестно — приблизительная оценка: %04d-%02d-%02d (%s)",
+                       e.tm_year + 1900, e.tm_mon + 1, e.tm_mday, fromPin > buildEpoch() ? "PIN + наработка" : "дата сборки");
+        setTimeToAllSources(estimate);
+        g_sysTrusted = false;
+        g_timeApprox = true;
+        return;
+    }
     struct tm default_tm = {0};
     default_tm.tm_year = 125;     // 2025
     default_tm.tm_mon = 7 - 1;

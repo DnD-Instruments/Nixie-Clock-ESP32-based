@@ -22,10 +22,12 @@
 #include <esp_system.h>
 #include <esp_ota_ops.h>
 #include <Update.h>
+#include <esp_task_wdt.h>
 #include <SD.h>
 #include "audio_task.h"
 #include "light_sensor.h"
 #include "lamp_counter.h"
+#include "rtc_calibration.h"
 #include "display/nixie_6_spi.h"
 
 namespace {
@@ -233,6 +235,7 @@ void handleState() {
     snd["greet"] = config.startup_melody;   // 0 — нет, 255 — стандартное, N — /system/system_N
 
     doc["time"]["h12"] = config.time_12h != 0;
+    doc["time"]["approx"] = timeIsApproximate();   // нет RTC и сети: время — оценка
 
     JsonObject dsp = doc["display"].to<JsonObject>();
     dsp["fx"] = config.soft_transition_ms;
@@ -288,6 +291,11 @@ void handleState() {
     dev["serviceDate"] = runtimeCounterGetLastServiceDate();
     dev["lampHours"] = lampCounterHours();        // наработка ламп, приведённая к 100% яркости
     dev["lampDate"] = lampCounterResetDate();     // дата замены ламп, YYYYMMDD
+    dev["aging"] = rtcCalAging();                  // поправка хода DS3231 (0,1 ppm на единицу)
+    dev["agingPpm"] = rtcCalLastPpm();             // последняя оценка ухода, ppm (+ спешат)
+    dev["agingEval"] = static_cast<uint32_t>(rtcCalLastEval());
+    dev["agingBase"] = static_cast<uint32_t>(rtcCalBase());
+    dev["dsBad"] = timeDs3231BadReads();          // отброшенные чтения DS3231
     dev["uptime"] = static_cast<uint32_t>(millis() / 1000);
     dev["heap"] = ESP.getFreeHeap();
     dev["tEsp"] = getESP32Temperature();
@@ -467,6 +475,7 @@ void webInit() {
             if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) { g_uploadMsg = Update.errorString(); return; }
             g_uploadMsg = "приём";
         } else if (up.status == UPLOAD_FILE_WRITE) {
+            esp_task_wdt_reset();   // большой файл принимается за один проход loop()
             if (Update.isRunning() && Update.write(up.buf, up.currentSize) != up.currentSize) g_uploadMsg = Update.errorString();
             g_uploadSize += up.currentSize;
         } else if (up.status == UPLOAD_FILE_END) {
@@ -514,6 +523,7 @@ void webInit() {
             g_uploadMsg = g_sdFile ? "приём" : "не удалось создать файл";
             Console.printf("\n[WEB][SD] Загрузка %s", g_sdPath.c_str());
         } else if (up.status == UPLOAD_FILE_WRITE) {
+            esp_task_wdt_reset();   // большой файл принимается за один проход loop()
             // Короткая запись (сбой линии на макете) — дописываем остаток, до 3 попыток
             if (g_sdFile) {
                 size_t done = 0;

@@ -1,3 +1,4 @@
+#include <esp_task_wdt.h>
 #include "console_io.h"
 #include "console.h"
 
@@ -13,6 +14,7 @@ String consoleReadLine() {
     String line;
     const uint32_t started = millis();
     while (millis() - started < kLineTimeoutMs) {
+        esp_task_wdt_reset();
         if (!Console.available()) {
             delay(1);
             continue;
@@ -40,6 +42,7 @@ String consoleReadLine() {
 
 String consoleWaitLine() {
     while (!Console.available()) {
+        esp_task_wdt_reset();   // ждём ввод в терминале сколько угодно — это не зависание
         delay(20);
     }
     return consoleReadLine();
