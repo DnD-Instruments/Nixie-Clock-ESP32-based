@@ -293,7 +293,7 @@ void runtimeCounterInit() {
     } else {
         Console.print("\n[RUNTIME][WARN] cfg_nvs: статистика недоступна (раздел не инициализирован?)");
     }
-    Console.printf("\n[RUNTIME] %s: включений %lu, моточасы %llu с, сервис %lu, запись #%lu",
+    Console.printf("\n[RUNTIME] %s: включений %lu, наработка %llu с, сервис %lu, запись #%lu",
                   loaded ? (g_activeSlotIsA ? "загружено (слот A)" : "загружено (слот B)")
                          : "НЕТ сохранённых данных — счётчики с нуля",
                   static_cast<unsigned long>(g_state.bootCount),

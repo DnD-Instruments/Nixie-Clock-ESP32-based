@@ -467,21 +467,21 @@
       <div class="card"><div class="grid2">
         <button onclick="cmd('','svc test sd')">microSD</button><button onclick="cmd('','svc test flash')">Внутр. память</button>
         <button onclick="cmd('','svc test tone')">Тон 880 Гц</button><button onclick="cmd('','svc test stop')">Стоп</button></div></div>
-      <h2>Сервис и моточасы</h2>
+      <h2>Сервис и наработка</h2>
       <div class="card">
-        <div class="row"><span>Моточасы</span><b id="svcRun">—</b></div>
+        <div class="row"><span>Наработка</span><b id="svcRun">—</b></div>
         <div class="row"><span>Последний сервис</span><b id="svcDate">—</b></div>
         <div class="row"><span>Наработка ламп (на 100% яркости)</span><b id="lampRun">—</b></div>
         <div class="row"><span>Замена ламп</span><b id="lampDate">—</b></div>
         <div class="btns"><button onclick="if(confirm('Отметить проведение сервиса сегодня?'))cmd('','svc service')">Провести сервис</button>
-          <button onclick="if(confirm('Лампы заменены? Наработка ламп обнулится (моточасы не изменятся).'))cmd('','svc lamps reset')">Замена ламп</button></div>
-        <div class="hint">Сброс счётчиков — только по кабелю.</div>
+          <button onclick="if(confirm('Лампы заменены? Наработка ламп обнулится (общая наработка не изменится).'))cmd('','svc lamps reset')">Замена ламп</button></div>
+        <div class="hint">Сброс наработки — только по кабелю.</div>
         <div id="idBox" style="margin-top:10px"></div>
       </div>
       <h2>Профили и служебные сведения</h2>
       <div class="card"><button onclick="showProfiles()">Показать таблицу</button><div class="logbox" id="profBox" hidden></div></div>
       <h2>Настройки</h2>
-      <div class="card"><button class="danger" onclick="if(confirm('Сбросить все настройки к заводским? WiFi, будильники и звук вернутся к умолчаниям. Идентичность и моточасы не изменятся.'))cmd('','svc default')">Сбросить настройки к заводским</button>
+      <div class="card"><button class="danger" onclick="if(confirm('Сбросить все настройки к заводским? WiFi, будильники и звук вернутся к умолчаниям. Идентичность и наработка не изменятся.'))cmd('','svc default')">Сбросить настройки к заводским</button>
         <div class="hint">Пароль раздела задаётся по кабелю: svc pass &lt;пароль&gt;.</div></div>
     </div>
   </section>
@@ -733,7 +733,8 @@ function render() {
     ['Серийный номер', !d.provisioned ? 'идентичность?' : (d.pin || '— (образец)')],
     ['Прошивка', buildTxt(d.build)],
     ['Включений', d.boots],
-    ['Моточасы', Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60)],
+    ['Наработка', Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60)],
+    ['Наработка ламп (на 100% яркости)', Math.floor(d.lampHours) + ':' + pad(Math.floor(d.lampHours * 60) % 60)],
     ['Последний сервис', d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан'],
     ['После сброса', Math.floor(d.uptime / 3600) + ' ч ' + Math.floor(d.uptime / 60) % 60 + ' мин'],
     ['Свободная память', Math.round(d.heap / 1024) + ' КБ'],
