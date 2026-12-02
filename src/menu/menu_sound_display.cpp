@@ -1,5 +1,6 @@
 #include "light_sensor.h"
 #include "console_io.h"
+#include "led_strip.h"
 #include "menu/menu_manager.h"
 
 #include "config.h"
@@ -209,6 +210,14 @@ void printDisplayMenu() {
         Console.printf("\n║ Фильтр датчика света: samples=%u, adc=%u-bit",
                       static_cast<unsigned>(config.light_filter_samples),
                       static_cast<unsigned>(config.light_sensor_resolution_bits));
+        if (config.led_module) {
+            Console.printf("\n║ Подсветка:            %s, яркость %u%%", config.led_on ? "ВКЛ" : "ВЫКЛ",
+                          static_cast<unsigned>(config.led_brightness));
+            if (config.led_gradient) Console.print("\n║ Цвет подсветки:       градиент");
+            else Console.printf("\n║ Цвет подсветки:       #%02X%02X%02X", config.led_color[0], config.led_color[1], config.led_color[2]);
+        } else {
+            Console.print("\n║ Подсветка:            модуль не установлен");
+        }
     } else {
         Console.print("\n║ Параметры дисплея недоступны для данного типа часов");
     }
@@ -238,6 +247,15 @@ void printDisplayMenu() {
         Console.println("\n  brightness control on/off / bc1/bc0 - Вкл/выкл управление яркостью");
         Console.println("  max brightness learning / mbe         - Обучение порога max яркости");
         Console.println("  smallest brightness learning / sbe    - Обучение порога min яркости");
+
+        if (config.led_module) {
+            Console.println("\nПодсветка:");
+            Console.println("  rgb on/off                            - Вкл/выкл подсветку");
+            Console.println("  rgb br 0...100                        - Яркость при лампах на 100%, дальше следует за лампами");
+            Console.println("  rgb grad on/off                       - Вкл/выкл градиент");
+            Console.println("  rgb color RRGGBB                      - Цвет, когда градиент выключен");
+            Console.println("  rgb                                   - Состояние подсветки");
+        }
     }
         else {
         Console.println("\nПараметры дисплея недоступны для данного типа часов.");

@@ -1,4 +1,5 @@
 #include "console_io.h"
+#include "led_strip.h"
 #include "command_handler.h"
 #include "config.h"
 #include "time_utils.h"
@@ -96,6 +97,9 @@ void handleCommand(String command) {
         strlcpy(config.service_password, pw.c_str(), sizeof(config.service_password));
         saveConfig();
         Console.println(pw.length() ? "[SVC] Пароль сервиса задан" : "[SVC] Пароль сервиса убран (раздел открыт)");
+        return;
+    }
+    if (ledStripCommand(lowerCommand)) {   // подсветка: rgb …
         return;
     }
     if (engineeringServiceCommand(lowerCommand)) {

@@ -19,6 +19,10 @@
 
 #define ALARM_BTN 7
 
+// Лента WS2812B. Пин общий с кнопкой энкодера: на макете 0.1 энкодера нет, при включённом
+// энкодере led_strip.cpp пин не трогает. На плате 1.1 лента — на GPIO21.
+#define LED_STRIP_PIN 17
+
 // Линии для 74HC595 (SPI-подобный интерфейс, bit-bang)
 #define SR595_DATA_PIN 5   // SER / DS
 #define SR595_CLK_PIN 6    // SRCLK / SHCP

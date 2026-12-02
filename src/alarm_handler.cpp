@@ -16,20 +16,32 @@ static uint8_t g_ringMelody = 1;
 static uint8_t g_ringAlarm = 1;
 static constexpr uint32_t kRingMinMs = 60000;   // минимальное время звонка
 
+static bool g_tail = false;                     // минута прошла, последний трек доигрывает
+static uint32_t g_glanceFromMs = 0;             // будильник выключен рукой: лампы ещё горят
+static bool g_glance = false;
+static constexpr uint32_t kGlanceMs = 15000;
+
 bool alarmIsRinging() { return g_ringing; }
+bool alarmIsActive() { return g_ringing || g_tail; }
+bool alarmWantsLamps() { return alarmIsActive() || g_glance; }
 
 void alarmStopRinging() {
-    if (!g_ringing) return;
-    g_ringing = false;
+    if (!alarmIsActive()) return;
+    g_ringing = g_tail = false;
+    g_glance = true;
+    g_glanceFromMs = millis();
     audioStopPlayback();
     Console.printf("\n[ALARM %u] Выключен\n", static_cast<unsigned>(g_ringAlarm));
 }
 
 void alarmService() {
-    if (!g_ringing) return;
     const uint32_t now = millis();
+    if (g_glance && now - g_glanceFromMs >= kGlanceMs) g_glance = false;
+    if (g_tail && !audioIsPlaying() && now - g_ringLastPlayMs > 1500) g_tail = false;
+    if (!g_ringing) return;
     if (now - g_ringStartMs >= kRingMinMs) {
-        g_ringing = false;   // минута прошла: текущий трек доигрывает, повторов больше нет
+        g_ringing = false;
+        g_tail = true;       // минута прошла: текущий трек доигрывает, повторов больше нет
         Console.printf("\n[ALARM %u] Минута звонка прошла\n", static_cast<unsigned>(g_ringAlarm));
         return;
     }
@@ -229,6 +241,7 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
                 }
                 chimeSchedulerCancel();   // будильник важнее боя
                 g_ringing = true;
+                g_tail = g_glance = false;
                 g_ringStartMs = g_ringLastPlayMs = millis();
                 g_ringMelody = melody;
                 g_ringAlarm = num;

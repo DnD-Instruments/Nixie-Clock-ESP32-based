@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <math.h>
 
+#include "alarm_handler.h"
 #include "config.h"
 #include "light_sensor.h"
 #include "display/nixie_6_spi.h"
@@ -59,6 +60,8 @@ void brightnessService() {
             g_target = want;
         }
     }
+
+    if (alarmIsActive()) g_target = kMaxPermille;   // будильник: полная яркость при любой освещённости
 
     const float step = kSlewPermillePerS * dt;
     if (g_current < g_target) g_current = (g_target - g_current > step) ? g_current + step : g_target;

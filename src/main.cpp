@@ -1,4 +1,5 @@
 #include "console_io.h"
+#include "led_strip.h"
 #include <Arduino.h>
 #include "config.h"
 #include "hardware.h"
@@ -159,6 +160,17 @@ static tm currentLocalTm() {
     return localTm;
 }
 
+// Зажечь погашенные лампы сразу, не дожидаясь секундного тика: сначала свежее время (без плавной
+// смены со старого кадра), потом снять гашение и включить выходы
+static void lightLampsNow(const tm& localTm) {
+    displayManager.updateFromLocalTime(localTm, millis(),
+                                       config.alarm1.hour, config.alarm1.minute,
+                                       config.alarm2.hour, config.alarm2.minute);
+    displayManager.stopAnimations();
+    displayManager.setBlanked(false);
+    setDisplayOutputEnabled(true);
+}
+
 // Действие пользователя будит погашенные лампы до начала следующего интервала активности
 // (пропуск текущего интервала сна). Возвращает true, если лампы были погашены.
 bool displayWakeByUser(const char* source) {
@@ -168,14 +180,7 @@ bool displayWakeByUser(const char* source) {
     }
     displayManager.triggerSleepOverrideIfNeeded(localTm);
     g_lampsOn = true;
-    // Зажигаем сразу, не дожидаясь секундного тика: сначала свежее время (без плавной смены
-    // со старого кадра), потом снимаем гашение и включаем выходы
-    displayManager.updateFromLocalTime(localTm, millis(),
-                                       config.alarm1.hour, config.alarm1.minute,
-                                       config.alarm2.hour, config.alarm2.minute);
-    displayManager.stopAnimations();
-    displayManager.setBlanked(false);
-    setDisplayOutputEnabled(true);
+    lightLampsNow(localTm);
     Console.printf("\n[DISP] Лампы включены (%s) до следующего интервала активности\n", source);
     return true;
 }
@@ -191,7 +196,7 @@ void displayReturnToSchedule() {
 }
 
 bool displayLampsOn() {
-    return g_lampsOn;
+    return g_lampsOn || alarmWantsLamps();
 }
 
 void displaySleepState(bool& scheduleActive, bool& userWake) {
@@ -364,7 +369,7 @@ static void handleDisplayButtonAction(uint8_t buttonEvent) {
 // Любой звук (будильник, бой, приветствие, мелодия) — первое нажатие кнопки или поворот
 // энкодера только глушит его: быстро отменить звук рукой, например во время разговора
 static bool stopSoundByUser(const char* source) {
-    if (alarmIsRinging()) {
+    if (alarmIsActive()) {
         alarmStopRinging();
         return true;
     }
@@ -377,17 +382,27 @@ static bool stopSoundByUser(const char* source) {
     return false;
 }
 
+// Нажатие, которое заглушило звук или зажгло лампы, на этом кончается: удержание той же кнопки
+// дальше ничего не делает (иначе спросонья «прижал» — и лампы остались гореть)
+static bool consumeButtonEvent(uint8_t buttonEvent, bool& consumed) {
+    if (buttonEvent == BUTTON_PRESSED) consumed = false;
+    if (consumed) return true;
+    // Звенит будильник или играет любой звук — кнопка только глушит его; на погашенных лампах —
+    // только будит их. Будильник во время сна: первое нажатие — тишина (лампы горят ещё 15 с),
+    // второе — лампы остаются до следующего интервала активности
+    consumed = stopSoundByUser("кнопка") || displayWakeByUser("кнопка");
+    return consumed;
+}
+
 static void onButtonEvent(uint8_t buttonEvent) {
-    if (stopSoundByUser("кнопка")) return;
-    // Нажатие на погашенных лампах только будит их (действие не выполняется)
-    if (displayWakeByUser("кнопка")) return;
+    static bool consumed = false;
+    if (consumeButtonEvent(buttonEvent, consumed)) return;
     handleDisplayButtonAction(buttonEvent);
 }
 
 static void onAlarmButtonEvent(uint8_t buttonEvent) {
-    // Звенит будильник или играет любой звук — кнопка только глушит его
-    if (stopSoundByUser("кнопка")) return;
-    if (displayWakeByUser("кнопка")) return;
+    static bool consumed = false;
+    if (consumeButtonEvent(buttonEvent, consumed)) return;
     handleDisplayButtonAction(buttonEvent);
 
     switch (buttonEvent) {
@@ -573,8 +588,14 @@ void loop() {
     }
     chimeSchedulerService();
     lightSensorService();
-    brightnessService();
     alarmService();
+    // Будильник в период гашения: лампы зажигаются сразу, гаснут по секундному тику
+    if (alarmIsActive() && !isDisplayOutputEnabled() && !bootResetPrompting()) {
+        lightLampsNow(currentLocalTm());
+        Console.println("\n[DISP] Лампы включены на время будильника");
+    }
+    brightnessService();
+    ledStripService();
  
     // === ОБРАБОТКА СЕКУНДНЫХ СОБЫТИЙ ===
     // Работает всегда, чтобы индикация на дисплее оставалась актуальной и в меню.
@@ -662,6 +683,7 @@ static void handlePowerFailExitScenario() {
     displayManager.stopAnimations();
     displayManager.setBlanked(true);
     setDisplayOutputEnabled(false);
+    ledStripOff();
 
     // 2) Отключаем SQW-выход DS3231 для минимизации разряда батареи
     detachInterrupt(digitalPinToInterrupt(SQW_PIN));
@@ -758,7 +780,7 @@ void processSecondTick() {
         if (g_lampsMinute >= 0) g_lampsOn = scheduleOrUserNow;   // первую минуту после старта лампы горят
         g_lampsMinute = local_tm_info.tm_min;
     }
-    const bool displayActiveNow = g_lampsOn;
+    const bool displayActiveNow = displayLampsOn();   // расписание, пользователь или будильник
     if (overrideWasActive && !displayManager.isSleepOverrideActive() && displayActiveByScheduleNow) {
         Console.println("\n[DISP] Ручная активация сброшена: наступил штатный интервал активности");
     }
@@ -768,6 +790,7 @@ void processSecondTick() {
     const bool shouldRunAntiPoison = displayManager.supportsAntiPoison() &&
                                      displayActiveNow &&
                                      displayShowsTimeNow &&
+                                     !alarmWantsLamps() &&   // во время будильника видно время, а не перебор цифр
                                      local_tm_info.tm_min == 0 &&
                                      local_tm_info.tm_sec == 1 &&
                                      hourMarker != lastAntiPoisonHourMarker;

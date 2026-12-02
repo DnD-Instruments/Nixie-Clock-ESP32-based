@@ -17,4 +17,8 @@ uint16_t getMinutesToNextAlarm();
 // выключается кнопкой или командой al stop
 void alarmService();          // из loop()
 bool alarmIsRinging();
+// Будильник активен: звонит или доигрывает последний трек. Лампы в это время горят на 100%
+bool alarmIsActive();
+// Лампы нужны будильнику: активен или только что выключен рукой (ещё 15 с видно время)
+bool alarmWantsLamps();
 void alarmStopRinging();  // Опционально
