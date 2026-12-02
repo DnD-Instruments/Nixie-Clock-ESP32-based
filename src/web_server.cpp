@@ -25,6 +25,7 @@
 #include <SD.h>
 #include "audio_task.h"
 #include "light_sensor.h"
+#include "lamp_counter.h"
 #include "display/nixie_6_spi.h"
 
 namespace {
@@ -285,6 +286,8 @@ void handleState() {
     dev["boots"] = runtimeCounterGetBootCount();
     dev["runSec"] = runtimeCounterGetTotalRunSeconds();
     dev["serviceDate"] = runtimeCounterGetLastServiceDate();
+    dev["lampHours"] = lampCounterHours();        // наработка ламп, приведённая к 100% яркости
+    dev["lampDate"] = lampCounterResetDate();     // дата замены ламп, YYYYMMDD
     dev["uptime"] = static_cast<uint32_t>(millis() / 1000);
     dev["heap"] = ESP.getFreeHeap();
     dev["tEsp"] = getESP32Temperature();

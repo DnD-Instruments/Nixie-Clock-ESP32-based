@@ -9,6 +9,7 @@
 #include "audio_task.h"
 #include "chime_scheduler.h"
 #include "light_sensor.h"
+#include "lamp_counter.h"
 #include "brightness_control.h"
 #include "ota_manager.h"
 #include "display/display_manager.h"
@@ -432,6 +433,7 @@ void setup() {
     eventLogInit();   // аварийная перезагрузка — в журнал ошибок
     initConfiguration();
     runtimeCounterInit();
+    lampCounterInit();
     // Опознавание изделия: идентичность из защищённой NVM -> профиль -> аппаратная конфигурация.
     // Без профиля — безопасный режим (COMPATIBILITY §5, P3; MEMORY_PROTECTION §4 п. 4).
     identityInit();
@@ -725,6 +727,8 @@ void processSecondTick() {
     }
 
     runtimeCounterOnSecondTick();
+    // наработка ламп, приведённая к 100%: горят — прибавляем текущую яркость (антиотравление — полная)
+    lampCounterOnSecond(isDisplayOutputEnabled(), isAntiPoisonActive() ? 1000 : nixie6GetBrightnessPermille());
 
     time_t currentTime = tickUtc;
     time_t localTime = utcToLocal(currentTime);
