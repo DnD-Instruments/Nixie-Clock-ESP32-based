@@ -878,7 +878,7 @@ bool engineeringServiceCommand(const String& lowerCmd) {
         Console.println(pw.length() ? "\n[SVC] Пароль сервиса задан" : "\n[SVC] Пароль сервиса убран (раздел открыт)");
         return true;
     }
-    Console.println("\nERR svc: audio 0|1, ui 1|2|3, ir 0|1, light 0|1, rgb 0|1, rgb count N, test sd|flash|tone|stop, service, counters reset, profiles, default, pass");
+    Console.println("\nERR svc: audio 0|1, ui 1|2|3, ir 0|1, light 0|1, rgb 0|1, test sd|flash|tone|stop, service, counters reset, profiles, default, pass");
     return true;
 }
 

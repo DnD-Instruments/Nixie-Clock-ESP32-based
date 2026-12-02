@@ -259,7 +259,7 @@ void handleState() {
     dsp["ledGrad"] = config.led_gradient != 0;
     snprintf(buf, sizeof(buf), "#%02x%02x%02x", config.led_color[0], config.led_color[1], config.led_color[2]);
     dsp["ledColor"] = buf;
-    dsp["ledCount"] = config.led_count;
+    dsp["ledCount"] = ledStripCount();
     JsonArray wd = dsp["workdays"].to<JsonArray>();
     wd.add(config.display_active_start_hour); wd.add(config.display_active_end_hour);
     wd.add(config.display_active_start_hour_2); wd.add(config.display_active_end_hour_2);

@@ -477,7 +477,6 @@
         <div class="row"><span>Датчик света (I2C)</span><label class="toggle"><input type="checkbox" id="mLight" onchange="cmd('','svc light '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Датчик движения (IR)</span><label class="toggle"><input type="checkbox" id="mIr" onchange="cmd('','svc ir '+(this.checked?1:0))"><b></b></label></div>
         <div class="row"><span>Подсветка (лента WS2812B)</span><label class="toggle"><input type="checkbox" id="mLed" onchange="cmd('','svc rgb '+(this.checked?1:0))"><b></b></label></div>
-        <div class="row"><span>Светодиодов в ленте</span><input type="number" id="ledCnt" min="1" max="60" style="width:80px" onchange="cmd('','svc rgb count '+this.value)"></div>
         <div class="hint" id="modHint"></div>
       </div>
       <h2>Тест звука</h2>
@@ -738,7 +737,7 @@ function render() {
   $('bc').checked = s.display.autoBright;
   $('ledOn').checked = d_.ledOn; $('ledGrad').checked = d_.ledGrad;
   setIf('sLed', d_.ledBr); if (document.activeElement !== $('sLed')) $('vLed').textContent = d_.ledBr + '%';
-  setIf('ledCol', d_.ledColor); setIf('ledCnt', d_.ledCount); ledUi();
+  setIf('ledCol', d_.ledColor); ledUi();
   $('ledHint').textContent = !s.device.ledMod ? 'Модуль подсветки не включён в «Сервисе».' :
     'Яркость задаётся для ламп на 100% и следует за ними. Сейчас лампы ' + (d_.lit ? d_.bright : 0) + '%, лента ' + d_.ledNow + '%.';
   melFill($('greetSel'), s.sound.greet, 'greet');

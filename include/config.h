@@ -187,7 +187,7 @@ struct Config {
     uint8_t led_on;
     uint8_t led_gradient;           // 1 — плывущий градиент, 0 — led_color
     uint8_t led_brightness;         // уставка 0..100 % при лампах на 100 %
-    uint8_t led_count;              // 1..LED_STRIP_MAX
+    uint8_t led_reserved;           // не используется: светодиодов столько же, сколько ламп (clock_digits)
     uint8_t led_color[3];           // RGB
 };
 
