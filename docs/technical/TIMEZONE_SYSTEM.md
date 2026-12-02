@@ -2,7 +2,7 @@
 
 ## Обзор
 
-Система часовых поясов полностью переработана и теперь использует **гибридный подход**:
+Система часовых поясов использует **гибридный подход**:
 - **Режим online (ezTime)**: автоматическое определение DST через интернет
 - **Режим offline (локальная таблица)**: работа без интернета с локальными правилами DST
 
@@ -83,7 +83,7 @@ struct TimeConfig {
 
 ## Таблица часовых поясов
 
-В файле [timezone_manager.cpp](../src/timezone_manager.cpp) определён массив:
+В файле [timezone_manager.cpp](../../src/timezone_manager.cpp) определён массив:
 
 ```cpp
 static const TimezonePreset TIMEZONE_PRESETS[] = {
@@ -195,14 +195,14 @@ utcToLocal(time_t utc):
 
 ```
 syncTime():
-  1. Подключение к WiFi
+  1. Берётся уже поднятое соединение WiFi (его держит net_manager)
   2. Запрос UTC времени с NTP сервера
   3. Установка UTC в систему:
      ├─ settimeofday() → ESP32 RTC
      └─ rtc->adjust() → DS3231
   4. Сверка правил зоны с ezTime и авто(де)активация POSIX-оверрайда
      (см. раздел «Проверка и автокоррекция таблицы»)
-  5. Отключение WiFi
+  WiFi после синхронизации не выключается
 
   ⚠️ ВАЖНО: автоопределение смещения УДАЛЕНО!
   Пользователь обязан задать timezone_name вручную.
@@ -285,14 +285,14 @@ time_t utc = getCurrentUTCTime();  // Получаем UTC
 time_t local = utcToLocal(utc);    // Конвертируем в локальное
 
 // Проверяем статус DST
-Serial.printf("UTC%+d, DST: %s\n", 
+Console.printf("UTC%+d, DST: %s\n", 
               config.time_config.current_offset,
               config.time_config.current_dst_active ? "ON" : "OFF");
 ```
 
 ### Добавление нового пояса
 
-Редактируем [timezone_manager.cpp](../src/timezone_manager.cpp), добавляем в массив:
+Редактируем [timezone_manager.cpp](../../src/timezone_manager.cpp), добавляем в массив:
 
 ```cpp
 {"Asia/Dubai", "Дубай (GST)", 4, 4, 0, 0, 0, 0, 0, 0, 0, 0},  // Без DST
@@ -309,30 +309,9 @@ Serial.printf("UTC%+d, DST: %s\n",
 },
 ```
 
-## Отладочные команды (Serial)
+## Команды
 
-```
-> tz_info          - Показать информацию о текущем поясе
-> tz_list          - Список всех доступных поясов
-> tz_set <name>    - Установить часовой пояс
-> enable_auto_tz   - Включить ezTime (online)
-> disable_auto_tz  - Выключить ezTime (offline)
-```
-
-## Миграция со старой версии
-
-### Устаревшие поля (будут удалены в будущем):
-
-```cpp
-// DEPRECATED - не использовать!
-```
-
-### Переход на новую систему:
-
-1. Установите `timezone_name` в config
-2. Установите `automatic_localtime` (true/false)
-3. Удалите обращения к устаревшим полям
-4. Используйте `current_offset` и `current_dst_active` для UI
+`tzl`, `tz set`, `tz presets`, `tz offset`, `tza`, `tzm`, `tzc` — см. [COMMANDS.md](COMMANDS.md).
 
 ## Тестирование
 
@@ -376,27 +355,13 @@ A: При каждом вызове `utcToLocal()` - статус вычисля
 A: Нет, `current_dst_active` вычисляется автоматически при каждой конвертации времени.
 
 **Q: Что делать, если правила DST изменились?**  
-A: Обновить таблицу `TIMEZONE_PRESETS[]` в [timezone_manager.cpp](../src/timezone_manager.cpp) и перепрошить устройство.
+A: Обновить таблицу `TIMEZONE_PRESETS[]` в [timezone_manager.cpp](../../src/timezone_manager.cpp) и перепрошить устройство.
 
 ## Производительность
 
 - Вычисление DST статуса: ~0.5мс (локальная таблица)
 - Конвертация через ezTime: ~2-3мс
 - Поиск preset в таблице: O(n) = до 42 итераций
-
-## История изменений
-
-**v4.0 (2026-01-12):**
-- ✅ Полная переработка системы часовых поясов
-- ✅ Добавлена таблица с 35+ пресетами
-- ✅ Реализовано автоматическое вычисление DST
-- ✅ Удалено автоопределение смещения через VPN/геолокацию
-- ✅ Гибридный режим ezTime + локальная таблица
-
-**v3.x (старая версия):**
-- ❌ Ручное управление DST пользователем
-- ❌ Автоопределение смещения (проблемы с VPN)
-- ❌ Отсутствие fallback при недоступности ezTime
 
 ## Связанные файлы
 - `include/timezone_manager.h`

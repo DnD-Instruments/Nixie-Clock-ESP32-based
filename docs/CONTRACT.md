@@ -6,10 +6,10 @@
 ## Транспорт
 
 - USB-UART (CDC), 115200, конец строки `\r`, `\n` или `\r\n`.
-- BLE убран (2026-11-30): настройка переходит в веб-интерфейс, см. [ROADMAP.md](ROADMAP.md).
 
-Команды — текстовые. Полный перечень — [technical/MENU_COMMANDS_STRUCTURE.md](technical/MENU_COMMANDS_STRUCTURE.md),
-дерево меню — [technical/MENU_TREE.md](technical/MENU_TREE.md).
+- HTTP в локальной сети или через точку доступа часов: [WEB_UI.md](WEB_UI.md).
+
+Команды — текстовые, одинаковые для терминала и веба: [technical/COMMANDS.md](technical/COMMANDS.md).
 
 ## Обязательные элементы (с версии 1.0)
 
@@ -40,6 +40,7 @@ VER contract=1.0 fw=1.0.0-a build=1.0.0-alpha+20261130.g1a2b3c4 product=801 hw=0
 
 | Версия | Изменение |
 | --- | --- |
+| следующая (не выпущена, прошивка объявляет 1.8) | Добавлено (совместимо): `svc lamps reset`, `rtc cal`; в `/api/state` поля `device.lampHours`, `lampDate`, `aging`, `agingPpm`, `agingEval`, `agingBase`, `dsBad`, `time.approx` |
 | 1.8 | Добавлено (совместимо): `net pass <новый>|clear` (только кабель), HTTP `/api/password {old,new}`, команда `light`; в `/api/state` поля `device.needPass`, `device.lightOk`, `device.lux`, `display.bright`. Изменено: пороги `mbe`/`sbe` и `display.brMin/brMax` — в люксах |
 | 1.7 | Добавлено (совместимо): `svc id pinset <PIN> [плата]`; `greet a N` (мелодия будильника как приветствие); в `/api/state` поле `device.productName`. Убрано из веба: выбор управления (`svc ui` — задаёт профиль платы) |
 | 1.6 | Добавлено (совместимо): `svc id set <изделие> <плата> <механика> [PIN]` и `svc id pin <PIN>` — однократно, пока не записано; в `/api/state` поле `device.provisioned`. Изменено: `svc counters reset` — только по кабелю; `bell play` играет бой наступающего часа |

@@ -1,93 +1,37 @@
-# Документация прошивки Nixie Clock
+# Документация прошивки
 
-> **Новичок?** Начните с [QUICKSTART.md](QUICKSTART.md) для быстрого старта в 5 минут.
+Сверена с кодом 2026-12-02 (1.9.0-beta плюс правки после выпуска).
 
-В папке `docs/` собрана полная документация архитектуры и подсистем прошивки, организованная по уровню детализации.
+## Начать здесь
 
-## Основные документы (для всех)
+| Документ | О чём |
+| --- | --- |
+| [ONBOARDING_AND_OTA.md](ONBOARDING_AND_OTA.md) | сборка, первая прошивка по USB, первое включение, обновление по сети, выпуск |
+| [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) | модули, задачи, хранение данных, профили |
+| [GPIO_PINOUT.md](GPIO_PINOUT.md) | пины макета 0.1 |
+| [HW_REQUIREMENTS_1.1.md](HW_REQUIREMENTS_1.1.md) | требования к плате 1.1 и предложенная карта пинов |
 
-- [QUICKSTART.md](QUICKSTART.md) — краткий 5-минутный старт для новичков.
-- [GPIO_PINOUT.md](GPIO_PINOUT.md) — распределение пинов ESP32-S3, запрещённые линии памяти и USB.
-- [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) — мастер-документ: общая архитектура, время, меню, будильники, ключевые файлы и точки расширения.
-- [ONBOARDING_AND_OTA.md](ONBOARDING_AND_OTA.md) — шаг за шагом: первая прошивка, UART и OTA обновления.
-- [MICROSD_AUDIO_LOADING_GUIDE.md](MICROSD_AUDIO_LOADING_GUIDE.md) — полное руководство по подготовке и загрузке аудио на microSD: ручной и автоматический сценарии.
+## Работа часов
 
-## Технические документы (в папке `technical/`)
+| Документ | О чём |
+| --- | --- |
+| [WEB_UI.md](WEB_UI.md) | веб-интерфейс, сеть, HTTP API, доступ |
+| [technical/COMMANDS.md](technical/COMMANDS.md) | все команды терминала и веба |
+| [technical/ENGINEERING_MENU.md](technical/ENGINEERING_MENU.md) | инженерное меню `em` (кабель) и команды `svc` |
+| [BUTTONS_AND_SCREENS.md](BUTTONS_AND_SCREENS.md) | что делает кнопка, какие экраны есть на лампах |
+| [SOUND_FILES.md](SOUND_FILES.md) | звуки: карта microSD, имена, формат, подготовка |
+| [AUTO_BRIGHTNESS.md](AUTO_BRIGHTNESS.md) | автояркость по VEML7700 |
+| [technical/ALARM_SYSTEM.md](technical/ALARM_SYSTEM.md) | будильники, бой, приоритеты звука |
+| [technical/TIME_MANAGER.md](technical/TIME_MANAGER.md) | DS3231, NTP, режим батарейки, подстройка хода |
+| [technical/TIMEZONE_SYSTEM.md](technical/TIMEZONE_SYSTEM.md) | часовые пояса и летнее время |
 
-Детальные справочники по ядру системы и подсистемам:
+## Планы и правила
 
-- [technical/TIME_MANAGER.md](technical/TIME_MANAGER.md) — ядро времени: выбор источника, синхронизация, работа DS3231 и системного RTC.
-- [technical/TIMEZONE_SYSTEM.md](technical/TIMEZONE_SYSTEM.md) — часовые пояса: режимы online/offline, правила DST, пресеты и примеры.
-- [technical/MENU_SYSTEM.md](technical/MENU_SYSTEM.md) — архитектура меню и механика обработки команд.
-- [technical/MENU_COMMANDS_STRUCTURE.md](technical/MENU_COMMANDS_STRUCTURE.md) — полное дерево меню и каталог команд.
-- [technical/ENGINEERING_MENU.md](technical/ENGINEERING_MENU.md) — инженерное меню и аппаратная конфигурация.
-- [technical/ALARM_SYSTEM.md](technical/ALARM_SYSTEM.md) — подсистема будильников и их логика.
-- [technical/PLATFORM_CORE.md](technical/PLATFORM_CORE.md) — ядро платформы, аппаратные возможности и флаги.
+| Документ | О чём |
+| --- | --- |
+| [CONTRACT.md](CONTRACT.md) | контракт обмена и история его изменений |
+| [ROADMAP.md](ROADMAP.md) | что впереди и открытые проверки |
+| [ARCHITECTURE_FAMILY.md](ARCHITECTURE_FAMILY.md) | как прошивка станет общей для семейства |
 
-## Как использовать документы
-
-### Для новичка:
-1. Прочитайте [QUICKSTART.md](QUICKSTART.md) — краткая схема на 5 минут.
-2. При необходимости разводки схемы используйте [GPIO_PINOUT.md](GPIO_PINOUT.md).
-3. При первой прошивке читайте [ONBOARDING_AND_OTA.md](ONBOARDING_AND_OTA.md).
-
-### Для разработчика:
-1. Начните с [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) — обзор и связи между подсистемами.
-2. Изучите нужную вам подсистему в папке [technical/](technical/):
-   - Время и синхронизация → [technical/TIME_MANAGER.md](technical/TIME_MANAGER.md)
-   - Часовые пояса → [technical/TIMEZONE_SYSTEM.md](technical/TIMEZONE_SYSTEM.md)
-   - Меню и команды → [technical/MENU_SYSTEM.md](technical/MENU_SYSTEM.md) + [technical/MENU_COMMANDS_STRUCTURE.md](technical/MENU_COMMANDS_STRUCTURE.md)
-   - Инженерное меню → [technical/ENGINEERING_MENU.md](technical/ENGINEERING_MENU.md)
-   - Будильники → [technical/ALARM_SYSTEM.md](technical/ALARM_SYSTEM.md)
-   - Архитектура платформы → [technical/PLATFORM_CORE.md](technical/PLATFORM_CORE.md)
-
-## Структура документации
-
-```
-docs/
-├── README.md                    ← вы здесь
-├── QUICKSTART.md               ← начните отсюда (5 минут)
-├── SYSTEM_ARCHITECTURE.md      ← общая архитектура (для всех)
-├── GPIO_PINOUT.md              ← распределение пинов (для разводки)
-├── ONBOARDING_AND_OTA.md       ← первая прошивка и обновления (для всех)
-├── MICROSD_AUDIO_LOADING_GUIDE.md ← подготовка звуков для microSD
-├── SOUND_NAMING.md             ← имена звуковых файлов
-├── PLATFORM_PROFILE_NIXIE6_SPI.md ← профиль платформы Nixie 6 (SPI)
-├── DISPLAY_*.md                ← переходы дисплея и кнопки, план ШИМ
-├── CONTRACT.md                 ← контракт обмена (ver, ERR UNSUPPORTED)
-├── ROADMAP.md                  ← план: BLE убран, веб-интерфейс, граница веб/кабель
-├── WEB_UI_SPEC.md              ← ТЗ веб-интерфейса (черновик), макет — web/mockup.html
-├── MENU_MAP.md                 ← карта меню: терминал ↔ веб (что есть, что добавить)
-├── TODO.md                     ← список доработок
-└── technical/                  ← детальные справочники
-    ├── TIME_MANAGER.md         ← ядро времени
-    ├── TIMEZONE_SYSTEM.md      ← часовые пояса и DST
-    ├── MENU_SYSTEM.md          ← архитектура меню
-    ├── MENU_COMMANDS_STRUCTURE.md ← каталог команд
-    ├── ENGINEERING_MENU.md     ← инженерное меню
-    ├── ALARM_SYSTEM.md         ← будильники
-    ├── PLATFORM_CORE.md        ← ядро платформы
-    └── MENU_TREE.md            ← дерево меню (команда `m`)
-```
-
-## Рекомендованный порядок для документации `.docx`
-
-1. **Введение**
-2. **Архитектура системы** — из [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md)
-3. **Система времени** — из [technical/TIME_MANAGER.md](technical/TIME_MANAGER.md)
-4. **Система часовых поясов** — из [technical/TIMEZONE_SYSTEM.md](technical/TIMEZONE_SYSTEM.md)
-5. **Ядро платформы и возможности** — из [technical/PLATFORM_CORE.md](technical/PLATFORM_CORE.md)
-6. **Меню и интерфейс** — из [technical/MENU_SYSTEM.md](technical/MENU_SYSTEM.md)
-7. **Справочник команд** — из [technical/MENU_COMMANDS_STRUCTURE.md](technical/MENU_COMMANDS_STRUCTURE.md)
-8. **Инженерное меню** — из [technical/ENGINEERING_MENU.md](technical/ENGINEERING_MENU.md)
-9. **Подсистема будильников** — из [technical/ALARM_SYSTEM.md](technical/ALARM_SYSTEM.md)
-10. **Распределение пинов и электрические характеристики** — из [GPIO_PINOUT.md](GPIO_PINOUT.md)
-11. **Первое включение и OTA обновления** — из [ONBOARDING_AND_OTA.md](ONBOARDING_AND_OTA.md)
-
-## Примечания
-
-- **Основные документы** (`QUICKSTART.md`, `SYSTEM_ARCHITECTURE.md`, `GPIO_PINOUT.md`, `ONBOARDING_AND_OTA.md`) находятся в корне `docs/` для быстрого доступа.
-- **Технические документы** находятся в папке `technical/` и содержат глубокие справочники по отдельным подсистемам.
-- Версии прошивки ведутся по стандарту `{ standarts }` (VERSIONING.md); прежняя собственная схема — в `_archive/VERSIONING_old_scheme.md`. История изменений — [../CHANGELOG.md](../CHANGELOG.md).
-- Если будут добавлены новые подсистемные документы, добавьте их в папку `technical/` и обновите этот индекс.
-
+Версии ведутся по стандарту `{ standarts }` (VERSIONING), выпуски — в [../RELEASES.md](../RELEASES.md).
+Дублирующих документов не заводить: один предмет — один файл.
