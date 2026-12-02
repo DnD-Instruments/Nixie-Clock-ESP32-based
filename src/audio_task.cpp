@@ -9,6 +9,7 @@
 #include <SPIFFS.h>
 #include <FS.h>
 #include <SD.h>
+#include <SD_MMC.h>
 #include <SPI.h>
 
 #include <cstring>
@@ -88,6 +89,34 @@ static bool g_sdReady = false;
 static uint32_t g_lastSdProbeMs = 0;
 static AudioTestSource g_lastTestSource = AudioTestSource::None;
 static SPIClass g_sdSpi(FSPI);
+static bool g_sdOnMmc = false;       // карта на блоке SDMMC (1 бит); false — запасной режим SPI
+
+}  // namespace
+
+fs::FS& audioSdFs() { return g_sdOnMmc ? static_cast<fs::FS&>(SD_MMC) : static_cast<fs::FS&>(SD); }
+uint64_t audioSdTotalBytes() { return g_sdOnMmc ? SD_MMC.totalBytes() : SD.totalBytes(); }
+uint64_t audioSdUsedBytes() { return g_sdOnMmc ? SD_MMC.usedBytes() : SD.usedBytes(); }
+
+namespace {
+
+static uint8_t sdCardType() { return g_sdOnMmc ? SD_MMC.cardType() : SD.cardType(); }
+static uint64_t sdCardSize() { return g_sdOnMmc ? SD_MMC.cardSize() : SD.cardSize(); }
+
+// Карта в SD-режиме на тех же дорожках, что и SPI: CLK = SCK, CMD = MOSI, D0 = MISO.
+// DAT3 (CS) обязан быть высоким, иначе карта уйдёт в режим SPI. Из SPI в SD карта возвращается
+// только после снятия питания: сразу после обновления со старой прошивки сработает запасной SPI.
+static bool mountSdMmc() {
+    g_sdSpi.end();
+    pinMode(SD_SPI_CS_PIN, INPUT_PULLUP);
+    pinMode(SD_SPI_MOSI_PIN, INPUT_PULLUP);
+    pinMode(SD_SPI_MISO_PIN, INPUT_PULLUP);
+    if (!SD_MMC.setPins(SD_SPI_SCK_PIN, SD_SPI_MOSI_PIN, SD_SPI_MISO_PIN)) return false;
+    if (!SD_MMC.begin("/sdcard", true, false, 10000)) {   // 10 МГц: как на SPI, провода макета
+        SD_MMC.end();
+        return false;
+    }
+    return true;
+}
 
 static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamState& wav);
 
@@ -96,7 +125,8 @@ static void invalidateSdMount(const char* reason = nullptr) {
         Console.printf("\n[AUDIO][SD] %s", reason);
     }
     g_sdReady = false;
-    SD.end();
+    if (g_sdOnMmc) SD_MMC.end(); else SD.end();
+    g_sdOnMmc = false;
     g_lastSdProbeMs = millis();
 }
 
@@ -133,7 +163,7 @@ static bool ensureFlashFsMounted() {
 
 static bool ensureSdMounted(bool forceProbe = false) {
     if (g_sdReady) {
-        if (SD.cardType() == CARD_NONE) {
+        if (sdCardType() == CARD_NONE) {
             invalidateSdMount("card removed");
             return false;
         }
@@ -148,6 +178,13 @@ static bool ensureSdMounted(bool forceProbe = false) {
     }
 
     g_lastSdProbeMs = millis();
+
+    if (mountSdMmc()) {
+        g_sdOnMmc = true;
+        g_sdReady = true;
+        Console.print("\n[SD] Карта подключена: SDMMC, 1 бит");
+        return true;
+    }
 
     g_sdSpi.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
     // 44,1 кГц стерео — 176 КБ/с с карты: берём 8 МГц (20 МГц на проводах макета давали сбои записи), при сбое — 4 МГц
@@ -165,6 +202,7 @@ static bool ensureSdMounted(bool forceProbe = false) {
         return false;
     }
 
+    Console.print("\n[SD] Карта подключена: SPI (SDMMC не ответил)");
     g_sdReady = true;
     return true;
 }
@@ -192,6 +230,7 @@ static bool initI2S() {
     pins.bck_io_num = AUDIO_I2S_BCLK_PIN;
     pins.ws_io_num = AUDIO_I2S_LRCLK_PIN;
     pins.data_out_num = AUDIO_I2S_DOUT_PIN;
+    pins.mck_io_num = I2S_PIN_NO_CHANGE;   // ноль здесь = MCLK на GPIO0 (BOOT)!
     pins.data_in_num = I2S_PIN_NO_CHANGE;
 
     esp_err_t err = i2s_driver_install(AUDIO_I2S_PORT, &config, 0, nullptr);
@@ -365,7 +404,7 @@ static bool findSdTestWav(char* outPath, size_t outPathSize) {
 
     static const char* kAudioDirs[] = {"/alarms", "/Alarms", "/bells", "/Bells"};
     for (size_t d = 0; d < (sizeof(kAudioDirs) / sizeof(kAudioDirs[0])); ++d) {
-        File folder = SD.open(kAudioDirs[d]);
+        File folder = audioSdFs().open(kAudioDirs[d]);
         if (!folder || !folder.isDirectory()) {
             continue;
         }
@@ -391,7 +430,7 @@ static bool findSdTestWav(char* outPath, size_t outPathSize) {
 
 // Файл с номером в каталоге: <любой префикс>N[__что угодно].wav, например system_2__Song.wav
 static bool findSdWavByNumber(const char* dir, uint8_t number, char* outPath, size_t outPathSize) {
-    File folder = SD.open(dir);
+    File folder = audioSdFs().open(dir);
     if (!folder || !folder.isDirectory()) return false;
     File f = folder.openNextFile();
     while (f) {
@@ -431,7 +470,7 @@ static bool findSdAlarmWavByMelody(uint8_t melodyNumber, char* outPath, size_t o
     }
 
     for (size_t i = 0; i < candidateCount; ++i) {
-        if (SD.exists(candidates[i])) {
+        if (audioSdFs().exists(candidates[i])) {
             strlcpy(outPath, candidates[i], outPathSize);
             return true;
         }
@@ -439,7 +478,7 @@ static bool findSdAlarmWavByMelody(uint8_t melodyNumber, char* outPath, size_t o
 
     for (size_t d = 0; d < (sizeof(kAlarmDirs) / sizeof(kAlarmDirs[0])); ++d) {
         const char* dir = kAlarmDirs[d];
-        File folder = SD.open(dir);
+        File folder = audioSdFs().open(dir);
         if (!folder || !folder.isDirectory()) {
             continue;
         }
@@ -488,7 +527,7 @@ static bool resolveSdChimePath(const char* fileName, char* outPath, size_t outPa
         const char* dir = kChimeDirs[i];
         snprintf(candidate, sizeof(candidate), "%s/%s", dir, fileName);
 
-        if (SD.exists(candidate)) {
+        if (audioSdFs().exists(candidate)) {
             strlcpy(outPath, candidate, outPathSize);
             return true;
         }
@@ -637,7 +676,7 @@ static void playStartupGreetingIfAvailable(ToneState& tone, WavStreamState& wav)
         return;
     }
 
-    if (ensureSdMounted(true) && SD.exists(SD_STARTUP_GREETING_WAV)) {
+    if (ensureSdMounted(true) && audioSdFs().exists(SD_STARTUP_GREETING_WAV)) {
         cmd.type = AudioCommandType::PlaySdFile;
         strlcpy(cmd.path, SD_STARTUP_GREETING_WAV, sizeof(cmd.path));
         applyCommand(cmd, tone, wav);
@@ -733,7 +772,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
             resetWavStreamState(wav);
             const uint8_t volumePercent = resolveVolumePercent(cmd);
 
-            if (ensureSdMounted() && openWavStreamFromFs(SD, cmd.path, wav)) {
+            if (ensureSdMounted() && openWavStreamFromFs(audioSdFs(), cmd.path, wav)) {
                 wav.isSdStream = true;
                 wav.volumePercent = volumePercent;
                 wav.profile = cmd.volumeProfile;
@@ -1218,18 +1257,20 @@ bool audioSdReady() {
 // Диагностика карты: смонтирована ли, тип, объём, что лежит в /alarms и /system
 void audioPrintSdInfo() {
     const bool ok = ensureSdMounted(true);
-    Console.printf("\n[SD] Пины SPI: SCK=%d MISO=%d MOSI=%d CS=%d", SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
+    Console.printf("\n[SD] Режим: %s. Пины: CLK=%d CMD/MOSI=%d D0/MISO=%d DAT3/CS=%d",
+                   !ok ? "нет карты" : g_sdOnMmc ? "SDMMC, 1 бит" : "SPI (запасной)",
+                   SD_SPI_SCK_PIN, SD_SPI_MOSI_PIN, SD_SPI_MISO_PIN, SD_SPI_CS_PIN);
     if (!ok) {
         Console.println("\n[SD] Карта НЕ смонтирована: нет карты, плохой контакт/питание или не FAT32 (exFAT/NTFS не читаются)");
         return;
     }
-    const uint8_t t = SD.cardType();
+    const uint8_t t = sdCardType();
     Console.printf("\n[SD] Карта: %s, %llu МБ, занято %llu МБ из %llu МБ\n",
                    t == CARD_MMC ? "MMC" : t == CARD_SD ? "SDSC" : t == CARD_SDHC ? "SDHC/SDXC" : "неизвестно",
-                   SD.cardSize() / (1024ULL * 1024ULL), SD.usedBytes() / (1024ULL * 1024ULL), SD.totalBytes() / (1024ULL * 1024ULL));
+                   sdCardSize() / (1024ULL * 1024ULL), audioSdUsedBytes() / (1024ULL * 1024ULL), audioSdTotalBytes() / (1024ULL * 1024ULL));
     static const char* kDirs[] = {"/alarms", "/system", "/sfx"};
     for (const char* dir : kDirs) {
-        File folder = SD.open(dir);
+        File folder = audioSdFs().open(dir);
         if (!folder || !folder.isDirectory()) {
             Console.printf("[SD] %s — нет каталога\n", dir);
             continue;
@@ -1286,7 +1327,7 @@ bool audioPlayGreeting() {
     char path[96] = {0};
     if (ensureSdMounted() && resolveGreetingSdPath(path, sizeof(path))) {
         strlcpy(cmd.path, path, sizeof(cmd.path));
-    } else if (ensureSdMounted() && SD.exists(SD_STARTUP_GREETING_WAV)) {
+    } else if (ensureSdMounted() && audioSdFs().exists(SD_STARTUP_GREETING_WAV)) {
         strlcpy(cmd.path, SD_STARTUP_GREETING_WAV, sizeof(cmd.path));
     } else {
         cmd.type = AudioCommandType::PlayFlashFile;

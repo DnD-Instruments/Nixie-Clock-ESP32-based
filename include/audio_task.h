@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include <FS.h>
+
 enum class AudioTestSource : uint8_t {
 	None = 0,
 	FlashWav,
@@ -36,6 +38,9 @@ bool audioPlaySfx(AudioSfxId id);
 AudioStartStatus audioPlayFromFlashTest();
 AudioStartStatus audioPlayFromSdTest();
 void audioPrintSdInfo();
+fs::FS& audioSdFs();         // карта: SDMMC или запасной SPI
+uint64_t audioSdTotalBytes();
+uint64_t audioSdUsedBytes();
 bool audioSdReady();        // карта смонтирована (для менеджера файлов)   // команда sd: диагностика карты
 bool audioPlayAlarmMelody(uint8_t melodyNumber, uint8_t alarmIndex = 1);   // громкость своего будильника
 bool audioPlayGreeting();   // прослушать выбранное приветствие
