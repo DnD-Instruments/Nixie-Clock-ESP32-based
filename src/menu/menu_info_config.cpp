@@ -173,9 +173,9 @@ void printInfoMenu() {
     formatHm(runtimeCounterGetTotalRunSeconds(), totalHm, sizeof(totalHm));
     formatHm(runtimeCounterGetLastServiceRunSeconds(), serviceHm, sizeof(serviceHm));
     Console.printf("\nКоличество включений: %lu\n", static_cast<unsigned long>(runtimeCounterGetBootCount()));
-    Console.printf("Моточасы: %s (ЧЧ:ММ)\n", totalHm);
+    Console.printf("Наработка: %s (ЧЧ:ММ)\n", totalHm);
     Console.printf("Дата последнего сервиса: %s\n", lastServiceDate);
-    Console.printf("Кол-во моточасов при посл. сервисе: %s (ЧЧ:ММ)\n", serviceHm);
+    Console.printf("Наработка при посл. сервисе: %s (ЧЧ:ММ)\n", serviceHm);
 
     Console.printf("\nТип часов: %s\n", getClockTypeLabelForInfo());
     if (config.clock_type == CLOCK_TYPE_NIXIE && config.clock_digits == 6) {

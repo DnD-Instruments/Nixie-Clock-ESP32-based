@@ -225,9 +225,9 @@ static void printCountersMenu() {
     Console.print("\n║                 ТЕКУЩИЕ ДАННЫЕ");
     Console.print("\n╠═══════════════════════════════════════════════════════");
     Console.printf("\n║  Количество включений: %lu", static_cast<unsigned long>(runtimeCounterGetBootCount()));
-    Console.printf("\n║  Моточасы: %s (ЧЧ:ММ)", totalHm);
+    Console.printf("\n║  Наработка: %s (ЧЧ:ММ)", totalHm);
     Console.printf("\n║  Дата последнего сервиса: %s", lastServiceDate);
-    Console.printf("\n║  Моточасы при посл. сервисе: %s (ЧЧ:ММ)", serviceHm);
+    Console.printf("\n║  Наработка при посл. сервисе: %s (ЧЧ:ММ)", serviceHm);
     Console.print("\n╚═══════════════════════════════════════════════════════\n");
 
     Console.println("\n1  Провести сервис");
@@ -901,7 +901,7 @@ void printEngineeringMenu() {
     Console.println("1  Идентичность устройства (изделие, плата, механика, PIN)");
     Console.println("2  Настройки железа");
     Console.println("3  Тестирование");
-    Console.println("4  Сервис и моточасы");
+    Console.println("4  Сервис и наработка");
     printMappingMenuCommands();
     Console.print("> ");
 }
