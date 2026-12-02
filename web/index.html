@@ -471,7 +471,10 @@
       <div class="card">
         <div class="row"><span>Моточасы</span><b id="svcRun">—</b></div>
         <div class="row"><span>Последний сервис</span><b id="svcDate">—</b></div>
-        <div class="btns"><button onclick="if(confirm('Отметить проведение сервиса сегодня?'))cmd('','svc service')">Провести сервис</button></div>
+        <div class="row"><span>Наработка ламп (на 100% яркости)</span><b id="lampRun">—</b></div>
+        <div class="row"><span>Замена ламп</span><b id="lampDate">—</b></div>
+        <div class="btns"><button onclick="if(confirm('Отметить проведение сервиса сегодня?'))cmd('','svc service')">Провести сервис</button>
+          <button onclick="if(confirm('Лампы заменены? Наработка ламп обнулится (моточасы не изменятся).'))cmd('','svc lamps reset')">Замена ламп</button></div>
         <div class="hint">Сброс счётчиков — только по кабелю.</div>
         <div id="idBox" style="margin-top:10px"></div>
       </div>
@@ -742,6 +745,8 @@ function render() {
   $('modCard').style.opacity = d.modules ? 1 : .45;
   $('modHint').textContent = d.modules ? '' : 'На печатной плате набор модулей задан профилем.';
   $('svcRun').textContent = Math.floor(d.runSec / 3600) + ':' + pad(Math.floor(d.runSec / 60) % 60);
+  $('lampRun').textContent = Math.floor(d.lampHours) + ':' + pad(Math.floor(d.lampHours * 60) % 60);
+  $('lampDate').textContent = d.lampDate ? String(d.lampDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не отмечалась';
   $('svcDate').textContent = d.serviceDate ? String(d.serviceDate).replace(/(\d{4})(\d\d)(\d\d)/, '$3.$2.$1') : 'не задан';
   // Идентичность: однократный ввод на собранном изделии; записанное меняется только по кабелю
   const idb = $('idBox');

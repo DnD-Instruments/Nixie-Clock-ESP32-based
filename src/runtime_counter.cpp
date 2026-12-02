@@ -1,5 +1,6 @@
 #include "console_io.h"
 #include "runtime_counter.h"
+#include "lamp_counter.h"
 
 #include <Preferences.h>
 #include <nvs.h>
@@ -323,6 +324,7 @@ void runtimeCounterOnSecondTick() {
 }
 
 bool runtimeCounterSaveNow() {
+    (void)lampCounterSaveNow();   // наработку ламп — вместе с моточасами (перезагрузка, OTA, пропадание питания)
     if (!g_initialized) {
         return false;
     }

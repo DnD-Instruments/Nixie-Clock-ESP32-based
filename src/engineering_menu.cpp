@@ -14,6 +14,7 @@
 #include "version.h"
 #include "version_config.h"
 #include "web_server.h"
+#include "lamp_counter.h"
 
 extern bool printEnabled;
 
@@ -844,6 +845,16 @@ bool engineeringServiceCommand(const String& lowerCmd) {
     // сервис и моточасы
     if (a == "service") { handleCountersMenu("1"); return true; }
     if (a == "counters reset") { handleCountersMenu("2"); return true; }
+    // замена ламп: обнулить наработку ламп (моточасы не трогаются)
+    if (a == "lamps reset") {
+        const uint32_t ymd = getCurrentLocalDateYmd();
+        if (lampCounterReset(ymd)) {
+            Console.println(ymd ? "[LAMPS] Замена ламп отмечена" : "[LAMPS] Замена ламп отмечена (дата неизвестна — время не установлено)");
+        } else {
+            Console.println("ERR не удалось сохранить");
+        }
+        return true;
+    }
     // таблица ролей (только чтение)
     if (a == "profiles") { printProfilesTable(); return true; }
     // сброс настроек к заводским (идентичность и моточасы не затрагиваются)

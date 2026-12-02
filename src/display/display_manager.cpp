@@ -459,13 +459,15 @@ void DisplayManager::serviceAntiPoison(uint32_t nowMs) {
     showUniformDigits(antiPoisonState_.digit);
     antiPoisonState_.nextStepMs = nowMs + 500;
 
-    antiPoisonState_.digit++;
-    if (antiPoisonState_.digit > 9) {
+    // Порядок 1..9, затем 0 (ноль раньше пропускался), и снова 1
+    if (antiPoisonState_.digit == 0) {
         antiPoisonState_.digit = 1;
         antiPoisonState_.pass++;
         if (antiPoisonState_.pass >= 2) {
             stopAntiPoison();
         }
+    } else {
+        antiPoisonState_.digit = static_cast<uint8_t>((antiPoisonState_.digit + 1) % 10);
     }
 }
 
