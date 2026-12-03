@@ -204,7 +204,9 @@ bool ledStripCommand(const String& lowerCmd) {
         config.led_gradient = a.equals("auto on");
         Console.printf("Цвет подсветки авто: %s\n", config.led_gradient ? "ВКЛ" : "ВЫКЛ");
     } else if (a.startsWith("br ") && parseNumber(a.substring(3), 0, 100, v)) {
-        config.led_brightness = static_cast<uint8_t>(v);
+        // 0 — выключено, больше 0 — включено с этой яркостью (в вебе одна шкала вместо переключателя)
+        config.led_on = v > 0;
+        if (v > 0) config.led_brightness = static_cast<uint8_t>(v);
         Console.printf("Яркость подсветки: %ld%% (при лампах на 100%%)\n", v);
     } else if (a.startsWith("color ") && a.length() == 12) {
         for (size_t i = 6; i < 12; ++i) {
@@ -217,6 +219,7 @@ bool ledStripCommand(const String& lowerCmd) {
         config.led_color[0] = c >> 16;
         config.led_color[1] = (c >> 8) & 0xFF;
         config.led_color[2] = c & 0xFF;
+        config.led_gradient = 0;   // выбрали цвет — авто выключается
         Console.printf("Цвет подсветки: #%06lX\n", static_cast<unsigned long>(c));
     } else {
         Console.println("ERR rgb: on | off | br 0..100 | auto on|off | color RRGGBB");
