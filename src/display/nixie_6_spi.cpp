@@ -14,14 +14,14 @@ constexpr uint16_t LATCH_PULSE_US = 1;
 //   бит:   0x10 0x20 0x40 0x80 0x01 0x02 0x04 0x08
 //   выход: QH   QG   QF   QE   QD   QC   QB   QA
 //   нога:  7    6    5    4    3    2    1    15
-// 0x04 (нога 1) — светодиод AM; 0x02 (нога 2) — разделитель ЧЧ:ММ; 0x01 (нога 3) — разделитель ММ:СС;
+// 0x04 (нога 1) — светодиод PM; 0x02 (нога 2) — разделитель ЧЧ:ММ; 0x01 (нога 3) — разделитель ММ:СС;
 // 0x80 (нога 4) — подсветка кнопки (будильник включён). 0x08, 0x10, 0x20, 0x40 — свободны.
 constexpr uint8_t STATUS_BIT_BUTTON_LED = 0x80;
 constexpr uint8_t STATUS_BIT_FREE_40 = 0x40;
 constexpr uint8_t STATUS_BIT_FREE_20 = 0x20;
 constexpr uint8_t STATUS_BIT_FREE_10 = 0x10;
 constexpr uint8_t STATUS_BIT_FREE_08 = 0x08;
-constexpr uint8_t STATUS_BIT_AM = 0x04;
+constexpr uint8_t STATUS_BIT_PM = 0x04;
 constexpr uint8_t STATUS_BIT_SEP_HM = 0x02;
 constexpr uint8_t STATUS_BIT_SEP_MS = 0x01;
 constexpr uint8_t STATUS_ALL_DEFINED_BITS =
@@ -30,7 +30,7 @@ constexpr uint8_t STATUS_ALL_DEFINED_BITS =
                          STATUS_BIT_FREE_20 |
                          STATUS_BIT_FREE_10 |
                          STATUS_BIT_FREE_08 |
-                         STATUS_BIT_AM |
+                         STATUS_BIT_PM |
                          STATUS_BIT_SEP_HM |
                          STATUS_BIT_SEP_MS);
 
@@ -572,7 +572,7 @@ Nixie6Frame Nixie6SpiDriver::buildTimeFrameFromTm(const tm& sourceTm) const {
     if (config.time_12h) {
         hour = static_cast<uint8_t>(hour % 12);   // 12-часовой формат: 00 -> 12, 13 -> 01
         if (hour == 0) hour = 12;
-        if (sourceTm.tm_hour < 12) f.startFlags = static_cast<uint8_t>(f.startFlags | STATUS_BIT_AM);   // до полудня
+        if (sourceTm.tm_hour >= 12) f.startFlags = static_cast<uint8_t>(f.startFlags | STATUS_BIT_PM);   // после полудня
     }
     const uint8_t minute = static_cast<uint8_t>((sourceTm.tm_min < 0) ? 0 : sourceTm.tm_min % 60);
     const uint8_t second = static_cast<uint8_t>((sourceTm.tm_sec < 0) ? 0 : sourceTm.tm_sec % 60);

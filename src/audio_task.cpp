@@ -105,13 +105,18 @@ static uint64_t sdCardSize() { return g_sdOnMmc ? SD_MMC.cardSize() : SD.cardSiz
 // Карта в SD-режиме на тех же дорожках, что и SPI: CLK = SCK, CMD = MOSI, D0 = MISO.
 // DAT3 (CS) обязан быть высоким, иначе карта уйдёт в режим SPI. Из SPI в SD карта возвращается
 // только после снятия питания: сразу после обновления со старой прошивки сработает запасной SPI.
+// Частота SDMMC. Драйвер IDF 4.4 знает только 400, 20000 и 40000 кГц: на «10000» карта молча
+// оставалась на 400 кГц (45 КБ/с при нужных 176 — звук рвался). 20 МГц на макете — 900 КБ/с.
+// Меняется командой sd mmc <кГц> до перезагрузки.
+static uint32_t g_sdMmcKhz = 20000;
+
 static bool mountSdMmc() {
     g_sdSpi.end();
     pinMode(SD_SPI_CS_PIN, INPUT_PULLUP);
     pinMode(SD_SPI_MOSI_PIN, INPUT_PULLUP);
     pinMode(SD_SPI_MISO_PIN, INPUT_PULLUP);
     if (!SD_MMC.setPins(SD_SPI_SCK_PIN, SD_SPI_MOSI_PIN, SD_SPI_MISO_PIN)) return false;
-    if (!SD_MMC.begin("/sdcard", true, false, 10000)) {   // 10 МГц: как на SPI, провода макета
+    if (!SD_MMC.begin("/sdcard", true, false, g_sdMmcKhz)) {
         SD_MMC.end();
         return false;
     }
@@ -1255,6 +1260,13 @@ bool audioSdReady() {
 }
 
 // Диагностика карты: смонтирована ли, тип, объём, что лежит в /alarms и /system
+bool audioSdSetMmcKhz(uint32_t khz) {
+    if (audioIsPlaying()) return false;
+    g_sdMmcKhz = khz;
+    if (g_sdReady) invalidateSdMount();
+    return ensureSdMounted(true);
+}
+
 void audioPrintSdInfo() {
     const bool ok = ensureSdMounted(true);
     Console.printf("\n[SD] Режим: %s. Пины: CLK=%d CMD/MOSI=%d D0/MISO=%d DAT3/CS=%d",

@@ -22,6 +22,7 @@
 #include "version.h"
 #include "version_config.h"
 #include <esp_system.h>
+#include <esp_task_wdt.h>
 
 // Объявляем внешние переменные
 extern WiFiUDP ntpUDP;
@@ -189,6 +190,63 @@ void handleCommand(String command) {
     }
     if (lowerCommand.equals("light")) {
         lightSensorPrintInfo();
+        return;
+    }
+    // Скорость чтения карты: самый большой WAV в /alarms читается так же, как при воспроизведении
+    // (по 1 КБ подряд), затем крупными блоками. Худшая пауза чтения должна быть меньше запаса I2S (~93 мс).
+    if (lowerCommand.equals("sd bench")) {
+        if (audioIsPlaying()) {
+            Console.println("ERR идёт воспроизведение — остановите звук (al stop)");
+            return;
+        }
+        audioPrintSdInfo();   // заодно подключает карту
+        fs::FS& fs = audioSdFs();
+        File dir = fs.open("/alarms");
+        String best;
+        size_t bestSize = 0;
+        for (File f = dir ? dir.openNextFile() : File(); f; f = dir.openNextFile()) {
+            if (!f.isDirectory() && f.size() > bestSize) { bestSize = f.size(); best = f.path(); }
+        }
+        if (!bestSize) {
+            Console.println("ERR нет файлов в /alarms");
+            return;
+        }
+        static uint8_t buf[16384];
+        const size_t chunks[2] = {1024, sizeof(buf)};
+        for (size_t c : chunks) {
+            File f = fs.open(best);
+            if (!f) { Console.println("ERR файл не открылся"); return; }
+            f.seek(bestSize / 3);
+            uint32_t total = 0, worstUs = 0, fails = 0, reads = 0;
+            const uint32_t t0 = micros();
+            while (micros() - t0 < 2000000 && f.available()) {
+                const uint32_t r0 = micros();
+                const size_t n = f.read(buf, c);
+                const uint32_t dt = micros() - r0;
+                if (n != c) ++fails;
+                if (dt > worstUs) worstUs = dt;
+                total += n;
+                ++reads;
+                esp_task_wdt_reset();
+            }
+            const uint32_t us = micros() - t0;
+            f.close();
+            Console.printf("[SD] Блок %u Б: %lu КБ/с, чтений %lu, худшее %lu мкс, коротких %lu\n",
+                           static_cast<unsigned>(c), static_cast<unsigned long>(us ? total * 1000ULL / us : 0),
+                           static_cast<unsigned long>(reads), static_cast<unsigned long>(worstUs),
+                           static_cast<unsigned long>(fails));
+        }
+        Console.printf("[SD] Файл %s, %u КБ. Звуку нужно 176 КБ/с, худшее чтение — меньше 90000 мкс\n", best.c_str(),
+                       static_cast<unsigned>(bestSize / 1024));
+        return;
+    }
+    if (lowerCommand.startsWith("sd mmc ")) {
+        const long khz = lowerCommand.substring(7).toInt();
+        if (khz < 400 || khz > 40000) {
+            Console.println("ERR sd mmc 400..40000 (кГц)");
+            return;
+        }
+        Console.printf("[SD] SDMMC %ld кГц: %s\n", khz, audioSdSetMmcKhz(static_cast<uint32_t>(khz)) ? "подключена" : "не подключилась");
         return;
     }
     if (lowerCommand.equals("sd")) {
