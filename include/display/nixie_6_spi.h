@@ -144,6 +144,8 @@ private:
     mutable uint16_t ditherAcc_ = 0;
     // Яркость: накопитель доли «горящих» выводов (‰) и последний выведенный кадр (лишний раз не шлём)
     uint16_t pwmAcc_ = 0;
+    bool pwmLit_ = true;       // текущий вывод ШИМ горит
+    uint16_t pwmExtUs_ = 0;    // продлить горящий кадр на столько мкс перед гашением
     uint32_t lastOut_ = 0xFFFFFFFFu;
     void outputLit(const Nixie6Frame& lit);
     void outputPwm(const Nixie6Frame& lit, bool on);
