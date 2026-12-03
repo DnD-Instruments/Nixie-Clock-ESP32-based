@@ -22,3 +22,4 @@
 | 2026-12-01 | 1.8.1-beta | 1.6 | 801_0.1 | Audio priorities (new sound cancels chime series, alarm over chime), alarm rings at least one minute, PIN-based identity |
 | 2026-12-01 | 1.8.2-beta | 1.7 | 801_0.1 | Button/encoder stops any sound, greeting and alarm melody pickers from SD, PIN-based identity, product name, file manager auto-numbering; contract 1.7 |
 | 2026-12-02 | 1.9.0-beta | 1.8 | 801_0.1 | Access password (first-run setup, change in web/cable), VEML7700 light sensor with auto-range, auto-brightness by frame PWM, config migration keeps settings; contract 1.8 |
+| 2026-12-03 | 1.10.0-beta | 1.9 | 801_0.1 | LED strip, PWM 2 kHz without flicker/steps, min brightness 25%, alarm volume ramp, button LED and PM indicator, 12h without leading zero (time and alarms), SDMMC 20 MHz; contract 1.9 |
