@@ -10,11 +10,11 @@
 
 namespace {
 
-constexpr uint16_t kMinPermille = 300;      // яркость на пороге «темно» (30%)
+constexpr uint16_t kMinPermille = 250;      // яркость на пороге «темно» (25%)
 constexpr uint16_t kMaxPermille = 1000;     // яркость на пороге «светло» (100%)
 constexpr uint32_t kTickMs = 20;            // шаг регулятора
 constexpr float kLuxTauS = 2.0f;            // сглаживание освещённости (постоянная времени, с)
-constexpr float kSlewPermillePerS = 350.0f; // скорость изменения яркости: 30% -> 100% за ~2 с
+constexpr float kSlewPermillePerS = 350.0f; // скорость изменения яркости: 25% -> 100% за ~2 с
 constexpr float kDeadbandPermille = 15.0f;  // мёртвая зона: мелкие колебания света не трогают яркость
 
 bool g_haveFiltered = false;
@@ -55,7 +55,7 @@ void brightnessService() {
             g_logLux += (l - g_logLux) * (dt / (kLuxTauS + dt));
         }
         const float want = targetFor(g_logLux);
-        // мёртвая зона — но на краях (30% / 100%) доходим точно
+        // мёртвая зона — но на краях (25% / 100%) доходим точно
         if (fabsf(want - g_target) >= kDeadbandPermille || want <= kMinPermille || want >= kMaxPermille) {
             g_target = want;
         }

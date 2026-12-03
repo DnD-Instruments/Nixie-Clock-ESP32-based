@@ -60,6 +60,24 @@ static void onOtaTransferStartDisplayMarker() {
     displayManager.showOtaTransferStartMarker();
 }
 
+// Такт вывода кадров при яркости < 100% и плавной смене цифр: 2 кГц (раз в 500 мкс) от таймера.
+// vTaskDelay(1) давал только 1 кГц и дрожал вместе с тиком системы.
+static constexpr uint32_t DISPLAY_FAST_PERIOD_US = 500;
+static esp_timer_handle_t g_displayTickTimer = nullptr;
+
+static void onDisplayTick(void*) {
+    if (g_displayRefreshTaskHandle) xTaskNotifyGive(g_displayRefreshTaskHandle);
+}
+
+// Быстрый такт: ждём следующего тика таймера (2 кГц). Если таймер не завёлся — как раньше, 1 мс.
+static void waitFastTick() {
+    if (g_displayTickTimer) {
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2));
+    } else {
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+}
+
 static void displayRefreshTask(void* param) {
     (void)param;
 
@@ -102,17 +120,17 @@ static void displayRefreshTask(void* param) {
                                                config.alarm1.hour, config.alarm1.minute,
                                                config.alarm2.hour, config.alarm2.minute);
             if (displayManager.hasActiveAnimation()) {
-                vTaskDelay(pdMS_TO_TICKS(1));
+                waitFastTick();
             } else {
                 vTaskDelay(pdMS_TO_TICKS(20));
             }
             continue;
         }
 
-        // 3) В обычном режиме: если есть активная анимация — держим >=1кГц сервис,
+        // 3) В обычном режиме: если есть анимация или яркость < 100% — сервис 2 кГц,
         // иначе спим дольше для экономии CPU.
         if (displayManager.needsFastService()) {
-            vTaskDelay(pdMS_TO_TICKS(1));
+            waitFastTick();
         } else {
             vTaskDelay(pdMS_TO_TICKS(20));
         }
@@ -505,6 +523,12 @@ void setup() {
 
         if (taskOk == pdPASS) {
             Console.println("\n[DISP] Display refresh task started (core=1, prio=2)");
+            const esp_timer_create_args_t args = {onDisplayTick, nullptr, ESP_TIMER_TASK, "disp_tick", true};
+            if (esp_timer_create(&args, &g_displayTickTimer) != ESP_OK ||
+                esp_timer_start_periodic(g_displayTickTimer, DISPLAY_FAST_PERIOD_US) != ESP_OK) {
+                g_displayTickTimer = nullptr;
+                Console.println("\n[DISP][WARN] display tick timer failed, 1 kHz fallback");
+            }
         } else {
             Console.println("\n[DISP][WARN] Failed to start display refresh task");
             g_displayRefreshTaskHandle = nullptr;
