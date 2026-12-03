@@ -618,6 +618,9 @@ Nixie6Frame Nixie6SpiDriver::buildTimeFrameFromTm(const tm& sourceTm) const {
     f.nibbles[3] = ones(minute);
     f.nibbles[4] = tens(second);
     f.nibbles[5] = ones(second);
+    // 12-часовой режим: ведущий ноль часов гасим (1:05:00, а не 01:05:00) — некрасиво и
+    // первая лампа иначе горела бы всегда (ноль 10 часов из 12).
+    if (config.time_12h && hour < 10) f.nibbles[0] = 0x0F;
     return f;
 }
 
