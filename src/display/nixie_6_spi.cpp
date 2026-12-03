@@ -601,12 +601,7 @@ Nixie6Frame Nixie6SpiDriver::buildTimeFrameFromTm(const tm& sourceTm) const {
     // Для режима времени по умолчанию оба разделителя включены.
     f.startFlags = statusFlagsWithSeparators(true, true);
 
-    uint8_t hour = static_cast<uint8_t>((sourceTm.tm_hour < 0) ? 0 : sourceTm.tm_hour % 24);
-    if (config.time_12h) {
-        hour = static_cast<uint8_t>(hour % 12);   // 12-часовой формат: 00 -> 12, 13 -> 01
-        if (hour == 0) hour = 12;
-        if (sourceTm.tm_hour >= 12) f.startFlags = static_cast<uint8_t>(f.startFlags | STATUS_BIT_PM);   // после полудня
-    }
+    const uint8_t hour = applyHourFormat(f, static_cast<uint8_t>((sourceTm.tm_hour < 0) ? 0 : sourceTm.tm_hour % 24));
     const uint8_t minute = static_cast<uint8_t>((sourceTm.tm_min < 0) ? 0 : sourceTm.tm_min % 60);
     const uint8_t second = static_cast<uint8_t>((sourceTm.tm_sec < 0) ? 0 : sourceTm.tm_sec % 60);
 
@@ -618,10 +613,24 @@ Nixie6Frame Nixie6SpiDriver::buildTimeFrameFromTm(const tm& sourceTm) const {
     f.nibbles[3] = ones(minute);
     f.nibbles[4] = tens(second);
     f.nibbles[5] = ones(second);
-    // 12-часовой режим: ведущий ноль часов гасим (1:05:00, а не 01:05:00) — некрасиво и
-    // первая лампа иначе горела бы всегда (ноль 10 часов из 12).
-    if (config.time_12h && hour < 10) f.nibbles[0] = 0x0F;
+    blankHourLeadingZero(f, hour);
     return f;
+}
+
+// Время хранится и считается в 24-часовом формате; 12-часовой — только способ показа на лампах.
+// Одно правило для экрана времени и экранов будильников.
+uint8_t Nixie6SpiDriver::applyHourFormat(Nixie6Frame& f, uint8_t hour24) {
+    if (!config.time_12h) return hour24;
+    uint8_t hour = static_cast<uint8_t>(hour24 % 12);   // 00 -> 12, 13 -> 01
+    if (hour == 0) hour = 12;
+    if (hour24 >= 12) f.startFlags = static_cast<uint8_t>(f.startFlags | STATUS_BIT_PM);   // после полудня
+    return hour;
+}
+
+// 12-часовой режим: ведущий ноль часов гасим (1:05, а не 01:05) — некрасиво, и первая лампа
+// иначе горела бы почти всегда (ноль 10 часов из 12).
+void Nixie6SpiDriver::blankHourLeadingZero(Nixie6Frame& f, uint8_t hour) {
+    if (config.time_12h && hour < 10) f.nibbles[0] = 0x0F;
 }
 
 Nixie6Frame Nixie6SpiDriver::buildUniformFrame(uint8_t digit) const {
@@ -655,11 +664,13 @@ Nixie6Frame Nixie6SpiDriver::buildAlarmFrame(uint8_t hour, uint8_t minute) const
     Nixie6Frame f;
     // Для режима будильника гасим разделитель MM:SS (b0=0), оставляем HH:MM (b1=1).
     f.startFlags = statusFlagsWithSeparators(true, false);
+    hour = applyHourFormat(f, static_cast<uint8_t>(hour % 24));
 
     f.nibbles[0] = tens(hour);
     f.nibbles[1] = ones(hour);
     f.nibbles[2] = tens(minute);
     f.nibbles[3] = ones(minute);
+    blankHourLeadingZero(f, hour);
 
     if (DEBUG_KEEP_SECONDS_IN_ALARM_VIEW) {
         // Диагностика: не гасим секунды, а выводим текущие.

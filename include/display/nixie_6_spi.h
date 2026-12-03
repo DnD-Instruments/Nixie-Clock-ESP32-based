@@ -148,6 +148,8 @@ private:
     uint16_t pwmExtUs_ = 0;    // продлить горящий кадр на столько мкс перед гашением
     uint32_t lastOut_ = 0xFFFFFFFFu;
     void outputLit(const Nixie6Frame& lit);
+    static uint8_t applyHourFormat(Nixie6Frame& f, uint8_t hour24);
+    static void blankHourLeadingZero(Nixie6Frame& f, uint8_t hour);
     void outputPwm(const Nixie6Frame& lit, bool on);
     bool pwmStep();
 };

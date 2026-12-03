@@ -1,6 +1,6 @@
-# Контракт обмена — версия 1.8
+# Контракт обмена — версия 1.9
 
-Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.8`, регистр `0x0108`).
+Версия контракта — `CONTRACT_VERSION` из `device_card.json` (сейчас `1.9`, регистр `0x0109`).
 Правила версий и совместимости — стандарт `{ standarts }`, VERSIONING §9, §9.1 (C1–C6).
 
 ## Транспорт
@@ -40,7 +40,7 @@ VER contract=1.0 fw=1.0.0-a build=1.0.0-alpha+20261130.g1a2b3c4 product=801 hw=0
 
 | Версия | Изменение |
 | --- | --- |
-| следующая (не выпущена, прошивка объявляет 1.8) | Добавлено (совместимо): `svc lamps reset`, `rtc cal`; в `/api/state` поля `device.lampHours`, `lampDate`, `aging`, `agingPpm`, `agingEval`, `agingBase`, `dsBad`, `time.approx`; команды `rgb …`, `svc rgb 0\|1`; поля `device.ledMod`, `display.ledOn`, `ledBr`, `ledNow`, `ledAuto`, `ledColor`, `ledCount`, `alarmLit` |
+| 1.9 | Добавлено (совместимо): `svc lamps reset`, `rtc cal`; в `/api/state` поля `device.lampHours`, `lampDate`, `aging`, `agingPpm`, `agingEval`, `agingBase`, `dsBad`, `time.approx`; команды `rgb …`, `svc rgb 0\|1`; поля `device.ledMod`, `display.ledOn`, `ledBr`, `ledNow`, `ledAuto`, `ledColor`, `ledCount`, `alarmLit`; команды `alr 1\|2 on\|off`, `sd bench`, `sd mmc <кГц>`, `disp bits <hex>`; поле `alarms[].ramp`. Изменено: `a2d` с пустым списком дней отклоняется |
 | 1.8 | Добавлено (совместимо): `net pass <новый>|clear` (только кабель), HTTP `/api/password {old,new}`, команда `light`; в `/api/state` поля `device.needPass`, `device.lightOk`, `device.lux`, `display.bright`. Изменено: пороги `mbe`/`sbe` и `display.brMin/brMax` — в люксах |
 | 1.7 | Добавлено (совместимо): `svc id pinset <PIN> [плата]`; `greet a N` (мелодия будильника как приветствие); в `/api/state` поле `device.productName`. Убрано из веба: выбор управления (`svc ui` — задаёт профиль платы) |
 | 1.6 | Добавлено (совместимо): `svc id set <изделие> <плата> <механика> [PIN]` и `svc id pin <PIN>` — однократно, пока не записано; в `/api/state` поле `device.provisioned`. Изменено: `svc counters reset` — только по кабелю; `bell play` играет бой наступающего часа |
