@@ -24,3 +24,4 @@
 | 2026-12-02 | 1.9.0-beta | 1.8 | 801_0.1 | Access password (first-run setup, change in web/cable), VEML7700 light sensor with auto-range, auto-brightness by frame PWM, config migration keeps settings; contract 1.8 |
 | 2026-12-03 | 1.10.0-beta | 1.9 | 801_0.1 | LED strip, PWM 2 kHz without flicker/steps, min brightness 25%, alarm volume ramp, button LED and PM indicator, 12h without leading zero (time and alarms), SDMMC 20 MHz; contract 1.9 |
 | 2026-12-03 | 1.10.1-beta | 1.9 | 801_0.1 | LED strip moved to GPIO15, lamps start/wake at sensor brightness without ramp-up |
+| 2026-12-04 | 1.10.2-beta | 1.9 | 801_0.1 | Web home: backlight glow behind tubes, tap clock for backlight sliders, logo, 12h without leading zero |
