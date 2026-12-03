@@ -10,4 +10,5 @@
 // Нет датчика или автояркость выключена — 100%.
 
 void brightnessService();               // из loop()
+void brightnessSnap();                  // сразу выставить яркость по освещённости, без плавного хода (старт)
 uint16_t brightnessCurrentPermille();   // текущая яркость ламп, ‰

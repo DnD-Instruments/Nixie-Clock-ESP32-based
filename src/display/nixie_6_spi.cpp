@@ -114,6 +114,10 @@ uint16_t nixie6GetBrightnessPermille() {
 bool Nixie6SpiDriver::pwmStep() {
     pwmExtUs_ = 0;
     const uint16_t b = g_brightnessPermille;
+    if (b == 0) {   // 0 — погашено (старт: ждём первое измерение света)
+        pwmLit_ = false;
+        return false;
+    }
     if (b >= 1000) {
         pwmLit_ = true;
         return true;
@@ -133,7 +137,8 @@ bool Nixie6SpiDriver::pwmStep() {
 
 // Вывод кадра без шага ШИМ (смена кадра между тактами): горит, если горит текущий вывод.
 void Nixie6SpiDriver::outputLit(const Nixie6Frame& lit) {
-    outputPwm(lit, g_brightnessPermille >= 1000 || pwmLit_);
+    const uint16_t b = g_brightnessPermille;
+    outputPwm(lit, b > 0 && (b >= 1000 || pwmLit_));
 }
 
 void Nixie6SpiDriver::outputPwm(const Nixie6Frame& lit, bool on) {

@@ -477,10 +477,13 @@ void setup() {
     nixie6SetTransitionDurationMs(config.soft_transition_ms);
     netInit();   // WiFi постоянно: подключение в фоне или точка доступа
     webInit();   // веб-интерфейс: http://nixie-xxxx.local/
+    nixie6SetBrightnessPermille(0);   // лампы тёмные, пока не измерен свет (brightnessSnap ниже)
     displayManager.begin();
     initNTPClient();
     checkTimeSource(); 
     lightSensorInit();   // VEML7700 на той же шине I2C; нет — работаем без него
+    lightSensorReadNow();
+    brightnessSnap();    // лампы сразу на яркости по освещённости (нет датчика — 100%)
     rtcCalInit();        // подстройка хода DS3231 по NTP (Aging)
     printDS3231Temperature();
     printESP32Temperature();

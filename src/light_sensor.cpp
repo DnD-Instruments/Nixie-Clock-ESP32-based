@@ -116,6 +116,17 @@ void lightSensorService() {
     g_haveValue = true;
 }
 
+// Первое измерение сразу при старте: лампы включаются уже на яркости по освещённости.
+// Интегрирование 100 мс; если пришлось сменить диапазон — ещё одно.
+bool lightSensorReadNow() {
+    for (uint8_t i = 0; i < 2 && g_present && !g_haveValue; ++i) {
+        delay(120);
+        g_lastReadMs = millis() - kReadPeriodMs;
+        lightSensorService();
+    }
+    return g_haveValue;
+}
+
 bool lightSensorPresent() { return g_present; }
 
 bool lightSensorLux(float& lux) {
