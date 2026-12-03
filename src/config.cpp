@@ -390,6 +390,12 @@ void initConfiguration() {
     config.sound_cfg_rev = 3;
     saveConfig();
   }
+  if (config.alarm_ramp_rev != 1) {   // нарастание громкости будильников появилось после 1.9.0
+    config.alarm_ramp_rev = 1;
+    config.alarm_ramp_mask = 0x03;   // по умолчанию у обоих включено
+    saveConfig();
+  }
+  config.alarm_ramp_mask &= 0x03;
   if (config.led_cfg_rev != 1) {   // поля подсветки появились после 1.9.0
     ledStripDefaults();
     saveConfig();
