@@ -28,6 +28,7 @@ bool alarmWantsLamps() { return alarmIsActive() || g_glance; }
 void alarmStopRinging() {
     if (!alarmIsActive()) return;
     g_ringing = g_tail = false;
+    audioAlarmRamp(false);
     g_glance = true;
     g_glanceFromMs = millis();
     audioStopPlayback();
@@ -37,7 +38,7 @@ void alarmStopRinging() {
 void alarmService() {
     const uint32_t now = millis();
     if (g_glance && now - g_glanceFromMs >= kGlanceMs) g_glance = false;
-    if (g_tail && !audioIsPlaying() && now - g_ringLastPlayMs > 1500) g_tail = false;
+    if (g_tail && !audioIsPlaying() && now - g_ringLastPlayMs > 1500) { g_tail = false; audioAlarmRamp(false); }
     if (!g_ringing) return;
     if (now - g_ringStartMs >= kRingMinMs) {
         g_ringing = false;
@@ -249,6 +250,7 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
                 g_ringStartMs = g_ringLastPlayMs = millis();
                 g_ringMelody = melody;
                 g_ringAlarm = num;
+                audioAlarmRamp(config.alarm_ramp_mask & (num == 1 ? 0x01 : 0x02));
                 (void)audioPlayAlarmMelody(melody, num);
             }
         }

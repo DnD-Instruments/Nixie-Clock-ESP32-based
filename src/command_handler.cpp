@@ -123,6 +123,21 @@ void handleCommand(String command) {
         return;
     }
     // Громкость будильника N: alv 1 70 (меняет звук и во время прослушивания)
+    // Нарастание громкости будильника за 10 с: alr 1|2 on|off
+    if (lowerCommand.startsWith("alr ")) {
+        const int n = lowerCommand.substring(4, 5).toInt();
+        const String v = lowerCommand.substring(6);
+        if ((n != 1 && n != 2) || (v != "on" && v != "off")) {
+            Console.println("ERR alr: alr 1|2 on|off");
+            return;
+        }
+        const uint8_t bit = (n == 1) ? 0x01 : 0x02;
+        if (v == "on") config.alarm_ramp_mask |= bit;
+        else config.alarm_ramp_mask &= static_cast<uint8_t>(~bit);
+        saveConfig();
+        Console.printf("Будильник %d: нарастание громкости %s\n", n, v == "on" ? "включено" : "выключено");
+        return;
+    }
     if (lowerCommand.startsWith("alv ")) {
         const int sp = lowerCommand.indexOf(' ', 4);
         const int n = lowerCommand.substring(4, sp < 0 ? lowerCommand.length() : sp).toInt();

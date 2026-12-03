@@ -48,6 +48,8 @@ bool audioPlayGreeting();   // прослушать выбранное прив�
 bool audioPlayChimeHourlyBell();
 bool audioPlayChimeQuarter();
 void audioStopPlayback();
+// Нарастание громкости будильника: с этого момента за 10 с от 0 до уставки (только звуки будильников)
+void audioAlarmRamp(bool on);
 bool audioIsPlaying();
 AudioTestSource audioGetLastTestSource();
 const char* audioTestSourceName(AudioTestSource source);

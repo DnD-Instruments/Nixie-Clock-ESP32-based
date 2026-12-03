@@ -225,6 +225,7 @@ void handleState() {
         o["h"] = a->hour; o["m"] = a->minute; o["on"] = a->enabled;
         o["melody"] = a->melody; o["days"] = a->days_mask; o["once"] = a->once;
         o["vol"] = (a == &config.alarm1) ? config.alarm_volume : config.alarm2_volume;
+        o["ramp"] = (config.alarm_ramp_mask & ((a == &config.alarm1) ? 0x01 : 0x02)) != 0;
     }
 
     JsonObject snd = doc["sound"].to<JsonObject>();

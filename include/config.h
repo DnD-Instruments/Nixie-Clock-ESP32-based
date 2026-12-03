@@ -189,6 +189,9 @@ struct Config {
     uint8_t led_brightness;         // уставка 0..100 % при лампах на 100 %
     uint8_t led_reserved;           // не используется: светодиодов столько же, сколько ламп (clock_digits)
     uint8_t led_color[3];           // RGB
+    // Плавное нарастание громкости будильника. alarm_ramp_rev == 1 — поле заполнено
+    uint8_t alarm_ramp_rev;
+    uint8_t alarm_ramp_mask;        // бит 0 — будильник 1, бит 1 — будильник 2: громкость 0 -> уставка за 10 с
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };
