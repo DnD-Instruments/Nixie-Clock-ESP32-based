@@ -814,8 +814,11 @@ function render() {
 function renderDays(mask) {
   const box = $('a2days'); if (box.children.length === 0) {
     ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].forEach((n, i) => { const l = document.createElement('label'); l.textContent = n;
-      l.onclick = () => { l.classList.toggle('on'); const sel = [...box.children].map((c, k) => c.classList.contains('on') ? k + 1 : 0).filter(Boolean);
-        cmd('alarms', 'a2d ' + (sel.length ? sel.join(',') : '1,2,3,4,5,6,7')); };
+      l.onclick = () => {
+        // хотя бы один день: иначе будильник «включён», но никогда не звонит
+        if (l.classList.contains('on') && box.querySelectorAll('.on').length === 1) { toast('Нужен хотя бы один день. Не нужен будильник — выключите его', true); return; }
+        l.classList.toggle('on'); const sel = [...box.children].map((c, k) => c.classList.contains('on') ? k + 1 : 0).filter(Boolean);
+        cmd('alarms', 'a2d ' + sel.join(',')); };
       box.appendChild(l); }); }
   [...box.children].forEach((l, i) => l.classList.toggle('on', !!(mask & (1 << i))));
 }

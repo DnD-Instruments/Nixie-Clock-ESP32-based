@@ -768,7 +768,8 @@ void processSecondTick() {
     if (alarmIsActive()) {
         nixie6SetButtonLed(tickUtc % 2 == 0);
     } else {
-        nixie6SetButtonLed(platformGetCapabilities().alarm_enabled && (config.alarm1.enabled || config.alarm2.enabled));
+        nixie6SetButtonLed(platformGetCapabilities().alarm_enabled &&
+                          (config.alarm1.enabled || (config.alarm2.enabled && (config.alarm2.days_mask & 0x7F))));
     }
     lampCounterOnSecond(isDisplayOutputEnabled(), isAntiPoisonActive() ? 1000 : nixie6GetBrightnessPermille());
 
