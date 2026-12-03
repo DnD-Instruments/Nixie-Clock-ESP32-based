@@ -104,15 +104,19 @@ uint16_t nixie6GetBrightnessPermille() {
 // Вывод кадра с учётом яркости: доля «горящих» выводов = яркость, остальное — пустой кадр.
 // Переход цифр (доля нового кадра) живёт внутри горящей доли: максимум свечения = текущая яркость.
 // Шаг ШИМ яркости: true — этот вывод «горящий», false — пустой.
+// Период — 16 выводов (8 мс при 2 кГц), горящих в нём k = яркость × 16, разложенных равномерно.
+// Рисунок повторяется каждые 8 мс (125 Гц) при любой яркости. Раньше был накопитель доли
+// (сигма-дельта): при яркости чуть выше «круглой» (например, 26% вместо 25%) он раз в десятки мс
+// добавлял лишний импульс — биения 5–20 Гц, во время плавного изменения яркости цифры подмаргивали.
 bool Nixie6SpiDriver::pwmStep() {
     const uint16_t b = g_brightnessPermille;
     if (b >= 1000) return true;
-    pwmAcc_ = static_cast<uint16_t>(pwmAcc_ + b);
-    if (pwmAcc_ >= 1000) {
-        pwmAcc_ = static_cast<uint16_t>(pwmAcc_ - 1000);
-        return true;
-    }
-    return false;
+    constexpr uint8_t kSlots = 16;
+    uint8_t k = static_cast<uint8_t>((b * kSlots + 500) / 1000);
+    if (k < 1) k = 1;
+    const uint8_t s = static_cast<uint8_t>(pwmAcc_ % kSlots);
+    pwmAcc_ = static_cast<uint16_t>((s + 1) % kSlots);
+    return ((s + 1) * k) / kSlots != (s * k) / kSlots;
 }
 
 void Nixie6SpiDriver::outputLit(const Nixie6Frame& lit) {
