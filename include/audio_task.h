@@ -38,6 +38,7 @@ bool audioPlaySfx(AudioSfxId id);
 AudioStartStatus audioPlayFromFlashTest();
 AudioStartStatus audioPlayFromSdTest();
 void audioPrintSdInfo();
+bool audioSdSetMmcKhz(uint32_t khz);   // переподключить карту на другой частоте SDMMC (до перезагрузки)
 fs::FS& audioSdFs();         // карта: SDMMC или запасной SPI
 uint64_t audioSdTotalBytes();
 uint64_t audioSdUsedBytes();

@@ -764,8 +764,12 @@ void processSecondTick() {
 
     runtimeCounterOnSecondTick();
     // наработка ламп, приведённая к 100%: горят — прибавляем текущую яркость (антиотравление — полная)
-    // подсветка кнопки: включён хотя бы один будильник
-    nixie6SetButtonLed(platformGetCapabilities().alarm_enabled && (config.alarm1.enabled || config.alarm2.enabled));
+    // подсветка кнопки: горит, пока включён хотя бы один будильник; мигает раз в секунду, пока он звенит
+    if (alarmIsActive()) {
+        nixie6SetButtonLed(tickUtc % 2 == 0);
+    } else {
+        nixie6SetButtonLed(platformGetCapabilities().alarm_enabled && (config.alarm1.enabled || config.alarm2.enabled));
+    }
     lampCounterOnSecond(isDisplayOutputEnabled(), isAntiPoisonActive() ? 1000 : nixie6GetBrightnessPermille());
 
     time_t currentTime = tickUtc;
