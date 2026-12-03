@@ -9,30 +9,28 @@ constexpr uint16_t DATA_SETUP_US = 1;
 constexpr uint16_t SCK_HIGH_US = 1;
 constexpr uint16_t LATCH_PULSE_US = 1;
 
-// Назначение битов служебного байта (MSB -> LSB):
-// b7: Reserve
-// b6: AM/PM indicator (12-hour mode)
-// b5: Load 1 enable
-// b4: Load 2 enable
-// b3: Alarm 1 indicator
-// b2: Alarm 2 indicator
-// b1: Separator between HH and MM
-// b0: Separator between MM and SS
-constexpr uint8_t STATUS_BIT_RESERVED = 0x80;
-constexpr uint8_t STATUS_BIT_AM_PM = 0x40;
-constexpr uint8_t STATUS_BIT_LOAD1 = 0x20;
-constexpr uint8_t STATUS_BIT_LOAD2 = 0x10;
-constexpr uint8_t STATUS_BIT_ALARM1 = 0x08;
-constexpr uint8_t STATUS_BIT_ALARM2 = 0x04;
+// Биты служебного байта и выходы регистра на макете 801 / 0.1 (проверено 2026-12-03 замером).
+// В режиме REVERSE_INVERT нибблы выходят зеркально, поэтому нога 595 не совпадает с номером бита:
+//   бит:   0x10 0x20 0x40 0x80 0x01 0x02 0x04 0x08
+//   выход: QH   QG   QF   QE   QD   QC   QB   QA
+//   нога:  7    6    5    4    3    2    1    15
+// 0x04 (нога 1) — светодиод AM; 0x02 (нога 2) — разделитель ЧЧ:ММ; 0x01 (нога 3) — разделитель ММ:СС;
+// 0x80 (нога 4) — подсветка кнопки (будильник включён). 0x08, 0x10, 0x20, 0x40 — свободны.
+constexpr uint8_t STATUS_BIT_BUTTON_LED = 0x80;
+constexpr uint8_t STATUS_BIT_FREE_40 = 0x40;
+constexpr uint8_t STATUS_BIT_FREE_20 = 0x20;
+constexpr uint8_t STATUS_BIT_FREE_10 = 0x10;
+constexpr uint8_t STATUS_BIT_FREE_08 = 0x08;
+constexpr uint8_t STATUS_BIT_AM = 0x04;
 constexpr uint8_t STATUS_BIT_SEP_HM = 0x02;
 constexpr uint8_t STATUS_BIT_SEP_MS = 0x01;
 constexpr uint8_t STATUS_ALL_DEFINED_BITS =
-    static_cast<uint8_t>(STATUS_BIT_RESERVED |
-                         STATUS_BIT_AM_PM |
-                         STATUS_BIT_LOAD1 |
-                         STATUS_BIT_LOAD2 |
-                         STATUS_BIT_ALARM1 |
-                         STATUS_BIT_ALARM2 |
+    static_cast<uint8_t>(STATUS_BIT_BUTTON_LED |
+                         STATUS_BIT_FREE_40 |
+                         STATUS_BIT_FREE_20 |
+                         STATUS_BIT_FREE_10 |
+                         STATUS_BIT_FREE_08 |
+                         STATUS_BIT_AM |
                          STATUS_BIT_SEP_HM |
                          STATUS_BIT_SEP_MS);
 
@@ -127,6 +125,12 @@ void Nixie6SpiDriver::outputLit(const Nixie6Frame& lit) {
 bool Nixie6SpiDriver::needsFastService() const {
     return transitionActive_ || g_brightnessPermille < 1000;
 }
+
+volatile uint8_t g_testFlags = 0;
+volatile bool g_buttonLed = false;
+void nixie6SetButtonLed(bool on) { g_buttonLed = on; }
+void nixie6SetTestFlags(uint8_t mask) { g_testFlags = mask; }
+uint8_t nixie6GetTestFlags() { return g_testFlags; }
 
 void nixie6SetSoftTransitionEnabled(bool enabled) {
     g_softTransitionEnabled = enabled;
@@ -568,6 +572,7 @@ Nixie6Frame Nixie6SpiDriver::buildTimeFrameFromTm(const tm& sourceTm) const {
     if (config.time_12h) {
         hour = static_cast<uint8_t>(hour % 12);   // 12-часовой формат: 00 -> 12, 13 -> 01
         if (hour == 0) hour = 12;
+        if (sourceTm.tm_hour < 12) f.startFlags = static_cast<uint8_t>(f.startFlags | STATUS_BIT_AM);   // до полудня
     }
     const uint8_t minute = static_cast<uint8_t>((sourceTm.tm_min < 0) ? 0 : sourceTm.tm_min % 60);
     const uint8_t second = static_cast<uint8_t>((sourceTm.tm_sec < 0) ? 0 : sourceTm.tm_sec % 60);
@@ -793,7 +798,8 @@ uint8_t Nixie6SpiDriver::statusFlagsWithSeparators(bool showHmSeparator,
         flags = static_cast<uint8_t>(flags & ~STATUS_BIT_SEP_MS);
     }
 
-    return flags;
+    if (g_buttonLed) flags = static_cast<uint8_t>(flags | STATUS_BIT_BUTTON_LED);
+    return static_cast<uint8_t>(flags | g_testFlags);
 }
 
 void Nixie6SpiDriver::shiftOut32(uint32_t value) {

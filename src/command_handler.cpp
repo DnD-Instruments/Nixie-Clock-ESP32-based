@@ -249,6 +249,21 @@ void handleCommand(String command) {
         if (!displayWakeByUser("команда")) Console.println("[DISP] Лампы и так включены");
         return;
     }
+    // Проверка выходов служебного байта: disp bits 40 — добавить бит 0x40 к кадрам; disp bits 0 — снять
+    if (lowerCommand.startsWith("disp bits")) {
+        String arg = lowerCommand.substring(9);
+        arg.trim();
+        if (arg.startsWith("0x")) arg = arg.substring(2);
+        bool ok = arg.length() >= 1 && arg.length() <= 2;
+        for (size_t i = 0; ok && i < arg.length(); ++i) ok = isHexadecimalDigit(arg[i]);
+        if (!ok) {
+            Console.printf("[DISP] Проверочные биты: 0x%02X. Задать: disp bits <00..FF>\n", nixie6GetTestFlags());
+            return;
+        }
+        nixie6SetTestFlags(static_cast<uint8_t>(strtoul(arg.c_str(), nullptr, 16)));
+        Console.printf("[DISP] Проверочные биты служебного байта: 0x%02X (не сохраняется)\n", nixie6GetTestFlags());
+        return;
+    }
     if (lowerCommand.equals("disp sched")) {
         displayReturnToSchedule();
         return;
