@@ -28,7 +28,11 @@ uint32_t g_sentAt = 0;
 uint32_t g_saveAt = 0;
 
 bool pinFree() {
-    return !platformGetCapabilities().encoder_enabled;   // LED_STRIP_PIN == ENC_BTN
+#if LED_STRIP_PIN == ENC_BTN
+    return !platformGetCapabilities().encoder_enabled;   // нога общая с кнопкой энкодера
+#else
+    return true;
+#endif
 }
 
 bool ensureDriver() {

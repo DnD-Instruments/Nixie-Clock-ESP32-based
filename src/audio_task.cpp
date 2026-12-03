@@ -2,6 +2,7 @@
 #include "audio_task.h"
 
 #include "config.h"
+#include "hardware.h"
 #include "ota_manager.h"
 #include "platform_profile.h"
 
@@ -112,7 +113,9 @@ static uint32_t g_sdMmcKhz = 20000;
 
 static bool mountSdMmc() {
     g_sdSpi.end();
+#if LED_STRIP_PIN != SD_SPI_CS_PIN
     pinMode(SD_SPI_CS_PIN, INPUT_PULLUP);
+#endif
     pinMode(SD_SPI_MOSI_PIN, INPUT_PULLUP);
     pinMode(SD_SPI_MISO_PIN, INPUT_PULLUP);
     if (!SD_MMC.setPins(SD_SPI_SCK_PIN, SD_SPI_MOSI_PIN, SD_SPI_MISO_PIN)) return false;
@@ -191,6 +194,10 @@ static bool ensureSdMounted(bool forceProbe = false) {
         return true;
     }
 
+#if LED_STRIP_PIN == SD_SPI_CS_PIN
+    // CS карты не подключён, нога отдана ленте подсветки: только SDMMC, запасного SPI нет
+    return false;
+#endif
     g_sdSpi.begin(SD_SPI_SCK_PIN, SD_SPI_MISO_PIN, SD_SPI_MOSI_PIN, SD_SPI_CS_PIN);
     // 44,1 кГц стерео — 176 КБ/с с карты: берём 8 МГц (20 МГц на проводах макета давали сбои записи), при сбое — 4 МГц
     if (!SD.begin(SD_SPI_CS_PIN, g_sdSpi, 8000000)) {

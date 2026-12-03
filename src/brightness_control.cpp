@@ -7,6 +7,7 @@
 #include "config.h"
 #include "light_sensor.h"
 #include "display/nixie_6_spi.h"
+#include "hardware.h"
 
 namespace {
 
@@ -22,6 +23,7 @@ float g_logLux = 0.0f;          // сглаженный ln(лк)
 float g_target = kMaxPermille;  // куда идём
 float g_current = kMaxPermille; // где сейчас (дробная — плавность без ступенек)
 uint32_t g_lastTickMs = 0;
+bool g_snap = false;            // следующий шаг — сразу в цель
 
 float targetFor(float logLux) {
     const float lo = logf(static_cast<float>(config.brightness_sensor_min > 0 ? config.brightness_sensor_min : 1));
@@ -63,11 +65,24 @@ void brightnessService() {
 
     if (alarmIsActive()) g_target = kMaxPermille;   // будильник: полная яркость при любой освещённости
 
+    // Лампы погашены (сон по расписанию) или старт — яркость сразу в цель: при включении лампы
+    // загораются на яркости по освещённости, без «разгорания».
+    if (g_snap || !isDisplayOutputEnabled()) {
+        g_current = g_target;
+        g_snap = false;
+    }
+
     const float step = kSlewPermillePerS * dt;
     if (g_current < g_target) g_current = (g_target - g_current > step) ? g_current + step : g_target;
     else if (g_current > g_target) g_current = (g_current - g_target > step) ? g_current - step : g_target;
 
     nixie6SetBrightnessPermille(static_cast<uint16_t>(g_current + 0.5f));
+}
+
+void brightnessSnap() {
+    g_snap = true;
+    g_lastTickMs = millis() - kTickMs;
+    brightnessService();
 }
 
 uint16_t brightnessCurrentPermille() {

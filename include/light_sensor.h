@@ -7,7 +7,8 @@
 // Все обращения к I2C — только из loop() (там же DS3231), веб берёт сохранённое значение.
 
 void lightSensorInit();              // поиск при старте (после Wire.begin)
-void lightSensorService();           // из loop(): чтение раз в секунду, повторный поиск раз в минуту
+void lightSensorService();
+bool lightSensorReadNow();           // при старте: дождаться первого измерения (до ~0,3 с)           // из loop(): чтение раз в секунду, повторный поиск раз в минуту
 bool lightSensorPresent();           // датчик найден и отвечает
 bool lightSensorLux(float& lux);     // последнее измерение; false — нет датчика или данных
 void lightSensorPrintInfo();         // команда light
