@@ -7,7 +7,7 @@
     "description": "Clock firmware for ESP32-S3 (home: 801 SIX IN-12; shared by clocks family)"
   },
   "firmware": {
-    "version": "1.10.2",
+    "version": "1.10.3",
     "maturity": "beta"
   },
   "contract_version": "1.9",

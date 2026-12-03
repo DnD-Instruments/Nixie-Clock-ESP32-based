@@ -25,3 +25,4 @@
 | 2026-12-03 | 1.10.0-beta | 1.9 | 801_0.1 | LED strip, PWM 2 kHz without flicker/steps, min brightness 25%, alarm volume ramp, button LED and PM indicator, 12h without leading zero (time and alarms), SDMMC 20 MHz; contract 1.9 |
 | 2026-12-03 | 1.10.1-beta | 1.9 | 801_0.1 | LED strip moved to GPIO15, lamps start/wake at sensor brightness without ramp-up |
 | 2026-12-04 | 1.10.2-beta | 1.9 | 801_0.1 | Web home: backlight glow behind tubes, tap clock for backlight sliders, logo, 12h without leading zero |
+| 2026-12-04 | 1.10.3-beta | 1.9 | 801_0.1 | Backlight preview lights lamps for 5 s while asleep, goodnight: anti-poison then fade then off, logo glow like tubes |
