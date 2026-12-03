@@ -95,7 +95,8 @@
 
   .tubes { display: flex; justify-content: center; align-items: center; gap: .07em;
            font-size: clamp(40px, 13.2vw, 92px); }
-  .nixie { box-shadow: inset 0 0 .08em #000, 0 0 0 1px #2a1c15; border-radius: .09em; }
+  .nixie { box-shadow: inset 0 0 .08em #000, 0 0 0 1px #2a1c15, 0 0 .22em color-mix(in srgb, var(--led, #000) calc(var(--ledA, 0) * 55%), transparent);
+           border-radius: .09em; transition: box-shadow .4s; }   /* ореол подсветки вокруг колбы */
   .nixie .digit { transition-duration: var(--fx, 140ms); }
   .nixie .mesh {
     background-image:
@@ -132,8 +133,16 @@
   .acthead { padding-top: 9px; color: var(--muted); }
   .off .acthead { opacity: .35; }
   .act.off, .act .off { opacity: .35; pointer-events: none; }
-  #ledColBox.off, #homeLed.off { opacity: .35; }
-  #homeLed.na { display: none; }   /* без ленты полоски на главном нет */
+  #ledColBox.off, #homePanel .off { opacity: .35; }
+  /* Подсветка за лампой: светодиод в центре колбы с ореолом, цвет и яркость — как у ленты сейчас */
+  .nixie .led { background: radial-gradient(ellipse 58% 44% at 50% 52%, var(--led, #000) 0, color-mix(in srgb, var(--led, #000) 35%, transparent) 45%, transparent 100%);
+                opacity: var(--ledA, 0); transition: opacity .4s, background .4s; }
+  .nixie .led::after { content: ""; position: absolute; left: 50%; top: 52%; width: .07em; height: .07em; border-radius: 50%;
+                       transform: translate(-50%, -50%); background: color-mix(in srgb, var(--led, #000) 60%, #fff); filter: blur(.02em); }
+  .clock[data-led] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #homePanel { max-height: 0; overflow: hidden; transition: max-height .35s ease, opacity .35s; opacity: 0; text-align: left; padding: 0 8px; }
+  #homePanel.open { max-height: 220px; opacity: 1; }
+  #homePanel .row:first-child { margin-top: 14px; }
   .toggle { position: relative; width: 48px; height: 28px; flex: none; }
   .toggle input { display: none; }
   .toggle b { position: absolute; inset: 0; border-radius: 28px; background: #3a302a; transition: .2s; }
@@ -235,9 +244,16 @@
 
   <!-- ГЛАВНАЯ -->
   <section id="home" class="on">
-    <div class="card clock">
+    <div class="card clock" id="clockCard" onclick="if(this.dataset.led!==undefined)homePanel.classList.toggle('open')">
       <div class="tubes" id="tubes"></div>
       <div class="date"><span id="ampm"></span><span id="date">…</span></div>
+      <!-- нажатие на часы открывает подсветку (только если лента установлена) -->
+      <div id="homePanel" onclick="event.stopPropagation()">
+        <div class="row"><span>Подсветка</span><b id="vHomeBr">—</b></div>
+        <input type="range" id="homeBr" min="0" max="100" aria-label="Яркость подсветки" oninput="sLed.value=this.value;ledBrInput(this.value)">
+        <div id="homeCol"><div class="row"><span>Цвет подсветки</span></div>
+        <input type="range" class="hue" id="homeHue" min="0" max="285" aria-label="Цвет подсветки" oninput="ledHue.value=this.value;ledColInput(this.value)"></div>
+      </div>
     </div>
     <div class="card">
       <div class="row"><span>Время UTC</span><b id="utc">…</b></div>
@@ -247,8 +263,6 @@
       <div class="row"><span>Будильник 1</span><b id="nextA1">…</b></div>
       <div class="row"><span>Будильник 2</span><b id="nextA2">…</b></div>
       <div class="row"><span>12-часовой формат (AM/PM)</span><label class="toggle"><input type="checkbox" id="h12" onchange="cmd('','tf '+(this.checked?12:24))"><b></b></label></div>
-      <div data-need="led" id="homeLed" style="padding:12px 0 4px"><input type="range" class="hue" id="homeHue" min="0" max="285" aria-label="Цвет подсветки"
-        oninput="ledHue.value=this.value;ledUi();liveCmd('','rgb color '+hueHex(this.value))"></div>
     </div>
     <div class="btns">
       <button onclick="cmd('','sync')">Синхронизировать</button>
@@ -392,9 +406,9 @@
       </div>
       <div data-need="led">
         <div class="row"><span>Подсветка</span><b id="vLed">—</b></div>
-        <input type="range" id="sLed" min="0" max="100" aria-label="Яркость подсветки" oninput="vLed.textContent=ledBrText(this.value);ledUi();liveCmd('','rgb br '+this.value)">
+        <input type="range" id="sLed" min="0" max="100" aria-label="Яркость подсветки" oninput="homeBr.value=this.value;ledBrInput(this.value)">
         <div id="ledColBox"><div class="row"><span>Цвет подсветки</span></div>
-        <input type="range" class="hue" id="ledHue" min="0" max="285" aria-label="Цвет подсветки" oninput="homeHue.value=this.value;ledUi();liveCmd('','rgb color '+hueHex(this.value))"></div>
+        <input type="range" class="hue" id="ledHue" min="0" max="285" aria-label="Цвет подсветки" oninput="homeHue.value=this.value;ledColInput(this.value)"></div>
         <div class="hint" id="ledHint"></div>
       </div>
     </div>
@@ -555,6 +569,7 @@ const WD = ['Воскресенье','Понедельник','Вторник','
 let S = null, clockBase = null, scanned = [], pickIdx = -1;
 function makeTube() {
   const t = document.createElement('div'); t.className = 'nixie';
+  t.appendChild(Object.assign(document.createElement('div'), {className: 'led'}));
   for (let d = 0; d < 10; d++) {
     const g = document.createElement('div'); g.className = 'digit';
     g.innerHTML = ['halo-v', 'halo-o', 'bloom', 'core'].map(c => '<span class="' + c + '">' + d + '</span>').join('');
@@ -562,7 +577,7 @@ function makeTube() {
   }
   const mesh = document.createElement('div'); mesh.className = 'mesh'; t.appendChild(mesh);
   const digits = [...t.querySelectorAll('.digit')]; t.cur = -1;
-  t.show = ch => { const n = +ch; if (n === t.cur) return; digits.forEach((g, i) => g.classList.toggle('on', i === n)); t.cur = n; };
+  t.show = ch => { const n = ch === ' ' ? -1 : +ch; /* пробел — лампа погашена */ if (n === t.cur) return; digits.forEach((g, i) => g.classList.toggle('on', i === n)); t.cur = n; };
   return t;
 }
 const tubes = [], seps = [];
@@ -584,7 +599,7 @@ function renderClock() {
   if (!clockBase) return;
   const sec = clockBase.local + Math.floor((Date.now() - clockBase.at) / 1000);
   const h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60, s = sec % 60;
-  const str = pad(clockBase.h12 ? (h % 12 || 12) : h) + pad(m) + pad(s);
+  const str = (clockBase.h12 ? String(h % 12 || 12).padStart(2, ' ') : pad(h)) + pad(m) + pad(s);   // 12 ч: без ведущего нуля, как на лампах
   $('ampm').textContent = clockBase.h12 ? (h < 12 ? 'AM · ' : 'PM · ') : '';
   tubes.forEach((t, i) => t.show(str[i]));
   const half = (Date.now() - clockBase.at) % 1000 >= 500;
@@ -665,8 +680,23 @@ const hexHue = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i
   return !d ? 0 : Math.round(60 * (m === r ? ((g - b) / d + 6) % 6 : m === g ? (b - r) / d + 2 : (r - g) / d + 4)); };
 // Яркость 0 — подсветка выключена (отдельного переключателя нет); цвет при выключенной — бледный
 const ledBrText = v => +v ? v + '%' : 'выкл';
-const ledUi = () => { const off = +$('sLed').value === 0; $('ledColBox').classList.toggle('off', off); $('homeLed').classList.toggle('off', off);
-  const c = '#' + hueHex($('ledHue').value); $('ledHue').style.setProperty('--hue', c); $('homeHue').style.setProperty('--hue', c); };
+// Подсветка за лампами на главной: доля яркости ламп (0 — лампы погашены или ленты нет) и режим авто
+let ledLampK = 0, ledAutoOn = false;
+const ledUi = () => { const v = +$('sLed').value, off = v === 0;
+  $('ledColBox').classList.toggle('off', off); $('homeCol').classList.toggle('off', off);
+  $('vLed').textContent = $('vHomeBr').textContent = ledBrText(v);
+  const c = '#' + hueHex($('ledHue').value); $('ledHue').style.setProperty('--hue', c); $('homeHue').style.setProperty('--hue', c);
+  ledGlow(); };
+// яркость свечения в вебе ~ корню из фактической (иначе на 10–20% подсветку не видно)
+function ledGlow() {
+  const k = +$('sLed').value / 100 * ledLampK, a = k > 0 ? Math.min(1, .25 + .75 * Math.sqrt(k)) : 0;
+  const t = Date.now() / 1000;
+  tubes.forEach((tb, i) => { tb.style.setProperty('--ledA', a.toFixed(3));
+    tb.style.setProperty('--led', '#' + (ledAutoOn ? hueHex(Math.round(i * 60 + t * 6) % 360) : hueHex($('ledHue').value))); });
+}
+setInterval(() => { if (ledAutoOn) ledGlow(); }, 1000);
+const ledBrInput = v => { ledUi(); liveCmd('', 'rgb br ' + v); };
+const ledColInput = v => { ledAutoOn = false; ledUi(); liveCmd('', 'rgb color ' + hueHex(v)); };
 const setIf = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
 // «1.7.4-beta+20261201.g218cf7c9.dirty» -> «1.7.4-beta от 01.12.2026»: хеш и пометки — только в команде ver
 const buildTxt = b => { const m = /^([^+]+)\+(\d{4})(\d{2})(\d{2})/.exec(b || ''); return m ? m[1] + ' от ' + m[4] + '.' + m[3] + '.' + m[2] : (b || '—'); };
@@ -755,8 +785,11 @@ function render() {
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
   const ledV = d_.ledOn ? d_.ledBr : 0;
-  setIf('sLed', ledV); if (document.activeElement !== $('sLed')) $('vLed').textContent = ledBrText(ledV);
-  setIf('ledHue', hexHue(d_.ledColor)); setIf('homeHue', hexHue(d_.ledColor)); ledUi();
+  setIf('sLed', ledV);
+  setIf('homeBr', ledV); setIf('ledHue', hexHue(d_.ledColor)); setIf('homeHue', hexHue(d_.ledColor));
+  ledLampK = s.device.ledMod && d_.lit ? d_.bright / 100 : 0; ledAutoOn = !!d_.ledAuto;
+  if (s.device.ledMod) $('clockCard').dataset.led = ''; else { delete $('clockCard').dataset.led; $('homePanel').classList.remove('open'); }
+  ledUi();
   $('ledHint').textContent = !s.device.ledMod ? 'Модуль подсветки не включён в «Сервисе».' :
     'Яркость задаётся для ламп на 100% и следует за ними. Сейчас лампы ' + (d_.lit ? d_.bright : 0) + '%, лента ' + d_.ledNow + '%.';
   melFill($('greetSel'), s.sound.greet, 'greet');
