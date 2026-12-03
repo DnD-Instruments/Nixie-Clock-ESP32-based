@@ -156,6 +156,12 @@ uint16_t nixie6GetBrightnessPermille();
 
 // Глобальные runtime-настройки soft-transition для Nixie6.
 void nixie6SetSoftTransitionEnabled(bool enabled);
+// Проверка выходов служебного байта (разделители, светодиоды): биты маски добавляются к каждому кадру.
+// Не сохраняется; 0 — выключить. Команда disp bits <hex>.
+void nixie6SetTestFlags(uint8_t mask);
+// Подсветка кнопки (бит служебного байта): горит вместе с лампами, гаснет при гашении
+void nixie6SetButtonLed(bool on);
+uint8_t nixie6GetTestFlags();
 bool nixie6IsSoftTransitionEnabled();
 // 0 — без плавной смены (мгновенно); иначе длительность, мс (до NIXIE6_TRANSITION_MAX_MS).
 #define NIXIE6_TRANSITION_MAX_MS 600
