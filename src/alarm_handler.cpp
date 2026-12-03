@@ -148,7 +148,11 @@ bool setAlarmDaysMask(uint8_t alarmNum, uint8_t daysMask) {
         return false;
     }
 
-    config.alarm2.days_mask = daysMask;
+    if ((daysMask & 0x7F) == 0) {
+        Console.print("\nОшибка: нужен хотя бы один день");
+        return false;
+    }
+    config.alarm2.days_mask = daysMask & 0x7F;
     saveConfig();
     Console.printf("Будильник 2: маска дней обновлена (0x%02X)\n", daysMask);
     return true;
