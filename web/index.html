@@ -125,8 +125,8 @@
   .act > .set b { flex: 0 0 44px; text-align: right; }
   /* ползунок цвета: спектр от красного к фиолетовому, кружок — выбранный цвет */
   input.hue { -webkit-appearance: none; appearance: none; height: 22px; background: none; border: 0; padding: 0; margin: 0; }
-  .hue::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #f00, #ff0 21.1%, #0f0 42.1%, #0ff 63.2%, #00f 84.2%, #bf00ff); }
-  .hue::-moz-range-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #f00, #ff0 21.1%, #0f0 42.1%, #0ff 63.2%, #00f 84.2%, #bf00ff); }
+  .hue::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #a33a2e, #a39a2e 21.1%, #3e9a35 42.1%, #2e9696 63.2%, #3a45a3 84.2%, #8a3aa3); }
+  .hue::-moz-range-track { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #a33a2e, #a39a2e 21.1%, #3e9a35 42.1%, #2e9696 63.2%, #3a45a3 84.2%, #8a3aa3); }
   .hue::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; background: var(--hue, #f00); border: 3px solid #f6e6d6; box-shadow: 0 0 0 1px #0008; cursor: pointer; margin-top: -4px; }
   .hue::-moz-range-thumb { -webkit-appearance: none; appearance: none; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; background: var(--hue, #f00); border: 3px solid #f6e6d6; box-shadow: 0 0 0 1px #0008; cursor: pointer; }
   .acthead { padding-top: 9px; color: var(--muted); }
@@ -238,8 +238,6 @@
     <div class="card clock">
       <div class="tubes" id="tubes"></div>
       <div class="date"><span id="ampm"></span><span id="date">…</span></div>
-      <div data-need="led" id="homeLed" style="margin-top:12px"><input type="range" class="hue" id="homeHue" min="0" max="285" aria-label="Цвет подсветки"
-        oninput="ledHue.value=this.value;ledUi();liveCmd('','rgb color '+hueHex(this.value))"></div>
     </div>
     <div class="card">
       <div class="row"><span>Время UTC</span><b id="utc">…</b></div>
@@ -249,6 +247,8 @@
       <div class="row"><span>Будильник 1</span><b id="nextA1">…</b></div>
       <div class="row"><span>Будильник 2</span><b id="nextA2">…</b></div>
       <div class="row"><span>12-часовой формат (AM/PM)</span><label class="toggle"><input type="checkbox" id="h12" onchange="cmd('','tf '+(this.checked?12:24))"><b></b></label></div>
+      <div data-need="led" id="homeLed" style="padding:12px 0 4px"><input type="range" class="hue" id="homeHue" min="0" max="285" aria-label="Цвет подсветки"
+        oninput="ledHue.value=this.value;ledUi();liveCmd('','rgb color '+hueHex(this.value))"></div>
     </div>
     <div class="btns">
       <button onclick="cmd('','sync')">Синхронизировать</button>
