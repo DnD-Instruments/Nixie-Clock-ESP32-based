@@ -103,17 +103,27 @@ uint16_t nixie6GetBrightnessPermille() {
 
 // Вывод кадра с учётом яркости: доля «горящих» выводов = яркость, остальное — пустой кадр.
 // Переход цифр (доля нового кадра) живёт внутри горящей доли: максимум свечения = текущая яркость.
-void Nixie6SpiDriver::outputLit(const Nixie6Frame& lit) {
+// Шаг ШИМ яркости: true — этот вывод «горящий», false — пустой.
+bool Nixie6SpiDriver::pwmStep() {
     const uint16_t b = g_brightnessPermille;
+    if (b >= 1000) return true;
+    pwmAcc_ = static_cast<uint16_t>(pwmAcc_ + b);
+    if (pwmAcc_ >= 1000) {
+        pwmAcc_ = static_cast<uint16_t>(pwmAcc_ - 1000);
+        return true;
+    }
+    return false;
+}
+
+void Nixie6SpiDriver::outputLit(const Nixie6Frame& lit) {
+    outputPwm(lit, pwmStep());
+}
+
+void Nixie6SpiDriver::outputPwm(const Nixie6Frame& lit, bool on) {
     Nixie6Frame out = lit;
-    if (b < 1000) {
-        pwmAcc_ = static_cast<uint16_t>(pwmAcc_ + b);
-        if (pwmAcc_ >= 1000) {
-            pwmAcc_ = static_cast<uint16_t>(pwmAcc_ - 1000);
-        } else {
-            out.startFlags = 0;
-            for (uint8_t i = 0; i < 6; ++i) out.nibbles[i] = 0x0F;   // 0x0F — цифра погашена
-        }
+    if (!on) {
+        out.startFlags = 0;
+        for (uint8_t i = 0; i < 6; ++i) out.nibbles[i] = 0x0F;   // 0x0F — цифра погашена
     }
     const uint32_t packed = out.pack();
     if (packed != lastOut_) {   // одинаковый кадр не перешлём — экономим шину
@@ -530,7 +540,12 @@ void Nixie6SpiDriver::serviceTransition(uint32_t nowMs) {
         outputLit(transitionTo_);
         return;
     }
-    outputLit(frameForOutputNow(nowMs));
+    // Сначала ШИМ решает, горит ли этот вывод, и только для горящего выбираем кадр перехода.
+    // Раньше доля перехода накапливалась и на пустых выводах: при 25–30% яркости горящими
+    // оказывались выводы с одной и той же «фазой» перехода, доля старой/новой цифры прыгала —
+    // меняющийся разряд (секунды) заметно дрожал.
+    const bool on = pwmStep();
+    outputPwm(on ? frameForOutputNow(nowMs) : Nixie6Frame{}, on);
 }
 
 void Nixie6SpiDriver::cancelTransition() {

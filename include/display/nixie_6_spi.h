@@ -146,6 +146,8 @@ private:
     uint16_t pwmAcc_ = 0;
     uint32_t lastOut_ = 0xFFFFFFFFu;
     void outputLit(const Nixie6Frame& lit);
+    void outputPwm(const Nixie6Frame& lit, bool on);
+    bool pwmStep();
 };
 
 // Яркость ламп, ‰ (1000 — полная). Не через OE: при снятом OE входы дешифраторов висят и лампы
