@@ -44,6 +44,7 @@ static bool g_powerFailHandled = false;
 static constexpr uint32_t POWER_FAIL_FILTER_MS = 30;
 
 static bool isAntiPoisonActive();
+static void goodnightCancel();
 static void handlePowerFailExitScenario();
 
 static void IRAM_ATTR onPowerFailInterrupt() {
@@ -197,6 +198,7 @@ bool displayWakeByUser(const char* source) {
         return false;
     }
     displayManager.triggerSleepOverrideIfNeeded(localTm);
+    goodnightCancel();
     g_lampsOn = true;
     lightLampsNow(localTm);
     Console.printf("\n[DISP] Лампы включены (%s) до следующего интервала активности\n", source);
@@ -213,8 +215,38 @@ void displayReturnToSchedule() {
     }
 }
 
+// Показ подсветки: в вебе крутят яркость/цвет ленты, а лампы погашены — лампы и лента горят
+// ещё 5 с после последнего изменения, затем снова гаснут.
+static uint32_t g_previewUntilMs = 0;
+static bool g_previewOn = false;
+static constexpr uint32_t kLedPreviewMs = 5000;
+static bool previewActive() { return g_previewOn && static_cast<int32_t>(g_previewUntilMs - millis()) > 0; }
+
+void displayPreviewBacklight() {
+    if (g_lampsOn || alarmWantsLamps()) return;   // лампы и так горят
+    g_previewUntilMs = millis() + kLedPreviewMs;
+    if (!g_previewOn) {
+        g_previewOn = true;
+        if (!isDisplayOutputEnabled() && !bootResetPrompting()) lightLampsNow(currentLocalTm());
+        Console.println("\n[DISP] Лампы включены на 5 с: настройка подсветки");
+    }
+}
+
+// Уход в сон по расписанию: не гасить резко, а антиотравление (лампы работали), затем плавно
+// до минимальной яркости и только потом погасить. Включение — сразу, без антиотравления.
+enum class Goodnight : uint8_t { Off, AntiPoison, Fade };
+static Goodnight g_goodnight = Goodnight::Off;
+static bool g_bootMinuteDone = false;   // лампы после старта горят минуту и гаснут без ухода в сон
+
+static void goodnightCancel() {
+    if (g_goodnight == Goodnight::Off) return;
+    if (isAntiPoisonActive()) stopCathodesAntiPoisonProcedure("отмена ухода в сон");
+    brightnessDimForSleep(false);
+    g_goodnight = Goodnight::Off;
+}
+
 bool displayLampsOn() {
-    return g_lampsOn || alarmWantsLamps();
+    return g_lampsOn || alarmWantsLamps() || previewActive();
 }
 
 void displaySleepState(bool& scheduleActive, bool& userWake) {
@@ -811,9 +843,33 @@ void processSecondTick() {
     const bool overrideWasActive = displayManager.isSleepOverrideActive();
     const bool scheduleOrUserNow = displayManager.isDisplayActiveNow(local_tm_info);
     if (g_lampsMinute != local_tm_info.tm_min) {
-        if (g_lampsMinute >= 0) g_lampsOn = scheduleOrUserNow;   // первую минуту после старта лампы горят
+        if (g_lampsMinute >= 0 && !g_bootMinuteDone) {
+            g_bootMinuteDone = true;   // первая минута после старта: просто по расписанию, без ухода в сон
+            g_lampsOn = scheduleOrUserNow;
+        } else if (g_lampsMinute >= 0) {   // первую минуту после старта лампы горят
+            if (scheduleOrUserNow) {
+                goodnightCancel();
+                g_lampsOn = true;
+            } else if (g_lampsOn && g_goodnight == Goodnight::Off) {
+                // наступило время сна: сначала антиотравление, затухание — потом
+                g_goodnight = Goodnight::AntiPoison;
+                const bool apStarted = displayManager.supportsAntiPoison() && displayManager.isTimeViewActive() &&
+                                       !alarmWantsLamps() && startCathodesAntiPoisonProcedure();
+                if (apStarted) lastAntiPoisonHourMarker = (local_tm_info.tm_yday * 24) + local_tm_info.tm_hour;
+                Console.println("\n[DISP] Уход в сон: антиотравление, затем затухание");
+            }
+        }
         g_lampsMinute = local_tm_info.tm_min;
     }
+    if (g_goodnight == Goodnight::AntiPoison && !isAntiPoisonActive()) {
+        g_goodnight = Goodnight::Fade;
+        brightnessDimForSleep(true);
+    } else if (g_goodnight == Goodnight::Fade && brightnessAtTarget()) {
+        brightnessDimForSleep(false);
+        g_goodnight = Goodnight::Off;
+        g_lampsOn = false;   // погасит этот же тик ниже
+    }
+    if (g_previewOn && !previewActive()) g_previewOn = false;
     const bool displayActiveNow = displayLampsOn();   // расписание, пользователь или будильник
     if (overrideWasActive && !displayManager.isSleepOverrideActive() && displayActiveByScheduleNow) {
         Console.println("\n[DISP] Ручная активация сброшена: наступил штатный интервал активности");

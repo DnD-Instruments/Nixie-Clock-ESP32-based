@@ -11,6 +11,7 @@ bool displayWakeByUser(const char* source);   // true — лампы были п
 void displayReturnToSchedule();               // снова гасить по расписанию
 void displaySleepState(bool& scheduleActive, bool& userWake);
 bool displayLampsOn();                         // лампы сейчас горят (с учётом минутной сверки)
+void displayPreviewBacklight();                // настройка подсветки при погашенных лампах: зажечь на 5 с
 void printHelp();
 void printSystemInfo();
 void printSettings();

@@ -23,7 +23,8 @@ float g_logLux = 0.0f;          // сглаженный ln(лк)
 float g_target = kMaxPermille;  // куда идём
 float g_current = kMaxPermille; // где сейчас (дробная — плавность без ступенек)
 uint32_t g_lastTickMs = 0;
-bool g_snap = false;            // следующий шаг — сразу в цель
+bool g_snap = false;
+bool g_dimForSleep = false;     // уход в сон: цель — минимум            // следующий шаг — сразу в цель
 
 float targetFor(float logLux) {
     const float lo = logf(static_cast<float>(config.brightness_sensor_min > 0 ? config.brightness_sensor_min : 1));
@@ -63,6 +64,7 @@ void brightnessService() {
         }
     }
 
+    if (g_dimForSleep) g_target = kMinPermille;
     if (alarmIsActive()) g_target = kMaxPermille;   // будильник: полная яркость при любой освещённости
 
     // Лампы погашены (сон по расписанию) или старт — яркость сразу в цель: при включении лампы
@@ -78,6 +80,9 @@ void brightnessService() {
 
     nixie6SetBrightnessPermille(static_cast<uint16_t>(g_current + 0.5f));
 }
+
+void brightnessDimForSleep(bool on) { g_dimForSleep = on; }
+bool brightnessAtTarget() { return fabsf(g_current - g_target) < 1.0f; }
 
 void brightnessSnap() {
     g_snap = true;
