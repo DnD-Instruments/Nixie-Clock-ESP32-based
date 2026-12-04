@@ -396,6 +396,12 @@ void initConfiguration() {
     saveConfig();
   }
   config.alarm_ramp_mask &= 0x03;
+  if (config.ap_cfg_rev != 1) {   // время работы точки доступа появилось после 1.10.3
+    config.ap_cfg_rev = 1;
+    config.ap_minutes = 10;
+    saveConfig();
+  }
+  if (config.ap_minutes > 60) config.ap_minutes = 10;
   if (config.led_cfg_rev != 1) {   // поля подсветки появились после 1.9.0
     ledStripDefaults();
     saveConfig();

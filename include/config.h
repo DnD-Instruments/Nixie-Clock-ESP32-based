@@ -192,6 +192,10 @@ struct Config {
     // Плавное нарастание громкости будильника. alarm_ramp_rev == 1 — поле заполнено
     uint8_t alarm_ramp_rev;
     uint8_t alarm_ramp_mask;        // бит 0 — будильник 1, бит 1 — будильник 2: громкость 0 -> уставка за 10 с
+    // Точка доступа: сколько работает после включения и после последнего действия через неё.
+    // ap_cfg_rev == 1 — поле заполнено
+    uint8_t ap_cfg_rev;
+    uint8_t ap_minutes;             // 5/10/15/30/45/60; 0 — без ограничения
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };

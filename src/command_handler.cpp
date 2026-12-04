@@ -290,6 +290,21 @@ void handleCommand(String command) {
         netApOn();
         return;
     }
+    // ap time <мин> — сколько работает точка доступа после включения и последнего действия; 0 — без ограничения
+    if (lowerCommand.startsWith("ap time ")) {
+        String a = lowerCommand.substring(8);
+        a.trim();
+        const long m = (a == "off" || a == "unlim") ? 0 : a.toInt();
+        if ((a != "0" && m == 0 && a != "off" && a != "unlim") || !netApMinutesValid(m)) {
+            Console.println("Время точки доступа: 5, 10, 15, 30, 45, 60 мин или 0 — без ограничения");
+            return;
+        }
+        config.ap_minutes = static_cast<uint8_t>(m);
+        saveConfig();
+        if (m) Console.printf("Точка доступа работает %ld мин после включения и после последнего действия через неё\n", m);
+        else Console.println("Точка доступа работает без ограничения");
+        return;
+    }
     // Длительность плавной смены цифр — доступна и вне инженерного меню (для веба)
     if (lowerCommand.startsWith("disp fx ")) {
         String arg = lowerCommand.substring(8);
