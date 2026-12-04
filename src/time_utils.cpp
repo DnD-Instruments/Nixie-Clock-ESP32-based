@@ -541,7 +541,8 @@ static bool applyNtpTime(time_t utcTime, bool force, bool auto_sync_was_enabled)
         // Получаем и выводим данные от ezTime
         int8_t eztime_offset = 0;
         bool eztime_dst = false;
-        if (!getEzTimeData(utcTime, eztime_offset, eztime_dst)) {
+        const bool ezOk = getEzTimeData(utcTime, eztime_offset, eztime_dst);
+        if (!ezOk) {
             // Fallback: используем текущую логику конвертации (может быть таблица/офлайн POSIX)
             utcToLocal(utcTime);
             eztime_offset = config.time_config.current_offset;
@@ -554,7 +555,10 @@ static bool applyNtpTime(time_t utcTime, bool force, bool auto_sync_was_enabled)
         
         // Сверяем с локальной таблицей
         const TimezonePreset* preset = findPresetByLocation(config.time_config.timezone_name);
-        if (preset) {
+        if (preset && !ezOk) {
+            // без ответа сервера правил сверять не с чем: сохранённые не трогаем
+            Console.print("\n[TZ] Правила из интернета не получены — сверка пропущена, действуют прежние");
+        } else if (preset) {
             bool local_dst = calculateDSTStatus(utcTime, preset);
             int8_t local_offset = local_dst ? preset->dst_offset : preset->std_offset;
 
@@ -563,6 +567,7 @@ static bool applyNtpTime(time_t utcTime, bool force, bool auto_sync_was_enabled)
             int year = utc_tm ? (utc_tm->tm_year + 1900) : 0;
             bool rules_match = (year > 0) ? compareDSTRulesWithEzTime(preset, year, 2, false) : true;
 
+            tzNoteRulesCheck(current_match && rules_match);
             if (current_match && rules_match) {
                 Console.print("\n[TZ] ✅ СОВПАДЕНИЕ - локальные правила актуальны");
                 if (clearPosixOverrideIfZone(config.time_config.timezone_name)) {

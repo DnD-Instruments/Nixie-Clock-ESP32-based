@@ -607,10 +607,10 @@ bool setTimezone(const char* tz_name) {
     
     Console.printf("\n[TZ] Данные о времени найдены в таблице: %s", preset->display_name);
 
-    // Любая неручная зона включает автоматический режим и автосинхронизацию
+    // Город: правила всегда сверяются с интернетом. Синхронизацию времени не трогаем — это
+    // отдельный выбор (время из интернета или вручную).
     if (strcmp(tz_name, "MANUAL") != 0) {
         config.time_config.automatic_localtime = true;
-        config.time_config.auto_sync_enabled = true;
     }
       
     // Принудительно обновляем current_offset через utcToLocal (для режима таблицы)
@@ -802,6 +802,12 @@ bool clearPosixOverrideIfZone(const char* tz_name) {
     config.time_config.tz_posix_updated = 0;
     return true;
 }
+
+static uint32_t g_rulesCheckedAt = 0;
+static bool g_rulesMatch = true;
+void tzNoteRulesCheck(bool match) { g_rulesCheckedAt = static_cast<uint32_t>(time(nullptr)); g_rulesMatch = match; }
+uint32_t tzRulesCheckedAt() { return g_rulesCheckedAt; }
+bool tzRulesMatch() { return g_rulesMatch; }
 
 bool getEzTimeData(time_t utc, int8_t &offset_hours, bool &dst_active) {
     if (!config.time_config.automatic_localtime) return false;

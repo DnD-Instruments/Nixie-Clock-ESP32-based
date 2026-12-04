@@ -31,6 +31,7 @@
 #include "lamp_counter.h"
 #include "rtc_calibration.h"
 #include "display/nixie_6_spi.h"
+#include "timezone_manager.h"
 
 namespace {
 
@@ -260,6 +261,14 @@ void handleState() {
     t["manual"] = strcmp(config.time_config.timezone_name, "MANUAL") == 0;
     t["mStd"] = config.time_config.manual_std_offset;
     t["mDst"] = config.time_config.manual_dst_offset;
+    // правила DST: rules.online — действуют правила из интернета (отличаются от таблицы), at — когда
+    // сохранены; checked — последняя сверка после включения (0 — не было), match — совпали с таблицей
+    JsonObject ru = t["rules"].to<JsonObject>();
+    const bool online = config.time_config.tz_posix[0] && strcmp(config.time_config.tz_posix_zone, config.time_config.timezone_name) == 0;
+    ru["online"] = online;
+    ru["at"] = online ? config.time_config.tz_posix_updated : 0;
+    ru["checked"] = tzRulesCheckedAt();
+    ru["match"] = tzRulesMatch();
 
     JsonArray al = doc["alarms"].to<JsonArray>();
     const AlarmSettings* alarms[2] = {&config.alarm1, &config.alarm2};

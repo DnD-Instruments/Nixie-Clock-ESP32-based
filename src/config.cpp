@@ -402,6 +402,8 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.ap_minutes > 60) config.ap_minutes = 10;
+  // Пояс по городу — правила всегда сверяются с интернетом (отдельного переключателя больше нет)
+  if (strcmp(config.time_config.timezone_name, "MANUAL") != 0) config.time_config.automatic_localtime = true;
   if (config.led_cfg_rev != 1) {   // поля подсветки появились после 1.9.0
     ledStripDefaults();
     saveConfig();

@@ -208,6 +208,11 @@
   .logbox { font: 12px/1.4 ui-monospace, Consolas, monospace; background: #0c0a09; border-radius: 10px;
             padding: 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; margin-top: 10px; }
   button.danger { border-color: var(--bad); color: var(--bad); }
+  /* выбор режима «или-или» */
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 4px; }
+  .seg button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 9px 6px; }
+  .seg button.on { background: linear-gradient(#ff9a3c, var(--glow)); color: #1a0b04; font-weight: 600; }
+  .warn { border: 1px solid var(--bad); color: var(--bad); border-radius: 10px; padding: 8px 10px; font-size: 13px; margin: 10px 0 4px; }
   progress { width: 100%; accent-color: var(--glow); margin-top: 8px; }
   /* Редактор интервалов: шкала суток + выбор часов. Интервалы полуоткрытые [с, до). */
   .sched { padding: 8px 0 4px; border-bottom: 1px solid var(--line); }
@@ -292,13 +297,16 @@
     <h2>Часовой пояс</h2>
     <div class="card">
       <div class="row"><span>Сейчас</span><b id="tzCur">…</b></div>
-      <input id="tzFilter" placeholder="Поиск: город или пояс" oninput="fillTz()" style="margin-top:8px">
-      <select id="tzSel" size="6" style="margin-top:8px"></select>
-      <button class="primary" style="margin-top:10px" onclick="applyTz()">Применить пояс</button>
-      <div class="row"><span>Автоопределение пояса</span><label class="toggle"><input type="checkbox" id="tzAuto" onchange="cmd('time',this.checked?'tza':'tzm')"><b></b></label></div>
-    </div>
-    <h2>Ручной пояс</h2>
-    <div class="card">
+      <div class="seg" style="margin-top:10px"><button id="tzModeCity" onclick="tzMode('city')">По городу</button><button id="tzModeMan" onclick="tzMode('man')">Вручную</button></div>
+      <div id="tzCity">
+        <div class="hint">Смещение и переходы на летнее время — по правилам выбранного города. При каждой синхронизации часы сверяют встроенную таблицу правил с интернетом; если правила изменились — сохраняют новые и дальше работают по ним и без сети.</div>
+        <input id="tzFilter" placeholder="Поиск: город или пояс" oninput="fillTz()" style="margin-top:8px">
+        <select id="tzSel" size="6" style="margin-top:8px"></select>
+        <button class="primary" style="margin-top:10px" onclick="applyTz()">Применить город</button>
+        <div class="hint">Правила перехода: <b id="tzRules">—</b></div>
+      </div>
+      <div id="tzMan" hidden>
+      <div class="warn">Только для опытных пользователей. Таблица поясов не используется: часы будут всегда показывать время по смещению и правилам ниже, в том числе после синхронизации. Ошибка здесь — неверное время на часах.</div>
       <div class="row"><span>Смещение от UTC, ч</span><input type="number" id="mStd" min="-12" max="14" style="width:90px" value="0"></div>
       <div class="row"><span>Летнее время</span><label class="toggle"><input type="checkbox" id="mDstOn" onchange="mRules.hidden=!this.checked"><b></b></label></div>
       <div id="mRules" hidden>
@@ -313,17 +321,25 @@
             <input id="r6" placeholder="день" value="0"><input id="r7" placeholder="час" value="3"></div>
         </div>
       </div>
-      <button style="margin-top:10px" onclick="applyManual()">Применить ручной пояс</button>
+      <button class="primary" style="margin-top:10px" onclick="applyManual()">Применить ручной пояс</button>
+      </div>
     </div>
     <h2>Время</h2>
     <div class="card">
-      <div class="row"><span>Автосинхронизация (NTP)</span><label class="toggle"><input type="checkbox" id="autoSync" onchange="cmd('time',this.checked?'ase':'asd')"><b></b></label></div>
-      <div class="grid2" style="margin-top:8px"><input type="time" id="setT" step="1"><input type="date" id="setD"></div>
-      <div class="btns" style="margin-top:8px">
-        <button onclick="setLocal()">Установить местное</button>
-        <button onclick="phoneTime()">Время телефона</button>
+      <div class="seg"><button id="tmModeNet" onclick="tmMode('net')">Из интернета</button><button id="tmModeMan" onclick="tmMode('man')">Вручную</button></div>
+      <div id="tmNet">
+        <div class="hint">Часы сами берут точное время с серверов NTP (после включения и дважды в сутки, в 3:05 и 15:05). Между синхронизациями время держит модуль DS3231.</div>
+        <div class="row"><span>Последняя синхронизация</span><b id="tmLast">—</b></div>
+        <button style="margin-top:8px" onclick="tmNetOn()">Синхронизировать сейчас</button>
       </div>
-      <button style="margin-top:8px" onclick="cmd('','sync')">Синхронизировать сейчас</button>
+      <div id="tmMan" hidden>
+        <div class="hint">Синхронизация из интернета выключена: время задаёте вы, дальше его держит DS3231. Вводите местное время — пояс выше учитывается. Правила летнего времени при этом не сверяются с интернетом: действуют сохранённые.</div>
+        <div class="grid2" style="margin-top:8px"><input type="time" id="setT" step="1"><input type="date" id="setD"></div>
+        <div class="btns" style="margin-top:8px">
+          <button class="primary" onclick="setLocal()">Установить</button>
+          <button onclick="phoneTime()">Взять с этого устройства</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -770,10 +786,17 @@ function render() {
   $('date').textContent = WD[s.time.wday] + ', ' + s.time.date + ' · ' + s.time.tz + ' (UTC' + off + (s.time.dst ? ', летнее' : '') + ')';
   $('src').textContent = (s.time.approx ? '⚠ приблизительно · ' : '') + (s.time.source === 'DS3231' ? 'DS3231' + (s.time.autoSync ? ' + NTP' : '') : 'внутренние часы ESP32');
   const tzTxt = s.time.manual ? 'ручной, UTC' + (s.time.mStd >= 0 ? '+' : '') + s.time.mStd + (s.time.mDst !== s.time.mStd ? ' (летом ' + (s.time.mDst >= 0 ? '+' : '') + s.time.mDst + ')' : '')
-                              : s.time.tz + (s.time.autoTz ? ' · авто' : '');
+                              : s.time.tz;
   $('tzNow').textContent = tzTxt; $('tzCur').textContent = tzTxt;
-  $('tzAuto').checked = s.time.autoTz; $('autoSync').checked = s.time.autoSync;
-  $('lastSync').textContent = s.time.syncing ? 'идёт…' : s.time.lastSync ? new Date(s.time.lastSync * 1000).toLocaleString('ru-RU') : 'не было';
+  // режимы: пока пользователь сам не переключил вкладку — показываем действующий
+  if (tzView === null) tzShow(s.time.manual ? 'man' : 'city');
+  if (tmView === null) tmShow(s.time.autoSync ? 'net' : 'man');
+  if (s.time.manual && !manFilled) { manFilled = true; setIf('mStd', s.time.mStd); mDstOn.checked = s.time.mDst !== s.time.mStd;
+    mRules.hidden = !mDstOn.checked; if (mDstOn.checked) setIf('mAdd', s.time.mDst - s.time.mStd); }
+  const ru = s.time.rules || {}, dd = t => new Date(t * 1000).toLocaleDateString('ru-RU');
+  $('tzRules').textContent = s.time.manual ? '—' : ru.online ? 'из интернета, сохранены ' + dd(ru.at) + ' (во встроенной таблице устарели)'
+    : !ru.checked ? 'встроенная таблица, сверка — при синхронизации' : ru.match ? 'встроенная таблица, совпадает с интернетом (проверено ' + dd(ru.checked) + ')' : 'обновлены из интернета';
+  $('lastSync').textContent = $('tmLast').textContent = s.time.syncing ? 'идёт…' : s.time.lastSync ? new Date(s.time.lastSync * 1000).toLocaleString('ru-RU') : 'не было';
   const a = s.alarms;
   $('nextA1').textContent = a[0].on ? hm(a[0]) + (a[0].once ? ' (один раз)' : ' (ежедневно)') : 'выкл';
   $('nextA2').textContent = a[1].on ? hm(a[1]) : 'выкл';
@@ -1034,13 +1057,28 @@ function fillTz() {
     if (S && z.name === S.time.tz) o.selected = true; sel.appendChild(o);
   });
 }
-function applyTz() { const v = $('tzSel').value; if (v) cmd('time', 'tz set ' + v); }
+function applyTz() { const v = $('tzSel').value; if (v) { tzView = null; cmd('time', 'tz set ' + v); } }
+// Вкладки «По городу | Вручную» и «Из интернета | Вручную». Переключение только показывает блок;
+// меняется настройка кнопкой «Применить»/«Установить» (время из интернета — сразу).
+let tzView = null, tmView = null, manFilled = false;
+function tzShow(m) { $('tzCity').hidden = m !== 'city'; $('tzMan').hidden = m !== 'man';
+  $('tzModeCity').classList.toggle('on', m === 'city'); $('tzModeMan').classList.toggle('on', m === 'man'); }
+function tmShow(m) { $('tmNet').hidden = m !== 'net'; $('tmMan').hidden = m !== 'man';
+  $('tmModeNet').classList.toggle('on', m === 'net'); $('tmModeMan').classList.toggle('on', m === 'man'); }
+function tzMode(m) { tzView = m; tzShow(m); }
+function tmMode(m) { tmView = m; tmShow(m);
+  if (m === 'net' && S && !S.time.autoSync) tmNetOn(); }
+async function tmNetOn() { tmView = null; if (S && !S.time.autoSync) await cmd('time', 'ase'); await cmd('', 'sync'); }
 function applyManual() {
+  tzView = null;
   let c = 'tz offset ' + (+mStd.value >= 0 ? '+' : '') + (+mStd.value);
   if (mDstOn.checked) { c += ' dst ' + (+mAdd.value); if (mEu.value === 'custom') c += ' ' + [0,1,2,3,4,5,6,7].map(i => +$('r' + i).value).join(' '); }
   cmd('time', c);
 }
 async function setLocal() {
+  if (!setT.value || !setD.value) { toast('Укажите время и дату', true); return; }
+  tmView = null;
+  if (S && S.time.autoSync) await cmd('time', 'asd');   // вручную — без синхронизации, иначе перезапишет
   const t = setT.value.length === 5 ? setT.value + ':00' : setT.value, d = setD.value.split('-');
   await cmd('time', 'sld ' + d[2] + '.' + d[1] + '.' + d[0].slice(2)); await cmd('time', 'slt ' + t);
 }
