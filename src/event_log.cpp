@@ -66,8 +66,11 @@ void writeError(const char* text) {
     p.end();
 }
 
+// В журнал ошибок — только сбои устройства. Ответ «ERR …» на команду (неверный аргумент, функция
+// выключена, неизвестная команда) — отказ выполнить ввод пользователя, а не ошибка: в журнал не идёт.
+// Настоящий сбой при выполнении команды (запись во флеш и т. п.) печатается отдельной строкой «[ERR] …».
 bool isErrorLine(const char* s) {
-    return strstr(s, "[ERR") || strstr(s, "ERR ") == s || strstr(s, "[WARN") || strstr(s, "ERROR") ||
+    return strstr(s, "[ERR") || strstr(s, "[WARN") || strstr(s, "ERROR") ||
            strstr(s, "[OTA][REJECT]") || strstr(s, "[OTA][ROLLBACK]") || strstr(s, "НЕ ПОДКЛЮЧИЛОСЬ");
 }
 

@@ -771,6 +771,7 @@ static void serviceIdentityCommand(String a) {
             return;
         }
         if (!identityWrite(id)) {
+            Console.println("[ERR] запись идентичности в NVS не удалась");
             Console.println("ERR запись не удалась (NVS)");
             return;
         }
@@ -811,6 +812,7 @@ static void serviceIdentityCommand(String a) {
         strlcpy(id.unit_serial, pin.c_str(), sizeof(id.unit_serial));
         id.crypto_scheme = CFG_CRYPTO_SCHEME_DEFAULT;
         if (!identityWrite(id)) {
+            Console.println("[ERR] запись идентичности в NVS не удалась");
             Console.println("ERR запись не удалась (NVS)");
             return;
         }
@@ -853,6 +855,7 @@ bool engineeringServiceCommand(const String& lowerCmd) {
         if (lampCounterReset(ymd)) {
             Console.println(ymd ? "[LAMPS] Замена ламп отмечена" : "[LAMPS] Замена ламп отмечена (дата неизвестна — время не установлено)");
         } else {
+            Console.println("[ERR] счётчик ламп: запись не удалась");
             Console.println("ERR не удалось сохранить");
         }
         return true;
