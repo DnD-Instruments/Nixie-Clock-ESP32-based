@@ -56,6 +56,12 @@ bool compareDSTRulesWithEzTime(const TimezonePreset* preset, int startYear, int 
 bool savePosixOverride(const char* tz_name);
 bool clearPosixOverrideIfZone(const char* tz_name);
 bool getEzTimeData(time_t utc, int8_t &offset_hours, bool &dst_active);
+// Итог последней сверки правил DST выбранного города (интернет против встроенной таблицы) с
+// момента включения: время (UTC, 0 — не было) и совпали ли. Расхождение -> правила из интернета
+// сохранены (tz_posix) и действуют без сети.
+void tzNoteRulesCheck(bool match);
+uint32_t tzRulesCheckedAt();
+bool tzRulesMatch();
 void setupManualOffset();  // Ручная настройка смещения (пошаговый диалог в терминале)
 bool setManualTimezone(int8_t std, int8_t dstAdd, const uint8_t* rules);  // без диалога (tz offset)
 void printTimezonePresetsMachine();  // tz presets
