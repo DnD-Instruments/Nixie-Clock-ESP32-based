@@ -248,6 +248,8 @@ static void goodnightCancel() {
 bool displayLampsOn() {
     return g_lampsOn || alarmWantsLamps() || previewActive();
 }
+bool displayPreviewOn() { return !g_lampsOn && !alarmWantsLamps() && previewActive(); }
+bool displayGoingToSleep() { return g_goodnight != Goodnight::Off; }
 
 void displaySleepState(bool& scheduleActive, bool& userWake) {
     const tm localTm = currentLocalTm();

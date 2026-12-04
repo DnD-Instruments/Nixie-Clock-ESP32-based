@@ -12,6 +12,8 @@ void displayReturnToSchedule();               // снова гасить по р
 void displaySleepState(bool& scheduleActive, bool& userWake);
 bool displayLampsOn();                         // лампы сейчас горят (с учётом минутной сверки)
 void displayPreviewBacklight();                // настройка подсветки при погашенных лампах: зажечь на 5 с
+bool displayPreviewOn();                       // лампы горят 5 с из-за настройки подсветки
+bool displayGoingToSleep();                    // идёт уход в сон: антиотравление / затухание
 void printHelp();
 void printSystemInfo();
 void printSettings();
