@@ -4,6 +4,7 @@
 #include "hardware.h"
 #include "time_utils.h"  // Для ntpUDP
 #include "platform_profile.h"
+#include "motion_sensor.h"
 
 WiFiUDP ntpUDP;           
 NTPClient *timeClient = nullptr;
@@ -402,6 +403,12 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.ap_minutes > 60) config.ap_minutes = 10;
+  if (config.motion_cfg_rev != 1) {   // включение ламп по движению появилось после 1.11.0
+    config.motion_cfg_rev = 1;
+    config.motion_minutes = 0;        // выкл: датчик есть не на всех часах
+    saveConfig();
+  }
+  if (!motionMinutesValid(config.motion_minutes)) config.motion_minutes = 0;
   // Пояс по городу — правила всегда сверяются с интернетом (отдельного переключателя больше нет)
   if (strcmp(config.time_config.timezone_name, "MANUAL") != 0) config.time_config.automatic_localtime = true;
   if (config.led_cfg_rev != 1) {   // поля подсветки появились после 1.9.0

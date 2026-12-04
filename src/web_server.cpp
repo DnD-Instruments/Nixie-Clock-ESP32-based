@@ -310,9 +310,11 @@ void handleState() {
         dsp["alarmLit"] = alarmWantsLamps();   // горят из-за будильника
         dsp["preview"] = displayPreviewOn();   // горят 5 с: настройка подсветки
         dsp["toSleep"] = displayGoingToSleep();   // уход в сон: антиотравление, затухание
-        dsp["pir"] = motionNow();                // датчик движения сейчас (проверка)
-        dsp["pirN"] = motionCount();
-        dsp["pirPin"] = motionPin();
+        dsp["pirOk"] = motionAvailable();         // датчик движения есть (нога свободна)
+        dsp["pir"] = motionNow();                 // сейчас движение
+        dsp["pirN"] = motionCount();              // срабатываний после включения
+        dsp["pirMin"] = config.motion_minutes;    // 0 — выкл; 255 — до следующего интервала
+        dsp["pirLeft"] = displayMotionSecondsLeft();   // лампы горят по движению ещё N с; -1 — не по движению
         dsp["boot"] = displayBootShow();          // включили в часы сна: 5 с показа, затем затухание
     }
     dsp["autoBright"] = config.brightness_control_enabled;

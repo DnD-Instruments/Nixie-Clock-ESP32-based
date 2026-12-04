@@ -196,6 +196,9 @@ struct Config {
     // ap_cfg_rev == 1 — поле заполнено
     uint8_t ap_cfg_rev;
     uint8_t ap_minutes;             // 5/10/15/30/45/60; 0 — без ограничения
+    // Датчик движения: на сколько включать погашенные лампы. motion_cfg_rev == 1 — поле заполнено
+    uint8_t motion_cfg_rev;
+    uint8_t motion_minutes;         // 0 — выкл; 1/3/5/10/15/30/60; 255 — до следующего интервала активности
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };
