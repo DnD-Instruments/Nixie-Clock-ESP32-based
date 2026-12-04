@@ -230,7 +230,7 @@ void handleCommand(String command) {
         const size_t chunks[2] = {1024, sizeof(buf)};
         for (size_t c : chunks) {
             File f = fs.open(best);
-            if (!f) { Console.println("ERR файл не открылся"); return; }
+            if (!f) { Console.println("[ERR] SD: файл не открылся"); Console.println("ERR файл не открылся"); return; }
             f.seek(bestSize / 3);
             uint32_t total = 0, worstUs = 0, fails = 0, reads = 0;
             const uint32_t t0 = micros();
