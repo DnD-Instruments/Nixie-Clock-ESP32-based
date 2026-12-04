@@ -530,6 +530,11 @@ void webInit() {
     g_server.on("/", HTTP_GET, handleIndex);
     g_server.on("/api/login", HTTP_POST, handleLogin);
     g_server.on("/api/state", HTTP_GET, handleState);
+    // Лёгкий опрос датчика движения для точки-индикатора в «Активности дисплея»
+    g_server.on("/api/pir", HTTP_GET, []() {
+        if (!requireAuth()) return;
+        g_server.send(200, "application/json", motionNow() ? "{\"pir\":true}" : "{\"pir\":false}");
+    });
     g_server.on("/api/cmd", HTTP_POST, handleCmd);
     g_server.on("/api/wifi/scan", HTTP_GET, handleScan);
     g_server.on("/api/service/login", HTTP_POST, handleServiceLogin);

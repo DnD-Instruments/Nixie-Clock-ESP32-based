@@ -229,6 +229,10 @@
   .bar { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; }
   .bar i { height: 12px; border-radius: 2px; background: #2a1d15; }
   .bar i.on { background: var(--glow); box-shadow: 0 0 5px var(--glow); }
+  /* точка датчика движения: как погашенное / горящее деление шкалы */
+  .pirdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 6px; vertical-align: 1px;
+            background: #2a1d15; transition: background .15s, box-shadow .15s; }
+  .pirdot.on { background: var(--glow); box-shadow: 0 0 6px var(--glow); }
   .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
   /* шкала, которую двигают пальцем: ручки — начало и конец интервала */
   .track { position: relative; padding: 14px 11px; touch-action: none; user-select: none; cursor: pointer; }
@@ -458,7 +462,7 @@
       <div class="sched" id="schH"></div>
       <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
       <div id="pirBox" style="display:none;margin-top:10px">
-        <div class="row"><span>Датчик движения</span><select id="pirMin" style="width:auto" onchange="cmd('','pir time '+this.value)">
+        <div class="row"><span>Датчик движения <i id="pirDot" class="pirdot" title="Горит, пока датчик видит движение"></i></span><select id="pirMin" style="width:auto" onchange="cmd('','pir time '+this.value)">
           <option value="0">отключён</option><option value="1">1 мин</option><option value="3">3 мин</option><option value="5">5 мин</option>
           <option value="10">10 мин</option><option value="15">15 мин</option><option value="30">30 мин</option><option value="60">1 час</option>
           <option value="255">до следующего интервала</option></select></div>
@@ -867,6 +871,7 @@ function render() {
   sb.textContent = lit_ ? 'Погасить' : 'Включить';
   sb.onclick = () => cmd('', lit_ ? 'disp sched' : 'disp wake');
   $('pirBox').style.display = d_.pirOk ? '' : 'none';
+  $('pirDot').classList.toggle('on', !!d_.pir);
   setIf('pirMin', String(d_.pirMin ?? 0));
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
@@ -1249,6 +1254,14 @@ refresh().then(() => {
   if (S && !S.net.connected && S.net.ap) show('wifi');
 });
 setInterval(() => { if (!document.hidden && $('login').hidden && $('firstRun').hidden) refresh(); }, 3000);
+// Точка датчика движения: пока открыта «Активность дисплея», опрашиваем датчик 3 раза в секунду
+let pirBusy = false;
+setInterval(async () => {
+  if (pirBusy || document.hidden || !$('login').hidden || !$('display').classList.contains('on') ||
+      $('pirBox').style.display === 'none') return;
+  pirBusy = true;
+  try { const r = await api('/api/pir'); $('pirDot').classList.toggle('on', !!r.pir); } catch (e) {} finally { pirBusy = false; }
+}, 330);
 </script>
 
 </body>
