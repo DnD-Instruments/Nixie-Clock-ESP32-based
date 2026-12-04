@@ -168,8 +168,8 @@ static void stopCathodesAntiPoisonProcedure(const char* reason = nullptr) {
     }
 }
 
-// Лампы горят / погашены. Расписание сверяется на смене минуты: после включения питания лампы
-// горят до конца текущей минуты, затем подчиняются расписанию. Действия пользователя — сразу.
+// Лампы горят / погашены. Расписание сверяется на смене минуты и сразу, когда меняется его ответ
+// (правка интервалов в вебе применяется в ту же секунду). Действия пользователя — сразу.
 // Включение питания в часы сна: лампы горят 5 с, затем плавно гаснут — без антиотравления
 // (часы только включили, перебирать цифры незачем). Первая смена минуты сон не запускает.
 static constexpr uint32_t kBootShowMs = 5000;
@@ -179,6 +179,7 @@ static uint32_t g_bootHoldUntilMs = 0;
 static bool g_bootFade = false;         // затухание после показа при включении
 static bool g_lampsOn = true;
 static int g_lampsMinute = -1;
+static bool g_lampsSchedPrev = true;   // расписание/пользователь на прошлом тике: правку расписания применяем сразу
 
 static tm currentLocalTm() {
     const time_t localNow = utcToLocal(getCurrentUTCTime());
@@ -877,7 +878,11 @@ void processSecondTick() {
             brightnessDimForSleep(true);
         }
     }
-    if (g_lampsMinute != local_tm_info.tm_min) {
+    // Сверка на смене минуты, а также сразу, если ответ расписания поменялся посреди минуты
+    // (правка расписания в вебе или командой, смена выходных/часового пояса)
+    const bool schedChanged = g_lampsMinute >= 0 && scheduleOrUserNow != g_lampsSchedPrev;
+    g_lampsSchedPrev = scheduleOrUserNow;
+    if (g_lampsMinute != local_tm_info.tm_min || schedChanged) {
         if (g_lampsMinute >= 0 && !g_bootMinuteDone) {
             // идёт показ после включения — смена минуты ничего не делает
         } else if (g_lampsMinute >= 0) {
