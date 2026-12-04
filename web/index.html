@@ -357,7 +357,7 @@
         <option value="5">5 мин</option><option value="10">10 мин</option><option value="15">15 мин</option><option value="30">30 мин</option>
         <option value="45">45 мин</option><option value="60">1 ч</option><option value="0">без ограничения</option></select></div>
       <div class="row"><span>Сейчас</span><b id="apNow">—</b></div>
-      <div class="hint">Время считается от включения часов и от последнего действия через точку доступа (открытая страница тоже считается). Пока нет связи с сетью, точка доступа не выключается.</div>
+      <div class="hint">Время считается от включения часов и от последнего действия через точку доступа (открытая страница тоже считается). Точка доступа выключается и без сети: часы идут сами, а снова она откроется при следующем включении.</div>
     </div>
     <h2>NTP</h2>
     <div class="card">
@@ -784,7 +784,7 @@ function render() {
   ['ntp1', 'ntp2', 'ntp3'].forEach((id, i) => setIf(id, s.net.ntp[i]));
   setIf('apMin', String(s.net.apMin ?? 10));
   $('apNow').textContent = !s.net.ap ? 'выключена' : s.net.apLeft > 0 ? s.net.apSsid + ', ещё ' + Math.ceil(s.net.apLeft / 60) + ' мин'
-    : s.net.apSsid + (s.net.apMin && !s.net.connected ? ', до подключения к сети' : '');
+    : s.net.apSsid;
   // будильники
   setIf('a1t', hm(a[0])); $('a1on').checked = a[0].on; setIf('a1mode', a[0].once ? 'once' : 'daily');
   setIf('a2t', hm(a[1])); $('a2on').checked = a[1].on;

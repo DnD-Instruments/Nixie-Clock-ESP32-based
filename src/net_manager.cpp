@@ -157,6 +157,8 @@ void netProcess() {
     }
 
     const uint32_t now = millis();
+    // окно точки доступа истекло — гасим, есть сеть или нет
+    if (g_apActive && netApSecondsLeft() == 0) stopAp();
     if (g_reconnectAt != 0 && static_cast<int32_t>(now - g_reconnectAt) >= 0) {
         g_reconnectAt = 0;
         uint8_t slot = g_reconnectSlot;
@@ -191,7 +193,8 @@ void netProcess() {
                     g_state = NetState::RetryWait;
                     g_deadline = now + kRetryPeriodMs;
                     g_reportResult = false;
-                    startAp();
+                    // точку доступа заново не открываем: часы могут работать без сети годами,
+                    // открытая точка доступа — лишняя дыра и засорение эфира (окно — только при включении)
                 }
             }
             break;
@@ -201,8 +204,6 @@ void netProcess() {
                 Console.print("\n[NET] Связь с сетью потеряна, переподключаюсь");
                 g_firstSlot = g_slot;
                 beginSlot(g_slot);
-            } else if (g_apActive && netApSecondsLeft() == 0) {
-                stopAp();
             }
             break;
 
@@ -237,7 +238,7 @@ void netApActivity() {
 
 int32_t netApSecondsLeft() {
     if (!g_apActive) return 0;
-    if (config.ap_minutes == 0 || g_state != NetState::Connected) return -1;
+    if (config.ap_minutes == 0) return -1;
     const uint32_t passed = millis() - g_apLastAct, limit = static_cast<uint32_t>(config.ap_minutes) * 60000UL;
     return passed >= limit ? 0 : static_cast<int32_t>((limit - passed + 999) / 1000);
 }
