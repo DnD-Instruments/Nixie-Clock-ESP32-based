@@ -539,7 +539,8 @@ void Nixie6SpiDriver::pushFrame() {
     }
     if (blanked_) {
         Nixie6Frame off;
-        off.startFlags = 0;
+        // ВРЕМЕННО (проверка датчика движения): подсветка кнопки горит и при погашенных лампах
+        off.startFlags = g_buttonLed ? STATUS_BIT_BUTTON_LED : 0;
         for (uint8_t i = 0; i < 6; ++i) off.nibbles[i] = 0x0F;  // 0x0F — цифра погашена
         shiftOut32(off.pack());
         lastOut_ = off.pack();
@@ -554,7 +555,19 @@ void Nixie6SpiDriver::serviceTransition(uint32_t nowMs) {
         return;
     }
 
-    if (blanked_ || (!transitionActive_ && g_brightnessPermille >= 1000)) {
+    if (blanked_) {
+        // ВРЕМЕННО (проверка датчика движения): лампы погашены, а подсветка кнопки переключается
+        const uint8_t want = g_buttonLed ? STATUS_BIT_BUTTON_LED : 0;
+        if ((((lastOut_ >> 24) ^ want) & STATUS_BIT_BUTTON_LED) != 0) {
+            Nixie6Frame off;
+            off.startFlags = want;
+            for (uint8_t i = 0; i < 6; ++i) off.nibbles[i] = 0x0F;
+            shiftOut32(off.pack());
+            lastOut_ = off.pack();
+        }
+        return;
+    }
+    if (!transitionActive_ && g_brightnessPermille >= 1000) {
         return;
     }
     // Конец перехода тоже идёт через шаг ШИМ, иначе раз в секунду такт сбивался бы.

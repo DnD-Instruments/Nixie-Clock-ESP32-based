@@ -61,6 +61,7 @@ void motionService() {
         }
     }
     if (g_test) nixie6SetButtonLed(motionNow());
+    setDisplayOeHold(g_test);   // ВРЕМЕННО: подсветка кнопки работает и при погашенных лампах
 }
 
 bool motionTestActive() { return g_used && g_test; }
