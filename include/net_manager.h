@@ -15,8 +15,8 @@ void netProcess();                 // из loop()
 
 bool netIsConnected();
 bool netIsApActive();
-const char* netHostname();         // nixie-xxxx
-const char* netApSsid();           // Nixie-801-XXXX
+const char* netHostname();         // nixie-<дата и номер из PIN>, напр. nixie-6c11
+const char* netApSsid();           // Nixie-<то же>, напр. Nixie-6C11
 String netIpString();              // IP в сети (или пусто)
 String netApIpString();            // IP точки доступа (или пусто)
 int netRssi();

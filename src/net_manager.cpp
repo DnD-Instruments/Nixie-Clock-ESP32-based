@@ -125,11 +125,24 @@ bool nextSlot() {
 
 void netInit() {
     // Имена из MAC: nixie-3f2a.local и точка доступа Nixie-801-3F2A
-    uint8_t mac[6] = {0};
-    WiFi.macAddress(mac);
-    snprintf(g_hostname, sizeof(g_hostname), "nixie-%02x%02x", mac[4], mac[5]);
-    snprintf(g_apSsid, sizeof(g_apSsid), "Nixie-%03u-%02X%02X",
-             static_cast<unsigned>(identityGet().product_id), mac[4], mac[5]);
+    // Имена из PIN (SERIAL_NUMBERS §2: PPP M C E S Y Mo D N[-opt]): дата производства и номер
+    // в этот день — у каждых часов свои: точка доступа Nixie-6C11, адрес nixie-6c11.local.
+    // PIN не записан (макет) — последние два байта MAC: Nixie-331C.
+    char tag[16] = "";
+    const char* pin = identityGet().unit_serial;
+    size_t n = 0;
+    while (n < UNIT_SERIAL_SIZE && pin[n] && pin[n] != '-') ++n;
+    if (n >= 11 && n - 7 < sizeof(tag)) {
+        memcpy(tag, pin + 7, n - 7);
+        tag[n - 7] = 0;
+    } else {
+        uint8_t mac[6] = {0};
+        WiFi.macAddress(mac);
+        snprintf(tag, sizeof(tag), "%02X%02X", mac[4], mac[5]);
+    }
+    snprintf(g_apSsid, sizeof(g_apSsid), "Nixie-%s", tag);
+    snprintf(g_hostname, sizeof(g_hostname), "nixie-%s", tag);
+    for (char* c = g_hostname; *c; ++c) *c = static_cast<char>(tolower(static_cast<unsigned char>(*c)));
 
     WiFi.persistent(false);       // учётные данные храним сами (config), не в NVS драйвера
     WiFi.setAutoReconnect(true);
