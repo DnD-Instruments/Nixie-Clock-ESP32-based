@@ -27,3 +27,4 @@
 | 2026-12-04 | 1.10.2-beta | 1.9 | 801_0.1 | Web home: backlight glow behind tubes, tap clock for backlight sliders, logo, 12h without leading zero |
 | 2026-12-04 | 1.10.3-beta | 1.9 | 801_0.1 | Backlight preview lights lamps for 5 s while asleep, goodnight: anti-poison then fade then off, logo glow like tubes |
 | 2026-12-04 | 1.11.0-beta | 1.10 | 801_0.1 | Web logins survive reboot/OTA, AP timer (5-60 min or unlimited, never reopens), AP/mDNS names from PIN, time page: zone by location or manual, DST rules check and table, Wi-Fi page reworked, power-on in sleep hours: 5 s then fade, display schedule edits apply at once; TEMPORARY motion sensor test on GPIO17 (button LED mirrors sensor even with lamps off) |
+| 2026-12-04 | 1.12.0-beta | 1.11 | 801_0.1 | Motion sensor (GPIO17) relights schedule-blanked lamps for 1-60 min or until next interval, live sensor dot in web; test mode with button LED removed |
