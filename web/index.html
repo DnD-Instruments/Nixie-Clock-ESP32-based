@@ -28,6 +28,7 @@
        margin: 20px 0 8px; font-weight: 600; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
           padding: 14px; margin-bottom: 12px; }
+  .row.nb { border-bottom: 0; }   /* подпись над шкалой — без линии */
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px;
          padding: 9px 0; border-bottom: 1px solid var(--line); }
   .row:last-child { border-bottom: 0; }
@@ -262,9 +263,9 @@
       <div class="date"><span id="ampm"></span><span id="date">…</span></div>
       <!-- нажатие на часы открывает подсветку (только если лента установлена) -->
       <div id="homePanel" onclick="event.stopPropagation()">
-        <div class="row"><span>Подсветка</span><b id="vHomeBr">—</b></div>
+        <div class="row nb"><span>Подсветка</span><b id="vHomeBr">—</b></div>
         <input type="range" id="homeBr" min="0" max="100" aria-label="Яркость подсветки" oninput="sLed.value=this.value;ledBrInput(this.value)">
-        <div id="homeCol"><div class="row"><span>Цвет подсветки</span></div>
+        <div id="homeCol"><div class="row nb"><span>Цвет подсветки</span></div>
         <input type="range" class="hue" id="homeHue" min="0" max="285" aria-label="Цвет подсветки" oninput="ledHue.value=this.value;ledColInput(this.value)"></div>
       </div>
     </div>
@@ -419,9 +420,9 @@
         <button class="linkbtn" onclick="show('light')">Датчик света ›</button>
       </div>
       <div data-need="led">
-        <div class="row"><span>Подсветка</span><b id="vLed">—</b></div>
+        <div class="row nb"><span>Подсветка</span><b id="vLed">—</b></div>
         <input type="range" id="sLed" min="0" max="100" aria-label="Яркость подсветки" oninput="homeBr.value=this.value;ledBrInput(this.value)">
-        <div id="ledColBox"><div class="row"><span>Цвет подсветки</span></div>
+        <div id="ledColBox"><div class="row nb"><span>Цвет подсветки</span></div>
         <input type="range" class="hue" id="ledHue" min="0" max="285" aria-label="Цвет подсветки" oninput="homeHue.value=this.value;ledColInput(this.value)"></div>
         <div class="hint" id="ledHint"></div>
       </div>
