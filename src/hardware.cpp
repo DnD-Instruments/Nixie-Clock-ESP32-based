@@ -48,9 +48,18 @@ void initEncoderHardware() {
     encoder.setCount(0);
 }
 
+static bool g_oeHold = false;
+
 void setDisplayOutputEnabled(bool enabled) {
     displayOutputEnabled = enabled;
-    digitalWrite(SR595_OE_PIN, enabled ? SR595_OE_ACTIVE_LEVEL : SR595_OE_INACTIVE_LEVEL);
+    const bool oe = enabled || g_oeHold;
+    digitalWrite(SR595_OE_PIN, oe ? SR595_OE_ACTIVE_LEVEL : SR595_OE_INACTIVE_LEVEL);
+}
+
+void setDisplayOeHold(bool hold) {
+    if (g_oeHold == hold) return;
+    g_oeHold = hold;
+    setDisplayOutputEnabled(displayOutputEnabled);
 }
 
 bool isDisplayOutputEnabled() {

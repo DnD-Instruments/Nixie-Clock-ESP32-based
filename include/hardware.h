@@ -141,4 +141,7 @@ uint16_t readLightSensorFiltered(uint8_t samples, uint8_t adcResolutionBits);
 
 // Управление OE линии 74HC595 (true = включить выходы, false = погасить индикаторы)
 void setDisplayOutputEnabled(bool enabled);
-bool isDisplayOutputEnabled();
+bool isDisplayOutputEnabled();       // лампы включены (логически), а не уровень на OE
+// ВРЕМЕННО (проверка датчика движения): держать OE 595 включённым и при погашенных лампах — их гасит
+// пустой кадр, а подсветка кнопки на том же 595 продолжает работать. Убрать вместе с проверкой.
+void setDisplayOeHold(bool hold);

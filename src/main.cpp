@@ -106,6 +106,8 @@ static void displayRefreshTask(void* param) {
             // Яркость < 100% (вывод кадрами) нужна на любом экране, кроме антиотравления
             if (isDisplayOutputEnabled() && !isAntiPoisonActive()) {
                 displayManager.serviceAnimations(nowMs);
+            } else if (!isDisplayOutputEnabled() && motionTestActive() && !bootResetPrompting()) {
+                displayManager.serviceAnimations(nowMs);   // ВРЕМЕННО: лампы погашены — обновить подсветку кнопки
             }
         }
 
