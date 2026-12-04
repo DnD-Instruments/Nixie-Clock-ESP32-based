@@ -106,8 +106,6 @@ static void displayRefreshTask(void* param) {
             // Яркость < 100% (вывод кадрами) нужна на любом экране, кроме антиотравления
             if (isDisplayOutputEnabled() && !isAntiPoisonActive()) {
                 displayManager.serviceAnimations(nowMs);
-            } else if (!isDisplayOutputEnabled() && motionTestActive() && !bootResetPrompting()) {
-                displayManager.serviceAnimations(nowMs);   // ВРЕМЕННО: лампы погашены — обновить подсветку кнопки
             }
         }
 
@@ -181,6 +179,9 @@ static uint32_t g_bootHoldUntilMs = 0;
 static bool g_bootFade = false;         // затухание после показа при включении
 static bool g_lampsOn = true;
 static int g_lampsMinute = -1;
+static bool g_motionWake = false;     // лампы горят по датчику движения (см. displayMotionSeen)
+static uint32_t g_motionUntilMs = 0;
+static bool g_motionFade = false;     // уход в сон после движения: сразу затухание
 static bool g_lampsSchedPrev = true;   // расписание/пользователь на прошлом тике: правку расписания применяем сразу
 
 static tm currentLocalTm() {
@@ -219,7 +220,11 @@ bool displayWakeByUser(const char* source) {
 }
 
 void displayReturnToSchedule() {
-    if (displayManager.isSleepOverrideActive()) {
+    if (displayMotionSecondsLeft() >= 0) {
+        g_motionWake = false;
+        g_lampsOn = displayManager.isDisplayActiveBySchedule(currentLocalTm());
+        Console.println("\n[DISP] Включение по движению снято: гашение по расписанию");
+    } else if (displayManager.isSleepOverrideActive()) {
         displayManager.clearSleepOverride();
         g_lampsOn = displayManager.isDisplayActiveBySchedule(currentLocalTm());
         Console.println("\n[DISP] Ручное включение снято: гашение по расписанию");
@@ -264,6 +269,45 @@ bool displayLampsOn() {
 bool displayPreviewOn() { return !g_lampsOn && !alarmWantsLamps() && previewActive(); }
 bool displayGoingToSleep() { return g_goodnight != Goodnight::Off && !g_bootFade; }
 bool displayBootShow() { return g_bootHold || g_bootFade; }
+
+// Датчик движения: погашенные по расписанию лампы горят config.motion_minutes после последнего
+// движения (MOTION_MIN_CYCLE — до следующего интервала активности, как ручное включение).
+// Обратно — плавное затухание без антиотравления: лампы горели недолго.
+// В журнал пишется только включение ламп и их уход в сон, а не каждое срабатывание датчика.
+static bool motionWakeActive() {
+    return g_motionWake && static_cast<int32_t>(g_motionUntilMs - millis()) > 0;
+}
+
+int32_t displayMotionSecondsLeft() {
+    if (!g_motionWake) return -1;
+    const int32_t ms = static_cast<int32_t>(g_motionUntilMs - millis());
+    return ms > 0 ? (ms + 999) / 1000 : 0;
+}
+
+void displayMotionSeen() {
+    const uint8_t m = config.motion_minutes;
+    if (m == 0) return;
+    if (g_motionWake) {   // ещё горят по движению — продлеваем от последнего движения
+        g_motionUntilMs = millis() + static_cast<uint32_t>(m) * 60000UL;
+        return;
+    }
+    if (bootResetPrompting()) return;
+    const tm localTm = currentLocalTm();
+    if (displayManager.isDisplayActiveNow(localTm)) return;   // горят по расписанию или включены вручную
+    if (m == MOTION_MIN_CYCLE) {
+        displayWakeByUser("датчик движения");
+        return;
+    }
+    g_motionWake = true;
+    g_motionFade = false;
+    g_motionUntilMs = millis() + static_cast<uint32_t>(m) * 60000UL;
+    goodnightCancel();
+    g_bootHold = false;
+    g_bootMinuteDone = true;
+    g_lampsOn = true;
+    lightLampsNow(localTm);
+    Console.printf("\n[PIR] Движение: лампы включены на %u мин\n", m);
+}
 
 void displaySleepState(bool& scheduleActive, bool& userWake) {
     const tm localTm = currentLocalTm();
@@ -529,7 +573,7 @@ void setup() {
     displayManager.begin();
     initNTPClient();
     checkTimeSource(); 
-    motionInit();        // датчик движения: режим проверки
+    motionInit();        // датчик движения: включает погашенные лампы
     lightSensorInit();   // VEML7700 на той же шине I2C; нет — работаем без него
     lightSensorReadNow();
     brightnessSnap();    // лампы сразу на яркости по освещённости (нет датчика — 100%)
@@ -842,9 +886,7 @@ void processSecondTick() {
     runtimeCounterOnSecondTick();
     // наработка ламп, приведённая к 100%: горят — прибавляем текущую яркость (антиотравление — полная)
     // подсветка кнопки: горит, пока включён хотя бы один будильник; мигает раз в секунду, пока он звенит
-    if (motionTestActive()) {
-        // подсветкой кнопки управляет проверка датчика движения
-    } else if (alarmIsActive()) {
+    if (alarmIsActive()) {
         nixie6SetButtonLed(tickUtc % 2 == 0);
     } else {
         nixie6SetButtonLed(platformGetCapabilities().alarm_enabled &&
@@ -861,7 +903,15 @@ void processSecondTick() {
     uint8_t currentSecond = tm_info->tm_sec;
     const bool displayActiveByScheduleNow = displayManager.isDisplayActiveBySchedule(local_tm_info);
     const bool overrideWasActive = displayManager.isSleepOverrideActive();
-    const bool scheduleOrUserNow = displayManager.isDisplayActiveNow(local_tm_info);
+    if (g_motionWake && (displayActiveByScheduleNow || displayManager.isSleepOverrideActive())) {
+        g_motionWake = false;   // дальше горят по расписанию или включены вручную
+    } else if (g_motionWake && !motionWakeActive()) {
+        g_motionWake = false;
+        g_motionFade = true;
+        Console.printf("\n[PIR] Движения нет %u мин: лампы гаснут\n", config.motion_minutes);
+    }
+    const bool scheduleOrUserNow = displayManager.isDisplayActiveNow(local_tm_info) || g_motionWake;
+    if (scheduleOrUserNow) g_motionFade = false;
     if (g_lampsMinute < 0) {   // первый тик после старта
         if (scheduleOrUserNow) {
             g_bootMinuteDone = true;
@@ -891,6 +941,10 @@ void processSecondTick() {
             if (scheduleOrUserNow) {
                 goodnightCancel();
                 g_lampsOn = true;
+            } else if (g_lampsOn && g_goodnight == Goodnight::Off && g_motionFade) {
+                g_motionFade = false;   // горели по движению недолго — сразу затухание
+                g_goodnight = Goodnight::Fade;
+                brightnessDimForSleep(true);
             } else if (g_lampsOn && g_goodnight == Goodnight::Off) {
                 // наступило время сна: сначала антиотравление, затухание — потом
                 g_goodnight = Goodnight::AntiPoison;

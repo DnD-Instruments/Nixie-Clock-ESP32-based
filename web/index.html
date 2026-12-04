@@ -457,6 +457,13 @@
       <div class="sched" id="schW"></div>
       <div class="sched" id="schH"></div>
       <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
+      <div id="pirBox" style="display:none;margin-top:10px">
+        <div class="row"><span>Датчик движения</span><select id="pirMin" style="width:auto" onchange="cmd('','pir time '+this.value)">
+          <option value="0">отключён</option><option value="1">1 мин</option><option value="3">3 мин</option><option value="5">5 мин</option>
+          <option value="10">10 мин</option><option value="15">15 мин</option><option value="30">30 мин</option><option value="60">1 час</option>
+          <option value="255">до следующего интервала</option></select></div>
+        <div class="hint">Когда лампы погашены по расписанию, движение включает их на выбранное время. Пока датчик видит движение, время отсчитывается заново.</div>
+      </div>
     </div>
     <h2>Опции отображения</h2>
     <div class="card">
@@ -853,10 +860,14 @@ function render() {
     d_.boot ? 'Часы включены в часы сна: лампы горят 5 с, затем плавно погаснут' :
     d_.toSleep ? 'Лампы уходят в сон: антиотравление и затухание' :
     d_.userWake ? 'Лампы включены вручную до следующего интервала' :
+    d_.pirLeft >= 0 ? 'Лампы включены по движению, погаснут через ' + Math.ceil(d_.pirLeft / 60) + ' мин' :
     'Сейчас лампы погашены по расписанию';
+  const lit_ = d_.userWake || d_.pirLeft >= 0;
   sb.style.display = d_.schedOn ? 'none' : '';
-  sb.textContent = d_.userWake ? 'Погасить' : 'Включить';
-  sb.onclick = () => cmd('', d_.userWake ? 'disp sched' : 'disp wake');
+  sb.textContent = lit_ ? 'Погасить' : 'Включить';
+  sb.onclick = () => cmd('', lit_ ? 'disp sched' : 'disp wake');
+  $('pirBox').style.display = d_.pirOk ? '' : 'none';
+  setIf('pirMin', String(d_.pirMin ?? 0));
   setIf('sFx', s.display.fx); $('vFx').textContent = fxText(s.display.fx);
   document.documentElement.style.setProperty('--fx', (s.display.fx || 0) + 'ms');
   $('bc').checked = s.display.autoBright;
