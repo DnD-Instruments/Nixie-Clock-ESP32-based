@@ -361,19 +361,31 @@
         <button onclick="saveNet(2)">Резервная (2)</button>
       </div>
     </div>
-    <h2>Сохранённые</h2>
+    <h2>Известные сети</h2>
     <div class="card">
-      <div class="row"><span>Сеть 1</span><b id="ssid1">—</b></div>
-      <div class="row"><span>Сеть 2</span><b id="ssid2">—</b></div>
-      <div class="row"><span>Сейчас</span><b id="netNow">—</b></div>
+      <div class="row"><span>Сеть 1</span><b class="net" id="ssid1">—</b></div>
+      <div class="row"><span>Сеть 2</span><b class="net" id="ssid2">—</b></div>
+      <div class="row"><span>Состояние</span><b id="netNow">—</b></div>
+      <div class="row"><span>Адрес</span><b id="netAddr">—</b></div>
+      <div class="row"><span>Имя в сети</span><b id="netHost">—</b></div>
     </div>
-    <h2>Точка доступа часов</h2>
+    <h2>Точка доступа</h2>
     <div class="card">
+      <div class="row"><span>Имя</span><b id="apSsidTxt">—</b></div>
       <div class="row"><span>Работает</span><select id="apMin" style="width:auto" onchange="cmd('wifi','ap time '+this.value)">
         <option value="5">5 мин</option><option value="10">10 мин</option><option value="15">15 мин</option><option value="30">30 мин</option>
         <option value="45">45 мин</option><option value="60">1 ч</option><option value="0">без ограничения</option></select></div>
-      <div class="row"><span>Сейчас</span><b id="apNow">—</b></div>
+      <div class="row"><span>Состояние</span><b id="apNow">—</b></div>
       <div class="hint">Время считается от включения часов и от последнего действия через точку доступа (открытая страница тоже считается). Точка доступа выключается и без сети: часы идут сами, а снова она откроется при следующем включении.</div>
+    </div>
+    <h2 id="pass">Пароль доступа</h2>
+    <div class="card">
+      <div class="pinlbl">Текущий пароль</div><div class="pinrow"><input id="pwOld" type="password" autocomplete="current-password"></div>
+      <div class="pinlbl">Новый пароль</div><div class="pinrow"><input id="pwNew" type="password" autocomplete="new-password"></div>
+      <div class="pinlbl">Новый пароль ещё раз</div><div class="pinrow"><input id="pwNew2" type="password" autocomplete="new-password"><button onclick="passChange()">Сменить</button></div>
+      <div class="hint">Один пароль на вход в веб, обновление прошивки по сети и точку доступа часов. 8–32 символа без пробелов.
+        Забыли — по кабелю: <code>net pass clear</code> сбросит пароль, и веб попросит задать новый.
+        Без кабеля — кнопкой BOOT на работающих часах: держать 10 с, лампы замигают, отпустить и в течение 5 с коротко нажать ещё раз. Сотрутся пароль и сети Wi-Fi.</div>
     </div>
     <h2>NTP</h2>
     <div class="card">
@@ -435,7 +447,7 @@
       <div class="sched" id="schH"></div>
       <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
     </div>
-    <h2>Индикация</h2>
+    <h2>Опции отображения</h2>
     <div class="card">
       <div class="row"><span>Плавная смена цифр</span><b id="vFx">—</b></div>
       <input type="range" id="sFx" min="0" max="600" step="10" oninput="vFx.textContent=fxText(this.value)" onchange="cmd('','disp fx '+this.value)">
@@ -454,19 +466,6 @@
   </section>
 
   <!-- ДАТЧИК СВЕТА -->
-  <section id="pass">
-    <button class="linkbtn" onclick="show('about')">← Устройство</button>
-    <h2>Пароль доступа</h2>
-    <div class="card">
-      <div class="pinlbl">Текущий пароль</div><div class="pinrow"><input id="pwOld" type="password" autocomplete="current-password"></div>
-      <div class="pinlbl">Новый пароль</div><div class="pinrow"><input id="pwNew" type="password" autocomplete="new-password"></div>
-      <div class="pinlbl">Новый пароль ещё раз</div><div class="pinrow"><input id="pwNew2" type="password" autocomplete="new-password"><button onclick="passChange()">Сменить</button></div>
-      <div class="hint">Один пароль на вход в веб, обновление прошивки по сети и точку доступа часов. 8–32 символа без пробелов.
-        Забыли — по кабелю: <code>net pass clear</code> сбросит пароль, и веб попросит задать новый.
-        Без кабеля — кнопкой BOOT на работающих часах: держать 10 с, лампы замигают, отпустить и в течение 5 с коротко нажать ещё раз. Сотрутся пароль и сети Wi-Fi.</div>
-    </div>
-  </section>
-
   <section id="files">
     <button class="linkbtn" onclick="show('about')">← Устройство</button>
     <h2>Файлы на карте <span id="fmFree" style="text-transform:none"></span></h2>
@@ -492,8 +491,9 @@
     <h2>Сеть</h2>
     <div class="card">
       <div class="row"><span>Wi-Fi</span><b id="devNet">—</b></div>
-      <button class="linkbtn" onclick="show('wifi')">Настройки Wi-Fi ›</button>
-      <button class="linkbtn" onclick="show('pass')">Пароль доступа ›</button>
+      <div class="row"><span>Адрес</span><b id="devAddr">—</b></div>
+      <div class="row"><span>Имя в сети</span><b id="devHost">—</b></div>
+      <button class="linkbtn" onclick="show('wifi')">Настройки Wi-Fi и пароль ›</button>
     </div>
     <h2>Изделие</h2>
     <div class="card" id="devCard"></div>
@@ -768,7 +768,7 @@ async function passChange() {
   try {
     const r = await api('/api/password', {old: pwOld.value, new: pwNew.value});
     toast(r.out, !r.ok);
-    if (r.ok) { pwOld.value = pwNew.value = pwNew2.value = ''; show('about'); }
+    if (r.ok) { pwOld.value = pwNew.value = pwNew2.value = ''; }
   } catch (e) {}
 }
 function hm(a) { return pad(a.h) + ':' + pad(a.m); }
@@ -779,7 +779,10 @@ function render() {
   renderClock();
   $('hProd').textContent = String(s.device.product).padStart(3, '0');
   $('hSub').textContent = (s.device.profile || 'нет профиля') + ' · ' + s.device.fw;
-  $('devNet').textContent = s.net.connected ? s.net.ssid + ' · ' + s.net.ip : s.net.ap ? 'точка доступа ' + s.net.apSsid : 'нет сети';
+  $('devNet').textContent = s.net.connected ? s.net.ssid : 'нет подключения';
+  // адреса: в сети — цифровой и имя .local; без сети — адрес точки доступа
+  const addr = s.net.connected ? s.net.ip : s.net.ap ? '192.168.4.1 (точка доступа)' : '—', host = s.net.connected ? s.net.host + '.local' : '—';
+  $('devAddr').textContent = $('netAddr').textContent = addr; $('devHost').textContent = $('netHost').textContent = host;
   $('hNet').innerHTML = s.net.connected ? '<i></i>' + s.net.ssid + ' · ' + s.net.ip
                                         : '<i class="off"></i>' + (s.net.ap ? 'точка доступа ' + s.net.apSsid : 'нет сети');
   const off = s.time.offset >= 0 ? '+' + s.time.offset : s.time.offset;
@@ -802,12 +805,14 @@ function render() {
   $('nextA2').textContent = a[1].on ? hm(a[1]) : 'выкл';
   // WiFi
   $('apBanner').hidden = s.net.connected || !s.net.ap; $('apName').textContent = s.net.apSsid;
-  $('ssid1').textContent = s.net.ssid1 || '—'; $('ssid2').textContent = s.net.ssid2 || '—';
-  $('netNow').textContent = s.net.connected ? s.net.ssid + ', ' + s.net.rssi + ' dBm, ' + s.net.host + '.local' : 'нет подключения';
+  // известные сети: у той, к которой подключены, — зелёная точка
+  [1, 2].forEach(i => { const n = s.net['ssid' + i], el = $('ssid' + i);
+    el.textContent = n || '—'; if (n && s.net.connected && n === s.net.ssid) el.insertAdjacentHTML('afterbegin', '<i></i>'); });
+  $('netNow').textContent = s.net.connected ? 'сигнал ' + s.net.rssi + ' dBm' : 'нет подключения';
+  $('apSsidTxt').textContent = s.net.apSsid;
   ['ntp1', 'ntp2', 'ntp3'].forEach((id, i) => setIf(id, s.net.ntp[i]));
   setIf('apMin', String(s.net.apMin ?? 10));
-  $('apNow').textContent = !s.net.ap ? 'выключена' : s.net.apLeft > 0 ? s.net.apSsid + ', ещё ' + Math.ceil(s.net.apLeft / 60) + ' мин'
-    : s.net.apSsid;
+  $('apNow').textContent = !s.net.ap ? 'выключена' : s.net.apLeft > 0 ? 'работает, ещё ' + Math.ceil(s.net.apLeft / 60) + ' мин' : 'работает';
   // будильники
   setIf('a1t', hm(a[0])); $('a1on').checked = a[0].on; setIf('a1mode', a[0].once ? 'once' : 'daily');
   setIf('a2t', hm(a[1])); $('a2on').checked = a[1].on;
