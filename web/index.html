@@ -96,8 +96,8 @@
 
   .tubes { display: flex; justify-content: center; align-items: center; gap: .07em;
            font-size: clamp(40px, 13.2vw, 92px); }
-  .nixie { box-shadow: inset 0 0 .08em #000, 0 0 0 1px #2a1c15, 0 0 .22em color-mix(in srgb, var(--led, #000) calc(var(--ledA, 0) * 55%), transparent);
-           border-radius: .09em; transition: box-shadow .4s; }   /* ореол подсветки вокруг колбы */
+  .nixie { box-shadow: inset 0 0 .08em #000, 0 0 0 1px #2a1c15, 0 0 .22em color-mix(in srgb, var(--led, #000) calc(var(--ledA, 0) * 40%), transparent);
+           border-radius: .16em; transition: box-shadow .4s; }   /* ореол подсветки вокруг колбы */
   .nixie .digit { transition-duration: var(--fx, 140ms); }
   .nixie .mesh {
     background-image:
@@ -138,11 +138,11 @@
   .off .acthead { opacity: .35; }
   .act.off, .act .off { opacity: .35; pointer-events: none; }
   #ledColBox.off, #homePanel .off { opacity: .35; }
-  /* Подсветка за лампой: светодиод в центре колбы с ореолом, цвет и яркость — как у ленты сейчас */
-  .nixie .led { background: radial-gradient(ellipse 58% 44% at 50% 52%, var(--led, #000) 0, color-mix(in srgb, var(--led, #000) 35%, transparent) 45%, transparent 100%);
+  /* Подсветка за лампой: колба рассеивает светодиод — только ореол от центра к краю, без яркой точки;
+     цвет и яркость — как у ленты сейчас */
+  .nixie .led { background: radial-gradient(ellipse 62% 50% at 50% 52%, color-mix(in srgb, var(--led, #000) 75%, transparent) 0,
+                  color-mix(in srgb, var(--led, #000) 40%, transparent) 35%, color-mix(in srgb, var(--led, #000) 12%, transparent) 70%, transparent 100%);
                 opacity: var(--ledA, 0); transition: opacity .4s, background .4s; }
-  .nixie .led::after { content: ""; position: absolute; left: 50%; top: 52%; width: .07em; height: .07em; border-radius: 50%;
-                       transform: translate(-50%, -50%); background: color-mix(in srgb, var(--led, #000) 60%, #fff); filter: blur(.02em); }
   .clock[data-led] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   #homePanel { max-height: 0; overflow: hidden; transition: max-height .35s ease, opacity .35s; opacity: 0; text-align: left; padding: 0 8px; }
   #homePanel.open { max-height: 220px; opacity: 1; }
@@ -461,7 +461,7 @@
       <div class="sched" id="schW"></div>
       <div class="sched" id="schH"></div>
       <div class="btns" style="margin-top:8px"><button onclick="cmd('display','dacw')">Будни → выходные</button><button onclick="cmd('display','dach')">Выходные → будни</button></div>
-      <div id="pirBox" style="display:none;margin-top:10px">
+      <div id="pirBox" style="display:none;margin-top:12px;padding-top:2px;border-top:1px solid var(--line)">
         <div class="row"><span>Датчик движения <i id="pirDot" class="pirdot" title="Горит, пока датчик видит движение"></i></span><select id="pirMin" style="width:auto" onchange="cmd('','pir time '+this.value)">
           <option value="0">отключён</option><option value="1">1 мин</option><option value="3">3 мин</option><option value="5">5 мин</option>
           <option value="10">10 мин</option><option value="15">15 мин</option><option value="30">30 мин</option><option value="60">1 час</option>
@@ -662,7 +662,9 @@ function renderClock() {
   const h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60, s = sec % 60;
   const str = (clockBase.h12 ? String(h % 12 || 12).padStart(2, ' ') : pad(h)) + pad(m) + pad(s);   // 12 ч: без ведущего нуля, как на лампах
   $('ampm').textContent = clockBase.h12 ? (h < 12 ? 'AM · ' : 'PM · ') : '';
+  const blank0 = tubes[0].cur === -1;
   tubes.forEach((t, i) => t.show(str[i]));
+  if ((tubes[0].cur === -1) !== blank0) ledGlow();   // первая лампа погасла/зажглась — её подсветка тоже
   const half = (Date.now() - clockBase.at) % 1000 >= 500;
   seps.forEach(x => x.classList.toggle('off', half));
   const u = clockBase.utc + Math.floor((Date.now() - clockBase.at) / 1000);
@@ -754,9 +756,10 @@ const ledUi = () => { const v = +$('sLed').value, off = v === 0;
 // яркость свечения в вебе ~ корню из фактической (иначе на 10–20% подсветку не видно)
 function ledGlow() {
   const lamp = Date.now() < ledPrevUntil ? Math.max(ledLampK, ledBrightK) : ledLampK;
-  const k = +$('sLed').value / 100 * lamp, a = k > 0 ? Math.min(1, .25 + .75 * Math.sqrt(k)) : 0;
+  const k = +$('sLed').value / 100 * lamp, a = k > 0 ? Math.min(.8, .2 + .6 * Math.sqrt(k)) : 0;   // чуть тусклее, как вживую
   const t = Date.now() / 1000;
-  tubes.forEach((tb, i) => { tb.style.setProperty('--ledA', a.toFixed(3));
+  // погашенная лампа (12 ч, час без ведущего нуля) — часы гасят и её светодиод
+  tubes.forEach((tb, i) => { tb.style.setProperty('--ledA', (tb.cur === -1 ? 0 : a).toFixed(3));
     tb.style.setProperty('--led', '#' + (ledAutoOn ? hueHex(Math.round(i * 60 + t * 6) % 360) : hueHex($('ledHue').value))); });
 }
 setInterval(() => { if (ledAutoOn) ledGlow(); }, 1000);
