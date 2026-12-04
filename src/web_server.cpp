@@ -4,6 +4,7 @@
 #include "web_server.h"
 
 #include "config.h"
+#include "motion_sensor.h"
 #include "hardware.h"
 #include "identity.h"
 #include "net_manager.h"
@@ -309,6 +310,9 @@ void handleState() {
         dsp["alarmLit"] = alarmWantsLamps();   // горят из-за будильника
         dsp["preview"] = displayPreviewOn();   // горят 5 с: настройка подсветки
         dsp["toSleep"] = displayGoingToSleep();   // уход в сон: антиотравление, затухание
+        dsp["pir"] = motionNow();                // датчик движения сейчас (проверка)
+        dsp["pirN"] = motionCount();
+        dsp["pirPin"] = motionPin();
         dsp["boot"] = displayBootShow();          // включили в часы сна: 5 с показа, затем затухание
     }
     dsp["autoBright"] = config.brightness_control_enabled;

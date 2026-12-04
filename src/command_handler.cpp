@@ -2,6 +2,7 @@
 #include "led_strip.h"
 #include "command_handler.h"
 #include "config.h"
+#include "motion_sensor.h"
 #include "time_utils.h"
 #include "alarm_handler.h"
 #include "hardware.h"
@@ -286,6 +287,7 @@ void handleCommand(String command) {
         netPrintStatus();
         return;
     }
+    if (motionHandleCommand(lowerCommand)) return;
     if (lowerCommand.equals("ap on")) {
         netApOn();
         return;
