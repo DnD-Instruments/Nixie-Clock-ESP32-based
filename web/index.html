@@ -626,9 +626,12 @@ setInterval(renderClock, 200);
 const toSec = hms => { const [h, m, s] = hms.split(':').map(Number); return h * 3600 + m * 60 + s; };
 
 // ---------- API
+// Номер входа: ответ 401 на запрос, отправленный до входа, окно входа снова не открывает
+let authGen = 0;
 async function api(path, body) {
+  const g = authGen;
   const r = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
-  if (r.status === 401) { $('login').hidden = false; throw new Error('auth'); }
+  if (r.status === 401) { if (g === authGen) $('login').hidden = false; throw new Error('auth'); }
   return r.json();
 }
 function toast(text, bad) { const t = $('toast'); t.textContent = text; t.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 3500); }
@@ -683,7 +686,7 @@ function greetSet() {
 async function login(e) {
   e.preventDefault();
   const r = await fetch('/api/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: $('pw').value})});
-  if (r.ok) { $('login').hidden = true; refresh(); } else { $('pwErr').textContent = 'Неверный пароль'; }
+  if (r.ok) { authGen++; $('pw').value = ''; $('pwErr').textContent = ''; $('login').hidden = true; refresh(); } else { $('pwErr').textContent = 'Неверный пароль'; }
 }
 
 // ---------- отрисовка состояния

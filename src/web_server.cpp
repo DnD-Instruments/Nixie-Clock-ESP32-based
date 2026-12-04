@@ -35,7 +35,17 @@
 namespace {
 
 WebServer g_server(80);
-String g_sessionToken;          // одна сессия; новая авторизация вытесняет старую
+// Сессии входа: несколько сразу (телефон, ПК...), новая вытесняет самую старую. Хранятся в памяти,
+// которая переживает программный перезапуск (обновление прошивки, reboot): после обновления
+// вход не нужен. После отключения питания — заново.
+constexpr uint8_t kSessions = 6;
+constexpr uint32_t kSessMagic = 0x53455353;   // "SESS"
+struct Sessions {
+    uint32_t magic;
+    uint32_t next;                  // куда писать следующую (по кругу — вытесняется самая старая)
+    char tok[kSessions][33];
+};
+RTC_NOINIT_ATTR Sessions g_sess;
 String g_serviceToken;          // доступ к разделу «Сервис»
 bool g_uploadOk = false;
 String g_uploadMsg;
@@ -52,10 +62,38 @@ bool authorized() {
 #ifndef OTA_PASSWORD
     return true;   // сборка без паролей — доступ без входа (только для разработки)
 #else
-    if (g_sessionToken.length() == 0 || !g_server.hasHeader("Cookie")) return false;
+    if (g_sess.magic != kSessMagic || !g_server.hasHeader("Cookie")) return false;
     const String cookie = g_server.header("Cookie");
-    return cookie.indexOf("sid=" + g_sessionToken) >= 0;
+    const int at = cookie.indexOf("sid=");
+    if (at < 0) return false;
+    const String sid = cookie.substring(at + 4, at + 4 + 32);
+    if (sid.length() != 32) return false;
+    for (uint8_t i = 0; i < kSessions; ++i)
+        if (g_sess.tok[i][0] && sid == g_sess.tok[i]) return true;
+    return false;
 #endif
+}
+
+void sessionsInit() {
+    static bool done = false;   // только при старте прошивки
+    if (done) return;
+    done = true;
+    const esp_reset_reason_t r = esp_reset_reason();
+    const bool kept = r == ESP_RST_SW || r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT;
+    if (kept && g_sess.magic == kSessMagic && g_sess.next < 1000000) {
+        for (uint8_t i = 0; i < kSessions; ++i) g_sess.tok[i][32] = 0;
+        return;
+    }
+    memset(&g_sess, 0, sizeof(g_sess));
+    g_sess.magic = kSessMagic;
+}
+
+// Новая сессия: выдать cookie
+void newSession() {
+    char* tok = g_sess.tok[g_sess.next % kSessions];
+    for (int i = 0; i < 16; ++i) snprintf(tok + i * 2, 3, "%02x", static_cast<unsigned>(esp_random() & 0xFF));
+    g_sess.next++;
+    g_server.sendHeader("Set-Cookie", String("sid=") + tok + "; Path=/; HttpOnly; SameSite=Strict");
 }
 
 bool requireAuth() {
@@ -162,10 +200,7 @@ void handleLogin() {
         return;
     }
 #endif
-    char tok[33];
-    for (int i = 0; i < 16; ++i) snprintf(tok + i * 2, 3, "%02x", static_cast<unsigned>(esp_random() & 0xFF));
-    g_sessionToken = tok;
-    g_server.sendHeader("Set-Cookie", "sid=" + g_sessionToken + "; Path=/; HttpOnly; SameSite=Strict");
+    newSession();
     g_server.send(200, "application/json", "{\"ok\":true}");
 }
 
@@ -443,10 +478,7 @@ void handlePassword() {
     } else {
         otaApplyPassword();
         if (firstRun) {   // сразу входим с новым паролем
-            char tok[33];
-            for (int i = 0; i < 16; ++i) snprintf(tok + i * 2, 3, "%02x", static_cast<unsigned>(esp_random() & 0xFF));
-            g_sessionToken = tok;
-            g_server.sendHeader("Set-Cookie", "sid=" + g_sessionToken + "; Path=/; HttpOnly; SameSite=Strict");
+            newSession();
         }
         out["ok"] = true;
         out["out"] = firstRun ? "Пароль задан" : "Пароль изменён: веб и обновление по сети — сразу, точка доступа часов — при следующем включении";
@@ -565,6 +597,7 @@ void webInit() {
         }
     });
     g_server.onNotFound(handleIndex);   // портал и любые пути — на страницу
+    sessionsInit();
     g_server.begin();
     g_started = true;
     Console.printf("\n[WEB] Веб-интерфейс: http://%s.local/ (или IP часов)", netHostname());
