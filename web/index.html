@@ -111,6 +111,9 @@
   .sep.off i { opacity: .12; }
   .date { color: var(--muted); margin-top: 8px; }
   .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  /* единый отступ кнопок от текста и строк над ними внутри карточки */
+  .card > .btns, .card > div > .btns, .hint + button, .hint + .btns { margin-top: 10px; }
+  .card > .btns:first-child { margin-top: 0; }
   button, .btn { appearance: none; border: 1px solid var(--line); background: #2a231e;
                  color: var(--text); border-radius: 12px; padding: 12px; font-size: 15px;
                  width: 100%; }
