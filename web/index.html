@@ -209,6 +209,11 @@
             padding: 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; margin-top: 10px; }
   button.danger { border-color: var(--bad); color: var(--bad); }
   /* выбор режима «или-или» */
+  .rt { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 8px; align-items: center; margin-top: 8px; }
+  .rt b { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .rt span { color: var(--muted); font-size: 14px; }
+  .rt select, .rt input { padding: 6px 8px; }
+  .rt select:disabled, .rt input:disabled { opacity: .6; }
   .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 4px; }
   .seg button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 9px 6px; }
   .seg button.on { background: linear-gradient(#ff9a3c, var(--glow)); color: #1a0b04; font-weight: 600; }
@@ -307,19 +312,22 @@
       </div>
       <div id="tzMan" hidden>
       <div class="warn">Только для опытных пользователей. Таблица поясов не используется: часы будут всегда показывать время по смещению и правилам ниже, в том числе после синхронизации. Ошибка здесь — неверное время на часах.</div>
-      <div class="row"><span>Смещение от UTC, ч</span><input type="number" id="mStd" min="-12" max="14" style="width:90px" value="0"></div>
-      <div class="row"><span>Летнее время</span><label class="toggle"><input type="checkbox" id="mDstOn" onchange="mRules.hidden=!this.checked"><b></b></label></div>
+      <div class="row"><span>Смещение от UTC, ч</span><input type="number" id="mStd" min="-12" max="14" style="width:90px" value="0" oninput="ruleSet()"></div>
+      <div class="row"><span>Летнее время</span><label class="toggle"><input type="checkbox" id="mDstOn" onchange="mRules.hidden=!this.checked;ruleSet()"><b></b></label></div>
       <div id="mRules" hidden>
-        <div class="row"><span>Добавка летом, ч</span><input type="number" id="mAdd" min="1" max="2" style="width:90px" value="1"></div>
-        <div class="row"><span>Правила</span><select id="mEu" style="width:auto" onchange="mCustom.hidden=this.value==='eu'">
-          <option value="eu">европейские</option><option value="custom">свои</option></select></div>
-        <div id="mCustom" hidden>
-          <div class="hint">Начало и конец: месяц (1–12), неделя (1–4, 5 — последняя), день (0 — вс … 6 — сб), час.</div>
-          <div class="grid2" style="margin-top:6px"><input id="r0" placeholder="мес" value="3"><input id="r1" placeholder="нед" value="5">
-            <input id="r2" placeholder="день" value="0"><input id="r3" placeholder="час" value="2">
-            <input id="r4" placeholder="мес" value="10"><input id="r5" placeholder="нед" value="5">
-            <input id="r6" placeholder="день" value="0"><input id="r7" placeholder="час" value="3"></div>
+        <div class="row"><span>Добавка летом, ч</span><input type="number" id="mAdd" min="1" max="2" style="width:90px" value="1" oninput="ruleSet()"></div>
+        <div class="row"><span>Правила</span><select id="mEu" style="width:auto" onchange="ruleSet()">
+          <option value="eu">Евросоюз</option><option value="us">США и Канада</option><option value="au">Австралия (юго-восток)</option>
+          <option value="nz">Новая Зеландия</option><option value="custom">свои</option></select></div>
+        <div class="hint" id="ruleHint"></div>
+        <div class="rt">
+          <span></span><b>Начало летнего</b><b>Конец летнего</b>
+          <span>Месяц</span><select id="r0"></select><select id="r4"></select>
+          <span>Неделя</span><select id="r1"></select><select id="r5"></select>
+          <span>День</span><select id="r2"></select><select id="r6"></select>
+          <span>Час</span><input type="number" id="r3" min="0" max="23"><input type="number" id="r7" min="0" max="23">
         </div>
+        <div class="hint">Час — местное время на часах в момент перевода: для начала — зимнее, для конца — летнее. Пример «последнее воскресенье марта, 2:00».</div>
       </div>
       <button class="primary" style="margin-top:10px" onclick="applyManual()">Применить ручной пояс</button>
       </div>
@@ -795,7 +803,9 @@ function render() {
   if (tzView === null) tzShow(s.time.manual ? 'man' : 'city');
   if (tmView === null) tmShow(s.time.autoSync ? 'net' : 'man');
   if (s.time.manual && !manFilled) { manFilled = true; setIf('mStd', s.time.mStd); mDstOn.checked = s.time.mDst !== s.time.mStd;
-    mRules.hidden = !mDstOn.checked; if (mDstOn.checked) setIf('mAdd', s.time.mDst - s.time.mStd); }
+    mRules.hidden = !mDstOn.checked; if (mDstOn.checked) setIf('mAdd', s.time.mDst - s.time.mStd);
+    if (s.time.mRules && s.time.mRules[0]) { ruleFill(s.time.mRules); mEu.value = ruleDetect(s.time.mRules, s.time.mStd, s.time.mDst - s.time.mStd); }
+    ruleSet(); }
   const ru = s.time.rules || {}, dd = t => new Date(t * 1000).toLocaleDateString('ru-RU');
   $('tzRules').textContent = s.time.manual ? '—' : ru.online ? 'из интернета, сохранены ' + dd(ru.at) + ' (во встроенной таблице устарели)'
     : !ru.checked ? 'встроенная таблица, сверка — при синхронизации' : ru.match ? 'встроенная таблица, совпадает с интернетом (проверено ' + dd(ru.checked) + ')' : 'обновлены из интернета';
@@ -1063,6 +1073,33 @@ function fillTz() {
   });
 }
 function applyTz() { const v = $('tzSel').value; if (v) { tzView = null; cmd('time', 'tz set ' + v); } }
+// Правила летнего времени для ручного пояса: готовые наборы (поля только для чтения) или свои.
+// Порядок: месяц, неделя (1-4, 5 — последняя), день (0 — вс), час — начало, затем то же для конца.
+// ЕС переводит в 01:00 UTC, поэтому местный час зависит от смещения.
+const RULESETS = {
+  eu: {r: (s, a) => [3, 5, 0, 1 + s, 10, 5, 0, 1 + s + a], hint: 'Последнее воскресенье марта → последнее воскресенье октября, в 01:00 UTC (часы в таблице — местные для вашего смещения).'},
+  us: {r: () => [3, 2, 0, 2, 11, 1, 0, 2], hint: 'Второе воскресенье марта, 2:00 → первое воскресенье ноября, 2:00.'},
+  au: {r: () => [10, 1, 0, 2, 4, 1, 0, 3], hint: 'Южное полушарие: летнее с первого воскресенья октября, 2:00 по первое воскресенье апреля, 3:00 (Сидней, Мельбурн, Канберра, Хобарт).'},
+  nz: {r: () => [9, 5, 0, 2, 4, 1, 0, 3], hint: 'Южное полушарие: последнее воскресенье сентября, 2:00 → первое воскресенье апреля, 3:00.'},
+};
+(() => { const MON = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'],
+  WK = ['1-я', '2-я', '3-я', '4-я', 'последняя'], DW = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  const fill = (id, list, base) => list.forEach((t, i) => $(id).add(new Option(t, i + base)));
+  ['r0', 'r4'].forEach(id => fill(id, MON, 1)); ['r1', 'r5'].forEach(id => fill(id, WK, 1)); ['r2', 'r6'].forEach(id => fill(id, DW, 0)); })();
+const ruleVals = () => [0, 1, 2, 3, 4, 5, 6, 7].map(i => +$('r' + i).value);
+const ruleFill = v => v.forEach((x, i) => $('r' + i).value = x);
+function ruleSet() {
+  const k = mEu.value, p = RULESETS[k], custom = k === 'custom';
+  if (p) ruleFill(p.r(+mStd.value, +mAdd.value));
+  for (let i = 0; i < 8; i++) $('r' + i).disabled = !custom;
+  ruleHint.textContent = custom ? 'Задайте начало и конец летнего времени сами.' : p.hint;
+}
+ruleSet();
+// по сохранённым правилам узнать набор (или «свои»)
+function ruleDetect(v, s, a) {
+  for (const k in RULESETS) if (RULESETS[k].r(s, a).every((x, i) => x === v[i])) return k;
+  return 'custom';
+}
 // Вкладки «По локации | Вручную» и «Из интернета | Вручную». Переключение только показывает блок;
 // меняется настройка кнопкой «Применить»/«Установить» (время из интернета — сразу).
 let tzView = null, tmView = null, manFilled = false;
@@ -1077,7 +1114,7 @@ async function tmNetOn() { tmView = null; if (S && !S.time.autoSync) await cmd('
 function applyManual() {
   tzView = null;
   let c = 'tz offset ' + (+mStd.value >= 0 ? '+' : '') + (+mStd.value);
-  if (mDstOn.checked) { c += ' dst ' + (+mAdd.value); if (mEu.value === 'custom') c += ' ' + [0,1,2,3,4,5,6,7].map(i => +$('r' + i).value).join(' '); }
+  if (mDstOn.checked) { if (mEu.value !== 'custom') ruleSet(); c += ' dst ' + (+mAdd.value) + ' ' + ruleVals().join(' '); }
   cmd('time', c);
 }
 async function setLocal() {

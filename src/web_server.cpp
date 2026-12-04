@@ -261,6 +261,12 @@ void handleState() {
     t["manual"] = strcmp(config.time_config.timezone_name, "MANUAL") == 0;
     t["mStd"] = config.time_config.manual_std_offset;
     t["mDst"] = config.time_config.manual_dst_offset;
+    {   // ручные правила DST: начало (месяц, неделя 1-4/5 — последняя, день 0 — вс, час) и конец
+        const auto& c = config.time_config;
+        JsonArray mr = t["mRules"].to<JsonArray>();
+        for (uint8_t v : {c.manual_dst_start_month, c.manual_dst_start_week, c.manual_dst_start_dow, c.manual_dst_start_hour,
+                          c.manual_dst_end_month, c.manual_dst_end_week, c.manual_dst_end_dow, c.manual_dst_end_hour}) mr.add(v);
+    }
     // правила DST: rules.online — действуют правила из интернета (отличаются от таблицы), at — когда
     // сохранены; checked — последняя сверка после включения (0 — не было), match — совпали с таблицей
     JsonObject ru = t["rules"].to<JsonObject>();
