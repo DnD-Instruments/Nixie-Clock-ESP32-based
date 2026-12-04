@@ -96,7 +96,13 @@ void newSession() {
     g_server.sendHeader("Set-Cookie", String("sid=") + tok + "; Path=/; HttpOnly; SameSite=Strict");
 }
 
+// Запрос пришёл через точку доступа часов — продлить её работу
+void noteApActivity() {
+    if (netIsApActive() && g_server.client().localIP() == WiFi.softAPIP()) netApActivity();
+}
+
 bool requireAuth() {
+    noteApActivity();
     if (authorized()) return true;
     g_server.send(401, "application/json", "{\"error\":\"auth\"}");
     return false;
@@ -191,6 +197,7 @@ void handleServiceLogin() {
 }
 
 void handleLogin() {
+    noteApActivity();
 #ifdef OTA_PASSWORD
     JsonDocument in;
     if (!accessPasswordSet()) { g_server.send(200, "application/json", "{\"ok\":true}"); return; }
@@ -206,6 +213,7 @@ void handleLogin() {
 
 // ---------- страница
 void handleIndex() {
+    noteApActivity();
     // Портал точки доступа: запросы на чужие имена (проверка соединения телефона) — на часы
     if (netIsApActive()) {
         const String host = g_server.hostHeader();
@@ -313,6 +321,8 @@ void handleState() {
     net["host"] = netHostname();
     net["ap"] = netIsApActive();
     net["apSsid"] = netApSsid();
+    net["apMin"] = config.ap_minutes;
+    net["apLeft"] = netApSecondsLeft();
     net["ssid1"] = config.wifi_ssid;
     net["ssid2"] = config.wifi_ssid_2;
     JsonArray ntp = net["ntp"].to<JsonArray>();

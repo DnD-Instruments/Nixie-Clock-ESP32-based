@@ -19,7 +19,6 @@ enum class NetState : uint8_t {
 
 constexpr uint32_t kConnectTimeoutMs = 15000;
 constexpr uint32_t kRetryPeriodMs = 60000;
-constexpr uint32_t kApOffDelayMs = 60000;  // после подключения точка доступа гаснет через минуту
 
 NetState g_state = NetState::NoNetworks;
 uint8_t g_slot = 1;
@@ -28,7 +27,7 @@ uint32_t g_deadline = 0;
 bool g_reportResult = false;     // печатать результат (после смены сети пользователем)
 volatile uint8_t g_lastReason = 0;
 bool g_apActive = false;
-uint32_t g_apOffAt = 0;
+uint32_t g_apLastAct = 0;       // последнее действие через точку доступа (или её включение)
 bool g_mdnsStarted = false;
 DNSServer g_dns;
 char g_hostname[24] = "nixie";
@@ -63,6 +62,8 @@ bool reasonIsFinal(uint8_t r) {
 void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
     if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
         g_lastReason = info.wifi_sta_disconnected.reason;
+    } else if (event == ARDUINO_EVENT_WIFI_AP_STACONNECTED) {
+        g_apLastAct = millis();   // к точке доступа подключились — тоже действие
     }
 }
 
@@ -78,7 +79,7 @@ void startAp() {
     g_dns.setErrorReplyCode(DNSReplyCode::NoError);
     g_dns.start(53, "*", WiFi.softAPIP());   // портал: любое имя -> часы
     g_apActive = true;
-    g_apOffAt = 0;
+    g_apLastAct = millis();
     Console.printf("\n[NET] Точка доступа %s, адрес http://%s/", g_apSsid, WiFi.softAPIP().toString().c_str());
 }
 
@@ -88,7 +89,7 @@ void stopAp() {
     WiFi.softAPdisconnect(true);
     WiFi.mode(WIFI_STA);
     g_apActive = false;
-    Console.print("\n[NET] Точка доступа выключена (есть подключение к сети)");
+    Console.printf("\n[NET] Точка доступа выключена: %u мин без действий через неё", static_cast<unsigned>(config.ap_minutes));
 }
 
 void startMdns() {
@@ -134,10 +135,13 @@ void netInit() {
     WiFi.setAutoReconnect(true);
     WiFi.setHostname(g_hostname);
     WiFi.onEvent(onWifiEvent, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+    WiFi.onEvent(onWifiEvent, ARDUINO_EVENT_WIFI_AP_STACONNECTED);
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
 
     if (anyConfigured()) {
+        // точка доступа при включении — всегда: зайти на часы, даже если сеть есть, но недоступна с телефона
+        startAp();
         g_firstSlot = slotConfigured(1) ? 1 : 2;
         beginSlot(g_firstSlot);
     } else {
@@ -178,7 +182,6 @@ void netProcess() {
                 Console.printf("\n[NET] ПОДКЛЮЧЕНО: %s, IP %s, сигнал %d dBm, http://%s.local/",
                                slotSsid(g_slot), WiFi.localIP().toString().c_str(), WiFi.RSSI(), g_hostname);
                 startMdns();
-                if (g_apActive) g_apOffAt = now + kApOffDelayMs;
                 g_reportResult = false;
             } else if (static_cast<int32_t>(now - g_deadline) >= 0 || reasonIsFinal(g_lastReason)) {
                 Console.printf("\n[NET] НЕ ПОДКЛЮЧИЛОСЬ к %s: %s (код %u)", slotSsid(g_slot),
@@ -198,8 +201,7 @@ void netProcess() {
                 Console.print("\n[NET] Связь с сетью потеряна, переподключаюсь");
                 g_firstSlot = g_slot;
                 beginSlot(g_slot);
-            } else if (g_apActive && g_apOffAt != 0 && static_cast<int32_t>(now - g_apOffAt) >= 0 &&
-                       WiFi.softAPgetStationNum() == 0) {
+            } else if (g_apActive && netApSecondsLeft() == 0) {
                 stopAp();
             }
             break;
@@ -224,7 +226,25 @@ void netReconnect(uint8_t slot) {
     Console.print("\n[NET] Переподключение к новой сети через 1,5 с...");
 }
 
-void netApOn() { startAp(); }
+void netApOn() {
+    startAp();
+    g_apLastAct = millis();
+}
+
+void netApActivity() {
+    if (g_apActive) g_apLastAct = millis();
+}
+
+int32_t netApSecondsLeft() {
+    if (!g_apActive) return 0;
+    if (config.ap_minutes == 0 || g_state != NetState::Connected) return -1;
+    const uint32_t passed = millis() - g_apLastAct, limit = static_cast<uint32_t>(config.ap_minutes) * 60000UL;
+    return passed >= limit ? 0 : static_cast<int32_t>((limit - passed + 999) / 1000);
+}
+
+bool netApMinutesValid(long m) {
+    return m == 0 || m == 5 || m == 10 || m == 15 || m == 30 || m == 45 || m == 60;
+}
 
 bool netIsConnected() { return WiFi.status() == WL_CONNECTED; }
 bool netIsApActive() { return g_apActive; }
@@ -243,5 +263,9 @@ void netPrintStatus() {
     }
     Console.printf("\n[NET] Точка доступа: %s", g_apActive ? g_apSsid : "выкл");
     if (g_apActive) Console.printf(", http://%s/", WiFi.softAPIP().toString().c_str());
+    const int32_t left = netApSecondsLeft();
+    if (g_apActive && left > 0) Console.printf(", погаснет через %ld мин %ld с", static_cast<long>(left / 60), static_cast<long>(left % 60));
+    if (config.ap_minutes) Console.printf("\n[NET] Время работы точки доступа: %u мин после включения и последнего действия", static_cast<unsigned>(config.ap_minutes));
+    else Console.print("\n[NET] Время работы точки доступа: без ограничения");
     Console.println();
 }
