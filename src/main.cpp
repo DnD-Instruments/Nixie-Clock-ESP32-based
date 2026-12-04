@@ -169,6 +169,13 @@ static void stopCathodesAntiPoisonProcedure(const char* reason = nullptr) {
 
 // Лампы горят / погашены. Расписание сверяется на смене минуты: после включения питания лампы
 // горят до конца текущей минуты, затем подчиняются расписанию. Действия пользователя — сразу.
+// Включение питания в часы сна: лампы горят 5 с, затем плавно гаснут — без антиотравления
+// (часы только включили, перебирать цифры незачем). Первая смена минуты сон не запускает.
+static constexpr uint32_t kBootShowMs = 5000;
+static bool g_bootMinuteDone = false;   // старт обработан (показ 5 с прошёл или лампы и так по расписанию)
+static bool g_bootHold = false;         // идут 5 с показа после включения
+static uint32_t g_bootHoldUntilMs = 0;
+static bool g_bootFade = false;         // затухание после показа при включении
 static bool g_lampsOn = true;
 static int g_lampsMinute = -1;
 
@@ -199,6 +206,8 @@ bool displayWakeByUser(const char* source) {
     }
     displayManager.triggerSleepOverrideIfNeeded(localTm);
     goodnightCancel();
+    g_bootHold = false;   // разбудили во время показа после включения — дальше как обычное включение
+    g_bootMinuteDone = true;
     g_lampsOn = true;
     lightLampsNow(localTm);
     Console.printf("\n[DISP] Лампы включены (%s) до следующего интервала активности\n", source);
@@ -236,20 +245,21 @@ void displayPreviewBacklight() {
 // до минимальной яркости и только потом погасить. Включение — сразу, без антиотравления.
 enum class Goodnight : uint8_t { Off, AntiPoison, Fade };
 static Goodnight g_goodnight = Goodnight::Off;
-static bool g_bootMinuteDone = false;   // лампы после старта горят минуту и гаснут без ухода в сон
 
 static void goodnightCancel() {
     if (g_goodnight == Goodnight::Off) return;
     if (isAntiPoisonActive()) stopCathodesAntiPoisonProcedure("отмена ухода в сон");
     brightnessDimForSleep(false);
     g_goodnight = Goodnight::Off;
+    g_bootFade = false;
 }
 
 bool displayLampsOn() {
     return g_lampsOn || alarmWantsLamps() || previewActive();
 }
 bool displayPreviewOn() { return !g_lampsOn && !alarmWantsLamps() && previewActive(); }
-bool displayGoingToSleep() { return g_goodnight != Goodnight::Off; }
+bool displayGoingToSleep() { return g_goodnight != Goodnight::Off && !g_bootFade; }
+bool displayBootShow() { return g_bootHold || g_bootFade; }
 
 void displaySleepState(bool& scheduleActive, bool& userWake) {
     const tm localTm = currentLocalTm();
@@ -844,11 +854,28 @@ void processSecondTick() {
     const bool displayActiveByScheduleNow = displayManager.isDisplayActiveBySchedule(local_tm_info);
     const bool overrideWasActive = displayManager.isSleepOverrideActive();
     const bool scheduleOrUserNow = displayManager.isDisplayActiveNow(local_tm_info);
+    if (g_lampsMinute < 0) {   // первый тик после старта
+        if (scheduleOrUserNow) {
+            g_bootMinuteDone = true;
+        } else {
+            g_bootHold = true;
+            g_bootHoldUntilMs = millis() + kBootShowMs;
+            Console.println("\n[DISP] Включение в часы сна: лампы 5 с, затем плавно погаснут");
+        }
+    }
+    if (g_bootHold && static_cast<int32_t>(millis() - g_bootHoldUntilMs) >= 0) {
+        g_bootHold = false;
+        g_bootMinuteDone = true;
+        if (!scheduleOrUserNow && g_lampsOn && g_goodnight == Goodnight::Off) {
+            g_goodnight = Goodnight::Fade;   // сразу затухание, антиотравление пропускаем
+            g_bootFade = true;
+            brightnessDimForSleep(true);
+        }
+    }
     if (g_lampsMinute != local_tm_info.tm_min) {
         if (g_lampsMinute >= 0 && !g_bootMinuteDone) {
-            g_bootMinuteDone = true;   // первая минута после старта: просто по расписанию, без ухода в сон
-            g_lampsOn = scheduleOrUserNow;
-        } else if (g_lampsMinute >= 0) {   // первую минуту после старта лампы горят
+            // идёт показ после включения — смена минуты ничего не делает
+        } else if (g_lampsMinute >= 0) {
             if (scheduleOrUserNow) {
                 goodnightCancel();
                 g_lampsOn = true;
@@ -869,6 +896,7 @@ void processSecondTick() {
     } else if (g_goodnight == Goodnight::Fade && brightnessAtTarget()) {
         brightnessDimForSleep(false);
         g_goodnight = Goodnight::Off;
+        g_bootFade = false;
         g_lampsOn = false;   // погасит этот же тик ниже
     }
     if (g_previewOn && !previewActive()) g_previewOn = false;
@@ -883,6 +911,7 @@ void processSecondTick() {
                                      displayActiveNow &&
                                      displayShowsTimeNow &&
                                      !alarmWantsLamps() &&   // во время будильника видно время, а не перебор цифр
+                                     !g_bootHold && g_goodnight == Goodnight::Off &&   // не в показе после включения и не при уходе в сон
                                      local_tm_info.tm_min == 0 &&
                                      local_tm_info.tm_sec == 1 &&
                                      hourMarker != lastAntiPoisonHourMarker;
