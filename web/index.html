@@ -297,12 +297,12 @@
     <h2>Часовой пояс</h2>
     <div class="card">
       <div class="row"><span>Сейчас</span><b id="tzCur">…</b></div>
-      <div class="seg" style="margin-top:10px"><button id="tzModeCity" onclick="tzMode('city')">По городу</button><button id="tzModeMan" onclick="tzMode('man')">Вручную</button></div>
+      <div class="seg" style="margin-top:10px"><button id="tzModeCity" onclick="tzMode('city')">По локации</button><button id="tzModeMan" onclick="tzMode('man')">Вручную</button></div>
       <div id="tzCity">
-        <div class="hint">Смещение и переходы на летнее время — по правилам выбранного города. При каждой синхронизации часы сверяют встроенную таблицу правил с интернетом; если правила изменились — сохраняют новые и дальше работают по ним и без сети.</div>
-        <input id="tzFilter" placeholder="Поиск: город или пояс" oninput="fillTz()" style="margin-top:8px">
+        <div class="hint">Смещение и переходы на летнее время — по правилам выбранной временной зоны (идентификатор IANA, например Europe/Warsaw: зона общая для всех мест с одинаковыми правилами). При каждой синхронизации часы сверяют встроенную таблицу правил с интернетом; если правила изменились — сохраняют новые и дальше работают по ним и без сети.</div>
+        <input id="tzFilter" placeholder="Поиск: страна, город или зона" oninput="fillTz()" style="margin-top:8px">
         <select id="tzSel" size="6" style="margin-top:8px"></select>
-        <button class="primary" style="margin-top:10px" onclick="applyTz()">Применить город</button>
+        <button class="primary" style="margin-top:10px" onclick="applyTz()">Применить временную зону</button>
         <div class="hint">Правила перехода: <b id="tzRules">—</b></div>
       </div>
       <div id="tzMan" hidden>
@@ -1063,7 +1063,7 @@ function fillTz() {
   });
 }
 function applyTz() { const v = $('tzSel').value; if (v) { tzView = null; cmd('time', 'tz set ' + v); } }
-// Вкладки «По городу | Вручную» и «Из интернета | Вручную». Переключение только показывает блок;
+// Вкладки «По локации | Вручную» и «Из интернета | Вручную». Переключение только показывает блок;
 // меняется настройка кнопкой «Применить»/«Установить» (время из интернета — сразу).
 let tzView = null, tmView = null, manFilled = false;
 function tzShow(m) { $('tzCity').hidden = m !== 'city'; $('tzMan').hidden = m !== 'man';
