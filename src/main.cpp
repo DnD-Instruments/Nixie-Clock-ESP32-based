@@ -15,6 +15,7 @@
 #include "boot_reset.h"
 #include <esp_task_wdt.h>
 #include "brightness_control.h"
+#include "motion_sensor.h"
 #include "ota_manager.h"
 #include "display/display_manager.h"
 #include "display/nixie_6_spi.h"
@@ -525,6 +526,7 @@ void setup() {
     displayManager.begin();
     initNTPClient();
     checkTimeSource(); 
+    motionInit();        // датчик движения: режим проверки
     lightSensorInit();   // VEML7700 на той же шине I2C; нет — работаем без него
     lightSensorReadNow();
     brightnessSnap();    // лампы сразу на яркости по освещённости (нет датчика — 100%)
@@ -659,6 +661,7 @@ void loop() {
     }
     chimeSchedulerService();
     lightSensorService();
+    motionService();
     alarmService();
     // Будильник в период гашения: лампы зажигаются сразу, гаснут по секундному тику
     if (alarmIsActive() && !isDisplayOutputEnabled() && !bootResetPrompting()) {
@@ -836,7 +839,9 @@ void processSecondTick() {
     runtimeCounterOnSecondTick();
     // наработка ламп, приведённая к 100%: горят — прибавляем текущую яркость (антиотравление — полная)
     // подсветка кнопки: горит, пока включён хотя бы один будильник; мигает раз в секунду, пока он звенит
-    if (alarmIsActive()) {
+    if (motionTestActive()) {
+        // подсветкой кнопки управляет проверка датчика движения
+    } else if (alarmIsActive()) {
         nixie6SetButtonLed(tickUtc % 2 == 0);
     } else {
         nixie6SetButtonLed(platformGetCapabilities().alarm_enabled &&
