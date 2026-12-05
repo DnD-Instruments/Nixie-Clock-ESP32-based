@@ -340,6 +340,10 @@ void handleCommand(String command) {
         return;
     }
     // Проверка выходов служебного байта: disp bits 40 — добавить бит 0x40 к кадрам; disp bits 0 — снять
+    if (lowerCommand.equals("disp jitter")) {
+        displayJitterReport();
+        return;
+    }
     if (lowerCommand.startsWith("disp bits")) {
         String arg = lowerCommand.substring(9);
         arg.trim();

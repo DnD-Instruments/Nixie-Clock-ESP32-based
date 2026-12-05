@@ -62,13 +62,26 @@ static void onOtaTransferStartDisplayMarker() {
     displayManager.showOtaTransferStartMarker();
 }
 
-// Такт вывода кадров при яркости < 100% и плавной смене цифр: 2 кГц (раз в 500 мкс) от таймера.
-// vTaskDelay(1) давал только 1 кГц и дрожал вместе с тиком системы.
+// Такт вывода кадров при яркости < 100% и плавной смене цифр: 2 кГц (раз в 500 мкс) от аппаратного
+// таймера, прерывание — на ядре 1 (там же задача вывода). Прежний esp_timer работал через свою задачу
+// на ядре 0 и запаздывал вместе с WiFi: при опросе из веба промежутки до 3 мс — лампы на малой
+// яркости заметно мигали. vTaskDelay(1) давал только 1 кГц и дрожал вместе с тиком системы.
 static constexpr uint32_t DISPLAY_FAST_PERIOD_US = 500;
-static esp_timer_handle_t g_displayTickTimer = nullptr;
+static hw_timer_t* g_displayTickTimer = nullptr;
 
-static void onDisplayTick(void*) {
-    if (g_displayRefreshTaskHandle) xTaskNotifyGive(g_displayRefreshTaskHandle);
+static void IRAM_ATTR onDisplayTick() {
+    BaseType_t woken = pdFALSE;
+    if (g_displayRefreshTaskHandle) vTaskNotifyGiveFromISR(g_displayRefreshTaskHandle, &woken);
+    if (woken) portYIELD_FROM_ISR();
+}
+
+// Аппаратный таймер заводим из задачи вывода: прерывание достаётся ядру, на котором его подключили
+static void startDisplayTickTimer() {
+    g_displayTickTimer = timerBegin(3, 80, true);   // 80 МГц / 80 = 1 МГц
+    if (!g_displayTickTimer) return;
+    timerAttachInterrupt(g_displayTickTimer, &onDisplayTick, true);
+    timerAlarmWrite(g_displayTickTimer, DISPLAY_FAST_PERIOD_US, true);
+    timerAlarmEnable(g_displayTickTimer);
 }
 
 // Быстрый такт: ждём следующего тика таймера (2 кГц). Если таймер не завёлся — как раньше, 1 мс.
@@ -80,8 +93,19 @@ static void waitFastTick() {
     }
 }
 
+static bool g_jitPrevFast = false;
+static volatile uint32_t g_jitLastUs = 0, g_jitMaxUs = 0, g_jitLong = 0, g_jitN = 0;
+void displayJitterReport() {
+    Console.printf("[DISP] Такт ламп: выводов %lu, самый длинный промежуток %lu мкс, промежутков > 1,5 мс: %lu\n",
+                   static_cast<unsigned long>(g_jitN), static_cast<unsigned long>(g_jitMaxUs),
+                   static_cast<unsigned long>(g_jitLong));
+    g_jitN = 0; g_jitMaxUs = 0; g_jitLong = 0;
+}
+
 static void displayRefreshTask(void* param) {
     (void)param;
+    startDisplayTickTimer();
+    if (!g_displayTickTimer) Console.println("\n[DISP][WARN] display tick timer failed, 1 kHz fallback");
 
     while (true) {
         // OTA-передача имеет высший приоритет.
@@ -91,6 +115,18 @@ static void displayRefreshTask(void* param) {
         }
 
         const uint32_t nowMs = millis();
+        {   // замер такта ламп: промежутки между выводами при яркости < 100% (команда disp jitter)
+            const uint32_t us = micros();
+            const bool fast = displayManager.needsFastService();
+            if (g_jitLastUs && fast && g_jitPrevFast) {
+                const uint32_t gap = us - g_jitLastUs;
+                if (gap > g_jitMaxUs) g_jitMaxUs = gap;
+                if (gap > 1500) ++g_jitLong;
+                ++g_jitN;
+            }
+            g_jitLastUs = us;
+            g_jitPrevFast = fast;
+        }
 
         // 1) Высокочастотное обслуживание анимации soft-transition
         // только пока реально показывается время.
@@ -612,19 +648,13 @@ void setup() {
             "disp_refresh",
             4096,
             nullptr,
-            2,
+            5,   // выше loop(), звука (1) и всего остального на ядре 1: вывод на лампы не ждёт
             &g_displayRefreshTaskHandle,
-            1  // Ядро 1: рядом с loop(), но с более высоким приоритетом
+            1  // Ядро 1: WiFi, веб-стек и синхронизация времени — на ядре 0
         );
 
         if (taskOk == pdPASS) {
-            Console.println("\n[DISP] Display refresh task started (core=1, prio=2)");
-            const esp_timer_create_args_t args = {onDisplayTick, nullptr, ESP_TIMER_TASK, "disp_tick", true};
-            if (esp_timer_create(&args, &g_displayTickTimer) != ESP_OK ||
-                esp_timer_start_periodic(g_displayTickTimer, DISPLAY_FAST_PERIOD_US) != ESP_OK) {
-                g_displayTickTimer = nullptr;
-                Console.println("\n[DISP][WARN] display tick timer failed, 1 kHz fallback");
-            }
+            Console.println("\n[DISP] Display refresh task started (core=1, prio=5, hw timer 2 kHz)");
         } else {
             Console.println("\n[DISP][WARN] Failed to start display refresh task");
             g_displayRefreshTaskHandle = nullptr;
