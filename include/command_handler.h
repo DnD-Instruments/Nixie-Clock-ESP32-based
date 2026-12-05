@@ -14,6 +14,7 @@ bool displayLampsOn();                         // лампы сейчас гор
 void displayPreviewBacklight();                // настройка подсветки при погашенных лампах: зажечь на 5 с
 bool displayPreviewOn();                       // лампы горят 5 с из-за настройки подсветки
 bool displayGoingToSleep();                    // идёт уход в сон: антиотравление / затухание
+void displayJitterReport();                     // disp jitter: замер такта ламп (и сброс)
 bool displayBootShow();                        // включение в часы сна: лампы 5 с, затем затухание
 void printHelp();
 void printSystemInfo();
