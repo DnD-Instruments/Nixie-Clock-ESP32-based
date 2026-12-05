@@ -17,3 +17,6 @@ audio/sd_card/system/*.wav
 # Не храним в git (2026-12-05): ffmpeg для convert_hq.py лежит локально; audio/tmp — черновая музыка
 audio/ffmpeg-*/
 audio/tmp/
+
+# Музыка для карты хранится только на диске, не в git (2026-12-05)
+audio/sd_card/
