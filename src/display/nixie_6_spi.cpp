@@ -44,6 +44,7 @@ constexpr bool DEBUG_KEEP_SECONDS_IN_ALARM_VIEW = false;
 
 bool g_softTransitionEnabled = true;
 volatile uint16_t g_brightnessPermille = 1000;
+volatile bool g_pwmBlock = false;   // проверка мерцания: disp pwm block|spread
 uint16_t g_transitionDurationMs = 150;
 
 SPIClass g_displaySpi(HSPI);
@@ -130,7 +131,9 @@ bool Nixie6SpiDriver::pwmStep() {
     if (k < 1) { k = 1; r = 0; }
     const uint32_t s = pwmAcc_ % kSlots;
     pwmAcc_ = static_cast<uint16_t>((s + 1) % kSlots);
-    pwmLit_ = ((s + 1) * k) / kSlots != (s * k) / kSlots;
+    // Проверка мерцания: «блок» — все горящие такты подряд (меньше переключений нагрузки за период),
+    // обычно — вразброс (меньше пульсаций яркости)
+    pwmLit_ = g_pwmBlock ? (s >= kSlots - k) : (((s + 1) * k) / kSlots != (s * k) / kSlots);
     if (s == 0 && r) pwmExtUs_ = static_cast<uint16_t>(r);
     return pwmLit_;
 }
@@ -162,6 +165,7 @@ volatile uint8_t g_testFlags = 0;
 volatile bool g_buttonLed = false;
 void nixie6SetButtonLed(bool on) { g_buttonLed = on; }
 void nixie6SetTestFlags(uint8_t mask) { g_testFlags = mask; }
+void nixie6SetPwmBlock(bool block) { g_pwmBlock = block; }
 uint8_t nixie6GetTestFlags() { return g_testFlags; }
 
 void nixie6SetSoftTransitionEnabled(bool enabled) {

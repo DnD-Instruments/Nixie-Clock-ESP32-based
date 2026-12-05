@@ -362,6 +362,13 @@ void handleCommand(String command) {
         Console.printf("[DISP] Яркость ламп: %s\n", v ? (String(v) + "% (проверка)").c_str() : "по датчику");
         return;
     }
+    // Проверка мерцания: disp pwm block — горящие такты ШИМ подряд, disp pwm spread — вразброс (обычно)
+    if (lowerCommand.equals("disp pwm block") || lowerCommand.equals("disp pwm spread")) {
+        const bool block = lowerCommand.endsWith("block");
+        nixie6SetPwmBlock(block);
+        Console.println(block ? "[DISP] ШИМ ламп: такты подряд (проверка, до перезапуска)" : "[DISP] ШИМ ламп: вразброс (обычный)");
+        return;
+    }
     if (lowerCommand.equals("disp jitter")) {
         displayJitterReport();
         return;
