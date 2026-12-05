@@ -369,6 +369,17 @@ void handleCommand(String command) {
         Console.println(block ? "[DISP] ШИМ ламп: такты подряд (проверка, до перезапуска)" : "[DISP] ШИМ ламп: вразброс (обычный)");
         return;
     }
+    // Проверка мерцания: disp pwm slow 1|2|4|8 — такт ламп 0,5 / 1 / 2 / 4 мс (до перезапуска)
+    if (lowerCommand.startsWith("disp pwm slow ")) {
+        const int n = lowerCommand.substring(14).toInt();
+        if (n != 1 && n != 2 && n != 4 && n != 8) {
+            Console.println("ERR disp pwm slow 1|2|4|8");
+            return;
+        }
+        displaySetTickDivider(static_cast<uint8_t>(n));
+        Console.printf("[DISP] Такт ламп: %u мкс, период ШИМ %u мс%s\n", 500u * n, 8u * n, n == 1 ? " (обычный)" : " (проверка, до перезапуска)");
+        return;
+    }
     if (lowerCommand.equals("disp jitter")) {
         displayJitterReport();
         return;

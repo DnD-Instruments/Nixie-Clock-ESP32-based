@@ -85,9 +85,11 @@ static void startDisplayTickTimer() {
 }
 
 // Быстрый такт: ждём следующего тика таймера (2 кГц). Если таймер не завёлся — как раньше, 1 мс.
+static volatile uint8_t g_tickDiv = 1;   // проверка мерцания: такт ламп реже в 1/2/4/8 раз (disp pwm slow N)
+void displaySetTickDivider(uint8_t n) { g_tickDiv = n; }
 static void waitFastTick() {
     if (g_displayTickTimer) {
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2));
+        for (uint8_t i = 0; i < g_tickDiv; ++i) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(2));
     } else {
         vTaskDelay(pdMS_TO_TICKS(1));
     }
