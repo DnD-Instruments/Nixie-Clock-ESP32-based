@@ -24,6 +24,7 @@ float g_target = kMaxPermille;  // куда идём
 float g_current = kMaxPermille; // где сейчас (дробная — плавность без ступенек)
 uint32_t g_lastTickMs = 0;
 bool g_snap = false;
+uint16_t g_forced = 0;          // проверка: яркость задана командой disp br (0 — по датчику)
 bool g_dimForSleep = false;     // уход в сон: цель — минимум            // следующий шаг — сразу в цель
 
 float targetFor(float logLux) {
@@ -64,6 +65,7 @@ void brightnessService() {
         }
     }
 
+    if (g_forced) g_target = g_forced;
     if (g_dimForSleep) g_target = kMinPermille;
     if (alarmIsActive()) g_target = kMaxPermille;   // будильник: полная яркость при любой освещённости
 
@@ -82,6 +84,7 @@ void brightnessService() {
 }
 
 void brightnessDimForSleep(bool on) { g_dimForSleep = on; }
+void brightnessForceTest(uint16_t permille) { g_forced = permille; }
 bool brightnessAtTarget() { return fabsf(g_current - g_target) < 1.0f; }
 
 void brightnessSnap() {

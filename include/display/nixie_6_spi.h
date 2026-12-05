@@ -159,6 +159,8 @@ private:
 // погашены) в задаче обновления ~1 кГц, с накоплением доли (сигма-дельта): 1000 ступеней.
 void nixie6SetBrightnessPermille(uint16_t permille);
 uint16_t nixie6GetBrightnessPermille();
+void nixie6DarkReport(uint32_t& maxUs, uint32_t& longCount);   // замер тёмных пауз на шине (и сброс)
+uint32_t nixie6DarkSecondMax();                                 // самая длинная тёмная пауза за секунду (и сброс)
 
 // Глобальные runtime-настройки soft-transition для Nixie6.
 void nixie6SetSoftTransitionEnabled(bool enabled);
