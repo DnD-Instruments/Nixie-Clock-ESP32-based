@@ -841,8 +841,9 @@ function render() {
     : !ru.checked ? 'встроенная таблица, сверка — при синхронизации' : ru.match ? 'встроенная таблица, совпадает с интернетом (проверено ' + dd(ru.checked) + ')' : 'обновлены из интернета';
   $('lastSync').textContent = $('tmLast').textContent = s.time.syncing ? 'идёт…' : s.time.lastSync ? new Date(s.time.lastSync * 1000).toLocaleString('ru-RU') : 'не было';
   const a = s.alarms;
-  $('nextA1').textContent = a[0].on ? hm(a[0]) + (a[0].once ? ' (один раз)' : ' (ежедневно)') : 'выкл';
-  $('nextA2').textContent = a[1].on ? hm(a[1]) : 'выкл';
+  // режим отпуска: будильники не звонят — так и пишем
+  $('nextA1').textContent = !a[0].on ? 'выкл' : vacOn ? hm(a[0]) + ' · не зазвонит (отпуск)' : hm(a[0]) + (a[0].once ? ' (один раз)' : ' (ежедневно)');
+  $('nextA2').textContent = !a[1].on ? 'выкл' : vacOn ? hm(a[1]) + ' · не зазвонит (отпуск)' : hm(a[1]);
   // WiFi
   $('apBanner').hidden = s.net.connected || !s.net.ap; $('apName').textContent = s.net.apSsid;
   // известные сети: у той, к которой подключены, — зелёная точка
