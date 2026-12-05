@@ -117,6 +117,8 @@ void handleCommand(String command) {
         const int n = (sp < 0 ? rest : rest.substring(0, sp)).toInt();
         const int who = sp < 0 ? 1 : rest.substring(sp + 1).toInt();
         chimeSchedulerCancel();   // играет то, что запустили позже
+        // Прослушивание звучит как настоящий звонок: с нарастанием, если оно включено у этого будильника
+        audioAlarmRamp(config.alarm_ramp_mask & (who == 2 ? 0x02 : 0x01));
         if (n >= 1 && n <= 99 && audioPlayAlarmMelody(static_cast<uint8_t>(n), who == 2 ? 2 : 1)) {
             Console.printf("Мелодия %d\n", n);
         } else {
