@@ -3,6 +3,7 @@
 #include "command_handler.h"
 #include "config.h"
 #include "motion_sensor.h"
+#include "brightness_control.h"
 #include "time_utils.h"
 #include "alarm_handler.h"
 #include "hardware.h"
@@ -346,6 +347,19 @@ void handleCommand(String command) {
         if (!lowerCommand.equals("vac")) vacationSet(lowerCommand.endsWith("on"), "команда");
         Console.println(vacationActive() ? "[VAC] Режим отпуска: включён (лампы, подсветка, звук и датчики выключены)"
                                          : "[VAC] Режим отпуска: выключен");
+        return;
+    }
+    // Проверка мерцания: disp br 25..100 — яркость ламп вручную (до перезапуска), disp br auto — по датчику
+    if (lowerCommand.startsWith("disp br ")) {
+        String a = lowerCommand.substring(8);
+        a.trim();
+        const int v = a == "auto" ? 0 : a.toInt();
+        if (a != "auto" && (v < 25 || v > 100)) {
+            Console.println("ERR disp br 25..100 | auto");
+            return;
+        }
+        brightnessForceTest(static_cast<uint16_t>(v * 10));
+        Console.printf("[DISP] Яркость ламп: %s\n", v ? (String(v) + "% (проверка)").c_str() : "по датчику");
         return;
     }
     if (lowerCommand.equals("disp jitter")) {

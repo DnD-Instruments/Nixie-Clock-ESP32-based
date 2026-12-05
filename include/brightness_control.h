@@ -11,6 +11,7 @@
 
 void brightnessService();               // из loop()
 void brightnessSnap();
-void brightnessDimForSleep(bool on);    // перед сном по расписанию: плавно к минимуму (как закрытый датчик)
+void brightnessDimForSleep(bool on);
+void brightnessForceTest(uint16_t permille);   // проверка мерцания: яркость вручную (0 — снова по датчику), не сохраняется    // перед сном по расписанию: плавно к минимуму (как закрытый датчик)
 bool brightnessAtTarget();              // плавный ход закончен                  // сразу выставить яркость по освещённости, без плавного хода (старт)
 uint16_t brightnessCurrentPermille();   // текущая яркость ламп, ‰

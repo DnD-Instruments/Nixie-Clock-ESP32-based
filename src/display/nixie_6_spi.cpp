@@ -854,7 +854,35 @@ uint8_t Nixie6SpiDriver::statusFlagsWithSeparators(bool showHmSeparator,
     return static_cast<uint8_t>(flags | g_testFlags);
 }
 
+// Замер: самая длинная «тёмная» пауза на шине (все цифры погашены), пока лампы не в гашении.
+// При 25% нормальная пауза — около 2 мс; больше — лампы гаснут уже по вине вывода кадров.
+static volatile uint32_t g_darkSinceUs = 0, g_darkMaxUs = 0, g_darkLong = 0, g_darkSecMaxUs = 0;
+void nixie6DarkReport(uint32_t& maxUs, uint32_t& longCount) {
+    maxUs = g_darkMaxUs; longCount = g_darkLong;
+    g_darkMaxUs = 0; g_darkLong = 0;
+}
+uint32_t nixie6DarkSecondMax() {   // раз в секунду: самая длинная тёмная пауза за секунду (и сброс)
+    const uint32_t v = g_darkSecMaxUs;
+    g_darkSecMaxUs = 0;
+    return v;
+}
+
 void Nixie6SpiDriver::shiftOut32(uint32_t value) {
+    {
+        const bool dark = (value & 0x00FFFFFFu) == 0x00FFFFFFu;
+        const uint32_t us = micros();
+        if (dark && !blanked_) {
+            if (!g_darkSinceUs) g_darkSinceUs = us;
+        } else if (g_darkSinceUs) {
+            const uint32_t d = us - g_darkSinceUs;
+            if (!blanked_ || !dark) {
+                if (d > g_darkMaxUs) g_darkMaxUs = d;
+                if (d > g_darkSecMaxUs) g_darkSecMaxUs = d;
+                if (d > 4000) ++g_darkLong;
+            }
+            g_darkSinceUs = 0;
+        }
+    }
     const bool reverseBitsInNibble =
         (config.clock_type == CLOCK_TYPE_NIXIE && config.clock_digits == 6 &&
          config.nix6_output_mode == NIX6_OUTPUT_REVERSE_INVERT);

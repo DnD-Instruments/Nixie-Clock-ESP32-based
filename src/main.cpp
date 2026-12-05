@@ -95,10 +95,26 @@ static void waitFastTick() {
 
 static bool g_jitPrevFast = false;
 static volatile uint32_t g_jitLastUs = 0, g_jitMaxUs = 0, g_jitLong = 0, g_jitN = 0;
+// последние промежутки длиннее 1 мс: когда (мс назад) и сколько — ищем, с чем совпадают
+static constexpr uint8_t kJitLog = 24;
+static volatile uint32_t g_jitAt[kJitLog], g_jitGap[kJitLog];
+static volatile uint8_t g_jitHead = 0;
 void displayJitterReport() {
-    Console.printf("[DISP] Такт ламп: выводов %lu, самый длинный промежуток %lu мкс, промежутков > 1,5 мс: %lu\n",
+    Console.printf("[DISP] Такт ламп: выводов %lu, самый длинный промежуток %lu мкс, промежутков > 1,5 мс: %lu; яркость %u\n",
                    static_cast<unsigned long>(g_jitN), static_cast<unsigned long>(g_jitMaxUs),
-                   static_cast<unsigned long>(g_jitLong));
+                   static_cast<unsigned long>(g_jitLong), static_cast<unsigned>(nixie6GetBrightnessPermille()));
+    uint32_t darkMax = 0, darkLong = 0;
+    nixie6DarkReport(darkMax, darkLong);
+    Console.printf("[DISP] Тёмные паузы на шине: самая длинная %lu мкс, длиннее 4 мс: %lu\n",
+                   static_cast<unsigned long>(darkMax), static_cast<unsigned long>(darkLong));
+    const uint32_t now = millis();
+    for (uint8_t i = 0; i < kJitLog; ++i) {
+        const uint8_t k = static_cast<uint8_t>((g_jitHead + i) % kJitLog);
+        if (!g_jitGap[k]) continue;
+        Console.printf("  %lu мс назад: %lu мкс\n", static_cast<unsigned long>(now - g_jitAt[k]),
+                       static_cast<unsigned long>(g_jitGap[k]));
+        g_jitGap[k] = 0;
+    }
     g_jitN = 0; g_jitMaxUs = 0; g_jitLong = 0;
 }
 
@@ -122,6 +138,11 @@ static void displayRefreshTask(void* param) {
                 const uint32_t gap = us - g_jitLastUs;
                 if (gap > g_jitMaxUs) g_jitMaxUs = gap;
                 if (gap > 1500) ++g_jitLong;
+                if (gap > 1000) {
+                    g_jitAt[g_jitHead] = nowMs;
+                    g_jitGap[g_jitHead] = gap;
+                    g_jitHead = static_cast<uint8_t>((g_jitHead + 1) % kJitLog);
+                }
                 ++g_jitN;
             }
             g_jitLastUs = us;
@@ -967,6 +988,13 @@ void processSecondTick() {
                           (config.alarm1.enabled || (config.alarm2.enabled && (config.alarm2.days_mask & 0x7F))));
     }
     lampCounterOnSecond(isDisplayOutputEnabled(), isAntiPoisonActive() ? 1000 : nixie6GetBrightnessPermille());
+    {   // поиск мерцания: лампы горят, а вывод кадров дал тёмную паузу длиннее 4 мс — в журнал
+        const uint32_t dark = nixie6DarkSecondMax();
+        if (dark > 4000 && millis() > 10000 && isDisplayOutputEnabled() && !isAntiPoisonActive()) {   // старт не в счёт
+            Console.printf("\n[DISP] Тёмная пауза на лампах %lu,%lu мс (яркость %u%%)\n", static_cast<unsigned long>(dark / 1000),
+                           static_cast<unsigned long>((dark % 1000) / 100), nixie6GetBrightnessPermille() / 10);
+        }
+    }
 
     time_t currentTime = tickUtc;
     time_t localTime = utcToLocal(currentTime);
