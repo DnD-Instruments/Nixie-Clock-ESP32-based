@@ -409,6 +409,12 @@ void initConfiguration() {
     saveConfig();
   }
   if (!motionMinutesValid(config.motion_minutes)) config.motion_minutes = 0;
+  if (config.vac_cfg_rev != 1) {   // режим отпуска появился после 1.12.0
+    config.vac_cfg_rev = 1;
+    config.vacation = 0;
+    saveConfig();
+  }
+  if (config.vacation > 1) config.vacation = 0;
   // Пояс по городу — правила всегда сверяются с интернетом (отдельного переключателя больше нет)
   if (strcmp(config.time_config.timezone_name, "MANUAL") != 0) config.time_config.automatic_localtime = true;
   if (config.led_cfg_rev != 1) {   // поля подсветки появились после 1.9.0

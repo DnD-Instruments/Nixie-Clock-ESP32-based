@@ -336,10 +336,18 @@ void handleCommand(String command) {
     }
     // Сон дисплея: disp wake — включить лампы до следующего интервала, disp sched — снова по расписанию
     if (lowerCommand.equals("disp wake")) {
-        if (!displayWakeByUser("команда")) Console.println("[DISP] Лампы и так включены");
+        if (vacationActive()) Console.println("ERR режим отпуска: сначала выключите его (vac off)");
+        else if (!displayWakeByUser("команда")) Console.println("[DISP] Лампы и так включены");
         return;
     }
     // Проверка выходов служебного байта: disp bits 40 — добавить бит 0x40 к кадрам; disp bits 0 — снять
+    // Режим отпуска: vac on | vac off | vac — состояние
+    if (lowerCommand.equals("vac") || lowerCommand.equals("vac on") || lowerCommand.equals("vac off")) {
+        if (!lowerCommand.equals("vac")) vacationSet(lowerCommand.endsWith("on"), "команда");
+        Console.println(vacationActive() ? "[VAC] Режим отпуска: включён (лампы, подсветка, звук и датчики выключены)"
+                                         : "[VAC] Режим отпуска: выключен");
+        return;
+    }
     if (lowerCommand.equals("disp jitter")) {
         displayJitterReport();
         return;

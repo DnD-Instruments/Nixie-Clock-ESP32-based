@@ -198,7 +198,7 @@ void checkAlarms() {
 }
 
 void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
-    if (!alarmFeatureEnabled()) {
+    if (!alarmFeatureEnabled() || config.vacation) {   // режим отпуска: будильники не звонят
         return;
     }
 
