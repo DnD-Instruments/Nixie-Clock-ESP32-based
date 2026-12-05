@@ -146,6 +146,7 @@ void chimeSchedulerService() {
 }
 
 void chimeSchedulerOnTick(const tm& localTm) {
+    if (config.vacation) return;   // режим отпуска: бой молчит
     const bool quarterBoundary = (localTm.tm_sec == 0) && ((localTm.tm_min % 15) == 0);
     if (!quarterBoundary) {
         return;

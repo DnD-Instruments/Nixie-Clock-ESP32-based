@@ -232,6 +232,10 @@
   /* точка датчика движения: как погашенное / горящее деление шкалы */
   .pirdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-left: 6px; vertical-align: 1px;
             background: #2a1d15; transition: background .15s, box-shadow .15s; }
+  /* режим отпуска: колбы тёмные, разделы будильников и звука недоступны */
+  .clock.vac .tubes { opacity: .35; }
+  .clock.vac .date { color: var(--glow-hi); }
+  nav a.off, button.off { opacity: .35; pointer-events: none; }
   .pirdot.on { background: var(--glow); box-shadow: 0 0 6px var(--glow); }
   .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
   /* шкала, которую двигают пальцем: ручки — начало и конец интервала */
@@ -275,7 +279,7 @@
 
   <!-- ГЛАВНАЯ -->
   <section id="home" class="on">
-    <div class="card clock" id="clockCard" onclick="if(this.dataset.led!==undefined)homePanel.classList.toggle('open')">
+    <div class="card clock" id="clockCard" onclick="if(this.dataset.led!==undefined&&!vacOn)homePanel.classList.toggle('open')">
       <div class="tubes" id="tubes"></div>
       <div class="date"><span id="ampm"></span><span id="date">…</span></div>
       <!-- нажатие на часы открывает подсветку (только если лента установлена) -->
@@ -294,10 +298,12 @@
       <div class="row"><span>Будильник 1</span><b id="nextA1">…</b></div>
       <div class="row"><span>Будильник 2</span><b id="nextA2">…</b></div>
       <div class="row"><span>12-часовой формат (AM/PM)</span><label class="toggle"><input type="checkbox" id="h12" onchange="cmd('','tf '+(this.checked?12:24))"><b></b></label></div>
+      <div class="row"><span>Режим отпуска</span><label class="toggle"><input type="checkbox" id="vac" onchange="cmd('','vac '+(this.checked?'on':'off'))"><b></b></label></div>
+      <div class="hint" id="vacHint" hidden>Часы идут и сверяют время, но лампы, подсветка, звук, будильники, бой и датчик движения выключены. Выйти из режима — кнопкой на часах или этим переключателем.</div>
     </div>
     <div class="btns">
       <button onclick="cmd('','sync')">Синхронизировать</button>
-      <button onclick="cmd('','a')">Антиотравление</button>
+      <button id="apBtn" onclick="cmd('','a')">Антиотравление</button>
     </div>
     <button style="margin-top:10px" onclick="openTime()">⚙ Время и часовой пояс</button>
     <div class="logo" aria-label="DD Instruments"><b class="lv"><i></i></b><b class="lo"><i></i></b><b class="lb"><i></i></b><b class="lc"><i></i></b></div>
@@ -655,15 +661,16 @@ window.addEventListener('resize', fitMesh);
   }
   fitMesh(); })();
 
+let vacOn = false;   // режим отпуска
 // Время часов: берём из /api/state и ведём локально между опросами
 function renderClock() {
   if (!clockBase) return;
   const sec = clockBase.local + Math.floor((Date.now() - clockBase.at) / 1000);
   const h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60, s = sec % 60;
   const str = (clockBase.h12 ? String(h % 12 || 12).padStart(2, ' ') : pad(h)) + pad(m) + pad(s);   // 12 ч: без ведущего нуля, как на лампах
-  $('ampm').textContent = clockBase.h12 ? (h < 12 ? 'AM · ' : 'PM · ') : '';
+  $('ampm').textContent = clockBase.h12 && !vacOn ? (h < 12 ? 'AM · ' : 'PM · ') : '';
   const blank0 = tubes[0].cur === -1;
-  tubes.forEach((t, i) => t.show(str[i]));
+  tubes.forEach((t, i) => t.show(vacOn ? ' ' : str[i]));   // режим отпуска: лампы погашены, как на часах
   if ((tubes[0].cur === -1) !== blank0) ledGlow();   // первая лампа погасла/зажглась — её подсветка тоже
   const half = (Date.now() - clockBase.at) % 1000 >= 500;
   seps.forEach(x => x.classList.toggle('off', half));
@@ -759,7 +766,7 @@ function ledGlow() {
   const k = +$('sLed').value / 100 * lamp, a = k > 0 ? Math.min(.8, .2 + .6 * Math.sqrt(k)) : 0;   // чуть тусклее, как вживую
   const t = Date.now() / 1000;
   // погашенная лампа (12 ч, час без ведущего нуля) — часы гасят и её светодиод
-  tubes.forEach((tb, i) => { tb.style.setProperty('--ledA', (tb.cur === -1 ? 0 : a).toFixed(3));
+  tubes.forEach((tb, i) => { tb.style.setProperty('--ledA', (tb.cur === -1 || vacOn ? 0 : a).toFixed(3));
     tb.style.setProperty('--led', '#' + (ledAutoOn ? hueHex(Math.round(i * 60 + t * 6) % 360) : hueHex($('ledHue').value))); });
 }
 setInterval(() => { if (ledAutoOn) ledGlow(); }, 1000);
@@ -812,6 +819,12 @@ function render() {
                                         : '<i class="off"></i>' + (s.net.ap ? 'точка доступа ' + s.net.apSsid : 'нет сети');
   const off = s.time.offset >= 0 ? '+' + s.time.offset : s.time.offset;
   $('date').textContent = WD[s.time.wday] + ', ' + s.time.date + ' · ' + s.time.tz + ' (UTC' + off + (s.time.dst ? ', летнее' : '') + ')';
+  vacOn = !!s.display.vac;
+  $('vac').checked = vacOn; $('vacHint').hidden = !vacOn; $('apBtn').classList.toggle('off', vacOn);
+  $('clockCard').classList.toggle('vac', vacOn); ledGlow();
+  if (vacOn) { $('date').textContent = 'Отпуск · часы спят, лампы и звук выключены'; $('homePanel').classList.remove('open'); }
+  document.querySelectorAll('nav a[href="#alarms"], nav a[href="#display"]').forEach(a => a.classList.toggle('off', vacOn));
+  if (vacOn && ($('alarms').classList.contains('on') || $('display').classList.contains('on'))) show('home');
   $('src').textContent = (s.time.approx ? '⚠ приблизительно · ' : '') + (s.time.source === 'DS3231' ? 'DS3231' + (s.time.autoSync ? ' + NTP' : '') : 'внутренние часы ESP32');
   const tzTxt = s.time.manual ? 'ручной, UTC' + (s.time.mStd >= 0 ? '+' : '') + s.time.mStd + (s.time.mDst !== s.time.mStd ? ' (летом ' + (s.time.mDst >= 0 ? '+' : '') + s.time.mDst + ')' : '')
                               : s.time.tz;

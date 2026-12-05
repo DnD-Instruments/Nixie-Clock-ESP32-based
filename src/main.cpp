@@ -241,6 +241,7 @@ static void lightLampsNow(const tm& localTm) {
 // Действие пользователя будит погашенные лампы до начала следующего интервала активности
 // (пропуск текущего интервала сна). Возвращает true, если лампы были погашены.
 bool displayWakeByUser(const char* source) {
+    if (config.vacation) return false;   // режим отпуска выключают отдельно (vacationSet)
     const tm localTm = currentLocalTm();
     if (displayManager.isSleepOverrideActive() || displayManager.isDisplayActiveBySchedule(localTm)) {
         return false;
@@ -277,6 +278,7 @@ static constexpr uint32_t kLedPreviewMs = 5000;
 static bool previewActive() { return g_previewOn && static_cast<int32_t>(g_previewUntilMs - millis()) > 0; }
 
 void displayPreviewBacklight() {
+    if (config.vacation) return;
     if (g_lampsOn || alarmWantsLamps()) return;   // лампы и так горят
     g_previewUntilMs = millis() + kLedPreviewMs;
     if (!g_previewOn) {
@@ -300,6 +302,7 @@ static void goodnightCancel() {
 }
 
 bool displayLampsOn() {
+    if (config.vacation) return false;   // режим отпуска: лампы и подсветка не горят ни по чему
     return g_lampsOn || alarmWantsLamps() || previewActive();
 }
 bool displayPreviewOn() { return !g_lampsOn && !alarmWantsLamps() && previewActive(); }
@@ -314,6 +317,35 @@ static bool motionWakeActive() {
     return g_motionWake && static_cast<int32_t>(g_motionUntilMs - millis()) > 0;
 }
 
+// Режим отпуска: часы идут и синхронизируются, но лампы, подсветка, звук и датчики выключены.
+// Включается из веба или командой vac on, выключается кнопкой/энкодером или из веба — не датчиком.
+static bool stopSoundByUser(const char* source);
+bool vacationActive() { return config.vacation != 0; }
+
+void vacationSet(bool on, const char* source) {
+    if (vacationActive() == on) return;
+    config.vacation = on ? 1 : 0;
+    saveConfig();
+    goodnightCancel();
+    g_motionWake = false;
+    g_motionFade = false;
+    g_bootHold = false;
+    g_bootMinuteDone = true;
+    g_previewOn = false;
+    if (on) {
+        stopSoundByUser(source);
+        if (isAntiPoisonActive()) stopCathodesAntiPoisonProcedure("режим отпуска");
+        displayManager.clearSleepOverride();
+        Console.printf("\n[VAC] Режим отпуска включён (%s): лампы, подсветка, звук и датчики выключены\n", source);
+        return;
+    }
+    Console.printf("\n[VAC] Режим отпуска выключен (%s)\n", source);
+    const tm localTm = currentLocalTm();
+    g_lampsOn = displayManager.isDisplayActiveBySchedule(localTm);
+    if (g_lampsOn) lightLampsNow(localTm);
+    else displayWakeByUser(source);   // вернулись ночью — лампы горят до следующего интервала
+}
+
 int32_t displayMotionSecondsLeft() {
     if (!g_motionWake) return -1;
     const int32_t ms = static_cast<int32_t>(g_motionUntilMs - millis());
@@ -322,7 +354,7 @@ int32_t displayMotionSecondsLeft() {
 
 void displayMotionSeen() {
     const uint8_t m = config.motion_minutes;
-    if (m == 0) return;
+    if (m == 0 || config.vacation) return;
     if (g_motionWake) {   // ещё горят по движению — продлеваем от последнего движения
         g_motionUntilMs = millis() + static_cast<uint32_t>(m) * 60000UL;
         return;
@@ -404,6 +436,10 @@ static bool startCathodesAntiPoisonProcedure() {
 }
 
 static bool ensureDisplayActiveForManualAntiPoison() {
+    if (config.vacation) {
+        Console.println("[ANTIPOISON] Режим отпуска: лампы выключены");
+        return false;
+    }
     const time_t utcNow = getCurrentUTCTime();
     const time_t localNow = utcToLocal(utcNow);
     tm localTm{};
@@ -533,6 +569,11 @@ static bool stopSoundByUser(const char* source) {
 static bool consumeButtonEvent(uint8_t buttonEvent, bool& consumed) {
     if (buttonEvent == BUTTON_PRESSED) consumed = false;
     if (consumed) return true;
+    if (vacationActive()) {   // режим отпуска: любое нажатие только выводит из него
+        if (buttonEvent == BUTTON_PRESSED) vacationSet(false, "кнопка");
+        consumed = true;
+        return true;
+    }
     // Звенит будильник или играет любой звук — кнопка только глушит его; на погашенных лампах —
     // только будит их. Будильник во время сна: первое нажатие — тишина (лампы горят ещё 15 с),
     // второе — лампы остаются до следующего интервала активности
@@ -569,6 +610,7 @@ static void onAlarmButtonEvent(uint8_t buttonEvent) {
 static void onEncoderEvent(int32_t delta, int32_t position) {
     (void)position;
 
+    if (vacationActive()) { vacationSet(false, "энкодер"); return; }
     if (stopSoundByUser("энкодер")) return;
     if (displayWakeByUser("энкодер")) return;
 
@@ -916,7 +958,9 @@ void processSecondTick() {
     runtimeCounterOnSecondTick();
     // наработка ламп, приведённая к 100%: горят — прибавляем текущую яркость (антиотравление — полная)
     // подсветка кнопки: горит, пока включён хотя бы один будильник; мигает раз в секунду, пока он звенит
-    if (alarmIsActive()) {
+    if (config.vacation) {
+        nixie6SetButtonLed(false);   // режим отпуска: ничего не светится
+    } else if (alarmIsActive()) {
         nixie6SetButtonLed(tickUtc % 2 == 0);
     } else {
         nixie6SetButtonLed(platformGetCapabilities().alarm_enabled &&
@@ -943,7 +987,7 @@ void processSecondTick() {
     const bool scheduleOrUserNow = displayManager.isDisplayActiveNow(local_tm_info) || g_motionWake;
     if (scheduleOrUserNow) g_motionFade = false;
     if (g_lampsMinute < 0) {   // первый тик после старта
-        if (scheduleOrUserNow) {
+        if (scheduleOrUserNow || config.vacation) {   // в режиме отпуска показа после включения нет
             g_bootMinuteDone = true;
         } else {
             g_bootHold = true;
@@ -965,7 +1009,9 @@ void processSecondTick() {
     const bool schedChanged = g_lampsMinute >= 0 && scheduleOrUserNow != g_lampsSchedPrev;
     g_lampsSchedPrev = scheduleOrUserNow;
     if (g_lampsMinute != local_tm_info.tm_min || schedChanged) {
-        if (g_lampsMinute >= 0 && !g_bootMinuteDone) {
+        if (config.vacation) {
+            // режим отпуска: лампы погашены displayLampsOn(), уход в сон не нужен
+        } else if (g_lampsMinute >= 0 && !g_bootMinuteDone) {
             // идёт показ после включения — смена минуты ничего не делает
         } else if (g_lampsMinute >= 0) {
             if (scheduleOrUserNow) {

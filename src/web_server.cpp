@@ -310,6 +310,7 @@ void handleState() {
         dsp["alarmLit"] = alarmWantsLamps();   // горят из-за будильника
         dsp["preview"] = displayPreviewOn();   // горят 5 с: настройка подсветки
         dsp["toSleep"] = displayGoingToSleep();   // уход в сон: антиотравление, затухание
+        dsp["vac"] = vacationActive();           // режим отпуска
         dsp["pirOk"] = motionAvailable();         // датчик движения есть (нога свободна)
         dsp["pir"] = motionNow();                 // сейчас движение
         dsp["pirN"] = motionCount();              // срабатываний после включения

@@ -680,7 +680,7 @@ static bool resolveGreetingSdPath(char* out, size_t outSize) {
 }
 
 static void playStartupGreetingIfAvailable(ToneState& tone, WavStreamState& wav) {
-    if (!platformGetCapabilities().sound_enabled) {
+    if (!platformGetCapabilities().sound_enabled || config.vacation) {   // режим отпуска: без приветствия
         return;
     }
 
