@@ -295,12 +295,16 @@ void otaSetAuto(bool on) {
 
 void otaProcess() {
     if (!g_otaEnabled) {
-        if (g_otaAuto && netIsConnected() && !isSyncInProgress()) {
+        if (g_otaAuto && netIsConnected() && netStaAccessAllowed() && !isSyncInProgress()) {
             otaEnable(0);
         }
         return;
     }
 
+    if (!netStaAccessAllowed()) {   // Wi-Fi только для времени или выключен — OTA по сети закрыта
+        otaDisable();
+        return;
+    }
     if (WiFi.status() != WL_CONNECTED) {
         Console.print("\n[OTA] WiFi потерян, OTA выключен");
         otaDisable();

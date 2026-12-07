@@ -3,6 +3,7 @@
 
 #include "config.h"
 #include "identity.h"
+#include "time_utils.h"
 
 #include <WiFi.h>
 #include <DNSServer.h>
@@ -34,6 +35,19 @@ char g_hostname[24] = "nixie";
 char g_apSsid[32] = "Nixie";
 uint32_t g_reconnectAt = 0;     // отложенное переподключение (чтобы веб успел отправить ответ)
 uint8_t g_reconnectSlot = 1;
+
+// Режим работы Wi-Fi (config.wifi_mode): действующий — g_mode, новый применяется с задержкой
+uint8_t g_mode = 0;
+uint32_t g_modeApplyAt = 0;
+// «Только для времени»: окно подключения на одну синхронизацию
+constexpr uint32_t kTimeWindowMs = 90000;
+bool g_win = false;
+uint32_t g_winUntil = 0;
+bool g_winForce = false;
+bool g_winSyncStarted = false;
+// «Подключаться к сети»: синхронизация запрошена до подключения — выполнить, как только подключимся
+bool g_syncPending = false;
+bool g_syncPendingForce = false;
 
 const char* slotSsid(uint8_t slot) { return slot == 1 ? config.wifi_ssid : config.wifi_ssid_2; }
 const char* slotPass(uint8_t slot) { return slot == 1 ? config.wifi_pass : config.wifi_pass_2; }
@@ -67,9 +81,19 @@ void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
     }
 }
 
+// Радио включено ровно настолько, насколько нужно: клиент Wi-Fi — в режиме «подключаться»
+// или на время окна синхронизации, точка доступа — пока открыта. Иначе радио выключено.
+bool staWanted() { return g_mode == 0 || (g_mode == 1 && g_win); }
+
+void applyRadio() {
+    const bool sta = staWanted();
+    const wifi_mode_t want = g_apActive ? (sta ? WIFI_AP_STA : WIFI_AP) : (sta ? WIFI_STA : WIFI_OFF);
+    if (WiFi.getMode() != want) WiFi.mode(want);
+}
+
 void startAp() {
     if (g_apActive) return;
-    WiFi.mode(anyConfigured() ? WIFI_AP_STA : WIFI_AP);
+    WiFi.mode(staWanted() ? WIFI_AP_STA : WIFI_AP);
     // Пароль доступа задан — точка доступа с ним; первое включение — открытая (WPA2 требует от 8 символов)
     const bool ok = accessPasswordSet() ? WiFi.softAP(g_apSsid, accessPassword()) : WiFi.softAP(g_apSsid);
     if (!ok) {
@@ -87,13 +111,13 @@ void stopAp() {
     if (!g_apActive) return;
     g_dns.stop();
     WiFi.softAPdisconnect(true);
-    WiFi.mode(WIFI_STA);
     g_apActive = false;
+    applyRadio();
     Console.printf("\n[NET] Точка доступа выключена: %u мин без действий через неё", static_cast<unsigned>(config.ap_minutes));
 }
 
 void startMdns() {
-    if (g_mdnsStarted) return;
+    if (g_mdnsStarted || g_mode != 0) return;   // имя .local — только когда часы открыты в сети
     if (MDNS.begin(g_hostname)) {
         MDNS.addService("http", "tcp", 80);
         g_mdnsStarted = true;
@@ -109,6 +133,51 @@ void beginSlot(uint8_t slot) {
     g_deadline = millis() + kConnectTimeoutMs;
     g_state = NetState::Connecting;
     Console.printf("\n[NET] Подключение к сети %u: %s", static_cast<unsigned>(slot), slotSsid(slot));
+}
+
+void stopSta() {
+    if (WiFi.getMode() & WIFI_MODE_STA) WiFi.disconnect(false, false);
+    g_state = NetState::NoNetworks;
+}
+
+void closeTimeWindow(const char* why) {
+    if (!g_win) return;
+    g_win = false;
+    stopSta();
+    applyRadio();
+    Console.printf("\n[NET] Wi-Fi выключен до следующей синхронизации (%s)", why);
+}
+
+void openTimeWindow(bool force) {
+    if (!anyConfigured()) {
+        Console.print("\n[NET] Синхронизация: сети Wi-Fi не заданы");
+        return;
+    }
+    if (g_win) return;
+    g_win = true;
+    g_winForce = force;
+    g_winSyncStarted = false;
+    g_winUntil = millis() + kTimeWindowMs;
+    applyRadio();
+    Console.print("\n[NET] Wi-Fi включён на время синхронизации");
+    g_firstSlot = slotConfigured(1) ? 1 : 2;
+    beginSlot(g_firstSlot);
+}
+
+void applyMode(uint8_t m) {
+    const uint8_t old = g_mode;
+    g_mode = m;
+    if (m != 0 && g_mdnsStarted) { MDNS.end(); g_mdnsStarted = false; }
+    if (m != 1) g_win = false;
+    if (m != 0) {
+        stopSta();
+        g_syncPending = false;
+    } else if (old != 0) {
+        g_state = NetState::NoNetworks;   // автомат сам начнёт подключение
+    }
+    applyRadio();
+    static const char* const names[] = {"подключаться к сети", "только для синхронизации времени", "выключен"};
+    Console.printf("\n[NET] Работа Wi-Fi: %s", names[m]);
 }
 
 // следующий слот после неудачи; false — слоты исчерпаны
@@ -151,10 +220,16 @@ void netInit() {
     WiFi.setHostname(g_hostname);
     WiFi.onEvent(onWifiEvent, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
     WiFi.onEvent(onWifiEvent, ARDUINO_EVENT_WIFI_AP_STACONNECTED);
+    g_mode = config.wifi_mode <= 2 ? config.wifi_mode : 0;
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);
 
-    if (anyConfigured()) {
+    if (g_mode != 0) {
+        // точка доступа при включении — всегда, в любом режиме: гарантированный вход на часы
+        startAp();
+        applyRadio();
+        Console.printf("\n[NET] Работа Wi-Fi: %s", g_mode == 1 ? "только для синхронизации времени" : "выключен");
+    } else if (anyConfigured()) {
         // точка доступа при включении — всегда: зайти на часы, даже если сеть есть, но недоступна с телефона
         startAp();
         g_firstSlot = slotConfigured(1) ? 1 : 2;
@@ -174,6 +249,49 @@ void netProcess() {
     const uint32_t now = millis();
     // окно точки доступа истекло — гасим, есть сеть или нет
     if (g_apActive && netApSecondsLeft() == 0) stopAp();
+    if (g_modeApplyAt != 0 && static_cast<int32_t>(now - g_modeApplyAt) >= 0) {
+        g_modeApplyAt = 0;
+        applyMode(config.wifi_mode);
+    }
+    if (g_mode == 2) {
+        applyRadio();   // поиск сетей мог включить клиента — снова выключаем
+        return;
+    }
+    if (g_mode == 1) {
+        if (!g_win) {
+            if (g_reconnectAt != 0 && static_cast<int32_t>(now - g_reconnectAt) >= 0) {
+                g_reconnectAt = 0;
+                openTimeWindow(true);   // новую сеть проверяем сразу — заодно синхронизируем время
+            }
+            applyRadio();
+            return;
+        }
+        if (static_cast<int32_t>(now - g_winUntil) >= 0) {
+            closeTimeWindow(g_winSyncStarted ? "синхронизация не уложилась в отведённое время" : "сеть не ответила");
+            return;
+        }
+        switch (g_state) {
+            case NetState::Connecting:
+                if (WiFi.status() == WL_CONNECTED) {
+                    g_state = NetState::Connected;
+                    Console.printf("\n[NET] Подключено к %s для синхронизации", slotSsid(g_slot));
+                    syncTimeAsync(g_winForce);
+                    g_winSyncStarted = true;
+                } else if (static_cast<int32_t>(now - g_deadline) >= 0 || reasonIsFinal(g_lastReason)) {
+                    Console.printf("\n[NET] НЕ ПОДКЛЮЧИЛОСЬ к %s: %s (код %u)", slotSsid(g_slot),
+                                   reasonText(g_lastReason), static_cast<unsigned>(g_lastReason));
+                    if (!nextSlot()) closeTimeWindow("сеть не ответила");
+                }
+                break;
+            case NetState::Connected:
+                if (g_winSyncStarted && !isSyncInProgress()) closeTimeWindow("синхронизация выполнена");
+                else if (WiFi.status() != WL_CONNECTED && !isSyncInProgress()) closeTimeWindow("связь потеряна");
+                break;
+            default:
+                break;
+        }
+        return;
+    }
     if (g_reconnectAt != 0 && static_cast<int32_t>(now - g_reconnectAt) >= 0) {
         g_reconnectAt = 0;
         uint8_t slot = g_reconnectSlot;
@@ -200,6 +318,10 @@ void netProcess() {
                                slotSsid(g_slot), WiFi.localIP().toString().c_str(), WiFi.RSSI(), g_hostname);
                 startMdns();
                 g_reportResult = false;
+                if (g_syncPending) {   // синхронизацию просили до подключения (например, при включении)
+                    g_syncPending = false;
+                    syncTimeAsync(g_syncPendingForce);
+                }
             } else if (static_cast<int32_t>(now - g_deadline) >= 0 || reasonIsFinal(g_lastReason)) {
                 Console.printf("\n[NET] НЕ ПОДКЛЮЧИЛОСЬ к %s: %s (код %u)", slotSsid(g_slot),
                                reasonText(g_lastReason), static_cast<unsigned>(g_lastReason));
@@ -242,6 +364,37 @@ void netReconnect(uint8_t slot) {
     Console.print("\n[NET] Переподключение к новой сети через 1,5 с...");
 }
 
+void netRequestTimeSync(bool force) {
+    if (g_mode == 2) {
+        Console.print("\n[SYNC] Wi-Fi выключен — время идёт от часов реального времени");
+        return;
+    }
+    if (g_mode == 1) {
+        openTimeWindow(force);
+        return;
+    }
+    if (netIsConnected() || !anyConfigured()) {
+        syncTimeAsync(force);
+    } else {
+        g_syncPending = true;
+        g_syncPendingForce = g_syncPendingForce || force;
+        Console.print("\n[SYNC] Синхронизация — как только подключимся к сети");
+    }
+}
+
+uint8_t netWifiMode() { return g_mode; }
+bool netTimeWindowActive() { return g_win; }
+bool netStaAccessAllowed() { return g_mode == 0; }
+
+void netSetWifiMode(uint8_t mode) {
+    if (mode > 2 || mode == config.wifi_mode) return;
+    config.wifi_mode = mode;
+    saveConfig();
+    // применяем через 1,5 с: команда могла прийти по этой же сети — даём отправить ответ
+    g_modeApplyAt = millis() + 1500;
+    if (g_modeApplyAt == 0) g_modeApplyAt = 1;
+}
+
 void netApOn() {
     startAp();
     g_apLastAct = millis();
@@ -259,7 +412,7 @@ int32_t netApSecondsLeft() {
 }
 
 bool netApMinutesValid(long m) {
-    return m == 0 || m == 5 || m == 10 || m == 15 || m == 30 || m == 45 || m == 60;
+    return m == 0 || m == 1 || m == 5 || m == 10 || m == 15 || m == 30 || m == 45 || m == 60;
 }
 
 bool netIsConnected() { return WiFi.status() == WL_CONNECTED; }
@@ -272,6 +425,8 @@ int netRssi() { return netIsConnected() ? WiFi.RSSI() : 0; }
 String netConnectedSsid() { return netIsConnected() ? WiFi.SSID() : String(); }
 
 void netPrintStatus() {
+    static const char* const names[] = {"подключаться к сети", "только для синхронизации времени", "выключен"};
+    Console.printf("\n[NET] Работа Wi-Fi: %s%s", names[g_mode], g_win ? " (идёт синхронизация)" : "");
     Console.printf("\n[NET] Сеть: %s", netIsConnected() ? "подключено" : "нет подключения");
     if (netIsConnected()) {
         Console.printf(" — %s, IP %s, %d dBm, http://%s.local/", WiFi.SSID().c_str(),

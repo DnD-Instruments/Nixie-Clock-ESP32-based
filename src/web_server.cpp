@@ -59,7 +59,14 @@ uint32_t g_restartAt = 0;
 bool g_started = false;
 
 // ---------- доступ
+// Wi-Fi «только для времени»: пока часы подключены к сети ради синхронизации, со стороны сети
+// они закрыты — отвечаем только через точку доступа
+bool viaClosedSta() {
+    return !netStaAccessAllowed() && netIsConnected() && g_server.client().localIP() == WiFi.localIP();
+}
+
 bool authorized() {
+    if (viaClosedSta()) return false;
     if (!accessPasswordSet()) return true;   // первое включение: пароль ещё не задан
 #ifndef OTA_PASSWORD
     return true;   // сборка без паролей — доступ без входа (только для разработки)
@@ -199,6 +206,7 @@ void handleServiceLogin() {
 }
 
 void handleLogin() {
+    if (viaClosedSta()) { g_server.send(403, "text/plain", "closed"); return; }
     noteApActivity();
 #ifdef OTA_PASSWORD
     JsonDocument in;
@@ -215,6 +223,7 @@ void handleLogin() {
 
 // ---------- страница
 void handleIndex() {
+    if (viaClosedSta()) { g_server.send(403, "text/plain", "closed"); return; }
     noteApActivity();
     // Портал точки доступа: запросы на чужие имена (проверка соединения телефона) — на часы
     if (netIsApActive()) {
@@ -338,6 +347,8 @@ void handleState() {
 
     JsonObject net = doc["net"].to<JsonObject>();
     net["connected"] = netIsConnected();
+    net["mode"] = netWifiMode();            // 0 — подключаться, 1 — только для времени, 2 — выключен
+    net["win"] = netTimeWindowActive();     // режим 1: сейчас подключены ради синхронизации
     net["ssid"] = netConnectedSsid();
     net["ip"] = netIpString();
     net["rssi"] = netRssi();

@@ -369,6 +369,15 @@
     <button class="linkbtn" onclick="show('about')">← Устройство</button>
     <div class="banner" id="apBanner" hidden>Нет подключения к сети. Часы работают как точка доступа
       <b id="apName"></b> — выберите сеть, чтобы получать время из интернета.</div>
+    <h2>Wi-Fi</h2>
+    <div class="card">
+      <div class="row"><span>Работа Wi-Fi</span><select id="wifiMode" style="width:auto" onchange="wifiModeSet(this)">
+        <option value="0">Подключаться к сети</option><option value="1">Только для синхронизации времени</option>
+        <option value="2">Выключен</option></select></div>
+      <div class="row"><span>Состояние</span><b id="wifiNow">—</b></div>
+      <div class="hint" id="wifiHint"></div>
+    </div>
+    <div id="wifiClient">
     <h2>Доступные сети</h2>
     <div class="card">
       <div id="scanList"><div class="hint">Нажмите «Найти сети».</div></div>
@@ -390,14 +399,16 @@
       <div class="row"><span>Адрес</span><b id="netAddr">—</b></div>
       <div class="row"><span>Имя в сети</span><b id="netHost">—</b></div>
     </div>
+    </div>
     <h2>Точка доступа</h2>
     <div class="card">
       <div class="row"><span>Имя</span><b id="apSsidTxt">—</b></div>
       <div class="row"><span>Работает</span><select id="apMin" style="width:auto" onchange="cmd('wifi','ap time '+this.value)">
-        <option value="5">5 мин</option><option value="10">10 мин</option><option value="15">15 мин</option><option value="30">30 мин</option>
+        <option value="1">1 мин</option><option value="5">5 мин</option><option value="10">10 мин</option><option value="15">15 мин</option><option value="30">30 мин</option>
         <option value="45">45 мин</option><option value="60">1 ч</option><option value="0">без ограничения</option></select></div>
       <div class="row"><span>Состояние</span><b id="apNow">—</b></div>
-      <div class="hint">Время считается от включения часов и от последнего действия через точку доступа (открытая страница тоже считается). Точка доступа выключается и без сети: часы идут сами, а снова она откроется при следующем включении.</div>
+      <div class="hint">Время считается от включения часов и от последнего действия через точку доступа (открытая страница тоже считается). Точка доступа выключается и без сети: часы идут сами, а снова она откроется при следующем включении.
+        Работает при любом режиме Wi-Fi — это гарантированный вход на часы.</div>
     </div>
     <h2 id="pass">Пароль доступа</h2>
     <div class="card">
@@ -408,8 +419,8 @@
         Забыли — по кабелю: <code>net pass clear</code> сбросит пароль, и веб попросит задать новый.
         Без кабеля — кнопкой BOOT на работающих часах: держать 10 с, лампы замигают, отпустить и в течение 5 с коротко нажать ещё раз. Сотрутся пароль и сети Wi-Fi.</div>
     </div>
-    <h2>NTP</h2>
-    <div class="card">
+    <h2 id="ntpH">NTP</h2>
+    <div class="card" id="ntpCard">
       <input id="ntp1" style="margin-bottom:8px"><input id="ntp2" style="margin-bottom:8px"><input id="ntp3">
       <button style="margin-top:10px" onclick="saveNtp()">Сохранить серверы</button>
     </div>
@@ -521,7 +532,7 @@
       <div class="row"><span>Wi-Fi</span><b id="devNet">—</b></div>
       <div class="row"><span>Адрес</span><b id="devAddr">—</b></div>
       <div class="row"><span>Имя в сети</span><b id="devHost">—</b></div>
-      <button class="linkbtn" onclick="show('wifi')">Настройки Wi-Fi и пароль ›</button>
+      <button class="linkbtn" onclick="show('wifi')">Настройки сети и пароль ›</button>
     </div>
     <h2>Изделие</h2>
     <div class="card" id="devCard"></div>
@@ -691,6 +702,19 @@ async function api(path, body) {
 }
 function toast(text, bad) { const t = $('toast'); t.textContent = text; t.className = 'toast show' + (bad ? ' bad' : ''); clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', 3500); }
 function log(line) { const c = $('con'); c.textContent += line + '\n'; c.scrollTop = c.scrollHeight; }
+// Работа Wi-Fi: если сейчас зашли через сеть, а режим её закрывает — сначала подтверждение
+async function wifiModeSet(el) {
+  const m = +el.value, cur = S ? (S.net.mode || 0) : 0;
+  const viaNet = S && S.net.connected && (location.hostname === S.net.ip || location.hostname.endsWith('.local'));
+  if (m !== 0 && cur === 0 && viaNet &&
+      !confirm('Связь с часами через сеть ' + S.net.ssid + ' пропадёт.\n\nВернуться можно через точку доступа ' +
+               S.net.apSsid + ': она открывается после включения питания часов на ' +
+               (S.net.apMin ? S.net.apMin + ' мин' : 'неограниченное время') + '.\n\nПродолжить?')) {
+    el.value = String(cur);
+    return;
+  }
+  await cmd('wifi', 'wifi mode ' + ['on', 'time', 'off'][m]);
+}
 async function cmd(menu, c) {
   try {
     const r = await api('/api/cmd', {menu, cmd: c});
@@ -811,7 +835,9 @@ function render() {
   renderClock();
   $('hProd').textContent = String(s.device.product).padStart(3, '0');
   $('hSub').textContent = (s.device.profile || 'нет профиля') + ' · ' + s.device.fw;
-  $('devNet').textContent = s.net.connected ? s.net.ssid : 'нет подключения';
+  const wm = s.net.mode || 0;
+  $('devNet').textContent = wm === 2 ? 'выключен' : wm === 1 ? (s.net.win ? 'синхронизация времени…' : 'только для времени')
+                          : s.net.connected ? s.net.ssid : 'нет подключения';
   // адреса: в сети — цифровой и имя .local; без сети — адрес точки доступа
   const addr = s.net.connected ? s.net.ip : s.net.ap ? '192.168.4.1 (точка доступа)' : '—', host = s.net.connected ? s.net.host + '.local' : '—';
   $('devAddr').textContent = $('netAddr').textContent = addr; $('devHost').textContent = $('netHost').textContent = host;
@@ -845,7 +871,15 @@ function render() {
   $('nextA1').textContent = !a[0].on ? 'выкл' : vacOn ? hm(a[0]) + ' · не зазвонит (отпуск)' : hm(a[0]) + (a[0].once ? ' (один раз)' : ' (ежедневно)');
   $('nextA2').textContent = !a[1].on ? 'выкл' : vacOn ? hm(a[1]) + ' · не зазвонит (отпуск)' : hm(a[1]);
   // WiFi
-  $('apBanner').hidden = s.net.connected || !s.net.ap; $('apName').textContent = s.net.apSsid;
+  $('apBanner').hidden = wm !== 0 || s.net.connected || !s.net.ap; $('apName').textContent = s.net.apSsid;
+  setIf('wifiMode', String(wm));
+  $('wifiClient').hidden = wm === 2; $('ntpH').hidden = $('ntpCard').hidden = wm === 2;
+  $('wifiNow').textContent = wm === 2 ? 'радио выключено (кроме точки доступа)'
+    : wm === 1 ? (s.net.win ? 'подключён для синхронизации' : 'выключен до следующей синхронизации')
+    : s.net.connected ? 'подключён к ' + s.net.ssid : 'нет подключения';
+  $('wifiHint').textContent = wm === 2 ? 'Время идёт от часов реального времени. Зайти на часы можно только через точку доступа.'
+    : wm === 1 ? 'Часы подключаются к сети только для синхронизации времени и правил перехода на летнее время — при включении и дважды в сутки, затем выключают Wi-Fi. Со стороны сети они закрыты, зайти можно только через точку доступа.'
+    : 'Часы постоянно в сети: веб и обновление доступны по адресу в сети.';
   // известные сети: у той, к которой подключены, — зелёная точка
   [1, 2].forEach(i => { const n = s.net['ssid' + i], el = $('ssid' + i);
     el.textContent = n || '—'; if (n && s.net.connected && n === s.net.ssid) el.insertAdjacentHTML('afterbegin', '<i></i>'); });

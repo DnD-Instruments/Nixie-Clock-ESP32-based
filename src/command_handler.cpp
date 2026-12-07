@@ -315,13 +315,31 @@ void handleCommand(String command) {
         netApOn();
         return;
     }
+    // wifi mode on|time|off — работа Wi-Fi: подключаться к сети / только для синхронизации времени / выключен
+    if (lowerCommand.startsWith("wifi mode")) {
+        String a = lowerCommand.substring(9);
+        a.trim();
+        static const char* const names[] = {"подключаться к сети", "только для синхронизации времени", "выключен"};
+        if (a.length() == 0) {
+            Console.printf("Работа Wi-Fi: %s\n", names[netWifiMode()]);
+            return;
+        }
+        const int m = a == "on" ? 0 : a == "time" ? 1 : a == "off" ? 2 : -1;
+        if (m < 0) {
+            Console.println("ERR wifi mode on|time|off");
+            return;
+        }
+        netSetWifiMode(static_cast<uint8_t>(m));
+        Console.printf("Работа Wi-Fi: %s (применится через 1,5 с)\n", names[m]);
+        return;
+    }
     // ap time <мин> — сколько работает точка доступа после включения и последнего действия; 0 — без ограничения
     if (lowerCommand.startsWith("ap time ")) {
         String a = lowerCommand.substring(8);
         a.trim();
         const long m = (a == "off" || a == "unlim") ? 0 : a.toInt();
         if ((a != "0" && m == 0 && a != "off" && a != "unlim") || !netApMinutesValid(m)) {
-            Console.println("Время точки доступа: 5, 10, 15, 30, 45, 60 мин или 0 — без ограничения");
+            Console.println("Время точки доступа: 1, 5, 10, 15, 30, 45, 60 мин или 0 — без ограничения");
             return;
         }
         config.ap_minutes = static_cast<uint8_t>(m);
@@ -466,7 +484,7 @@ void handleCommand(String command) {
             Console.println("[SYNC] Отложено: идёт приём прошивки по OTA");
             return;
         }
-        syncTimeAsync(true);
+        netRequestTimeSync(true);
     }
     // Команды установки UTC времени и даты
     else if (command.startsWith("set UTC T ") || command.startsWith("SUT ")) {

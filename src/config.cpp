@@ -416,6 +416,12 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.vacation > 1) config.vacation = 0;
+  if (config.wifi_cfg_rev != 1) {   // режим работы Wi-Fi появился после 1.12.2
+    config.wifi_cfg_rev = 1;
+    config.wifi_mode = 0;
+    saveConfig();
+  }
+  if (config.wifi_mode > 2) config.wifi_mode = 0;
   // Пояс по городу — правила всегда сверяются с интернетом (отдельного переключателя больше нет)
   if (strcmp(config.time_config.timezone_name, "MANUAL") != 0) config.time_config.automatic_localtime = true;
   if (config.led_cfg_rev != 1) {   // поля подсветки появились после 1.9.0

@@ -10,7 +10,7 @@
     "version": "1.12.2",
     "maturity": "beta"
   },
-  "contract_version": "1.13",
+  "contract_version": "1.14",
   "profiles": [
     {
       "name": "801_0.1",

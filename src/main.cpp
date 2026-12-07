@@ -683,8 +683,9 @@ void setup() {
 
         printRuntimeStateSnapshot();
     
-    // Асинхронная синхронизация - не блокирует setup()
-    syncTimeAsync();
+    // Синхронизация при включении: с учётом режима Wi-Fi; если сеть ещё не подключилась —
+    // выполнится сразу после подключения
+    netRequestTimeSync();
 
     if (platformGetCapabilities().sound_enabled) {
         audioTaskStart();
@@ -1169,7 +1170,7 @@ void processSecondTick() {
     static uint8_t lastSyncHour = 255;
     if (!otaIsBusy() && (local_tm_info.tm_hour == 3 || local_tm_info.tm_hour == 15) && local_tm_info.tm_min == 5) {
         if (local_tm_info.tm_hour != lastSyncHour) {
-            syncTimeAsync();
+            netRequestTimeSync();
             lastSyncHour = local_tm_info.tm_hour;
         }
     }
