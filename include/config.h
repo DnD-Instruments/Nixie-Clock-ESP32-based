@@ -235,7 +235,12 @@ bool setAccessPassword(const char* pw);
 
 void initConfiguration();
 void setDefaultConfig();
+// Сохранить настройки. Запись во флеш на 0,1-0,2 с останавливает оба ядра (кэш флеша выключен),
+// и звук проваливается. Поэтому запись отложенная: через 1 с после последнего изменения
+// (подряд идущие правки — одной записью), а пока играет звук — после его окончания (не дольше 2 мин).
 void saveConfig();
+void configSaveService();   // из loop(): выполнить отложенную запись, когда пора
+void configFlush();         // записать сейчас, если есть несохранённое (перед перезагрузкой)
 void initNTPClient();
 void updateNTPServer(uint8_t index, const char* server);
 

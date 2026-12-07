@@ -46,6 +46,7 @@ void doReset() {
     memset(config.wifi_ssid_2, 0, sizeof(config.wifi_ssid_2));
     memset(config.wifi_pass_2, 0, sizeof(config.wifi_pass_2));
     setAccessPassword("");   // внутри — сохранение настроек
+    configFlush();
     Console.flush();
     delay(500);
     ESP.restart();

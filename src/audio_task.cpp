@@ -22,7 +22,8 @@ constexpr i2s_port_t AUDIO_I2S_PORT = I2S_NUM_0;
 constexpr uint32_t AUDIO_SAMPLE_RATE = 16000;
 constexpr uint16_t AUDIO_CHUNK_SAMPLES = 256;
 constexpr uint8_t AUDIO_TASK_CORE = 1;
-constexpr UBaseType_t AUDIO_TASK_PRIO = 1;
+// Выше loop() и веб-сервера (1), ниже вывода ламп (5): звук не ждёт обработку запросов
+constexpr UBaseType_t AUDIO_TASK_PRIO = 4;
 constexpr uint32_t SD_REPROBE_INTERVAL_MS = 60000UL;
 
 enum class AudioCommandType : uint8_t {
@@ -232,7 +233,7 @@ static bool initI2S() {
     // Keep classic I2S frame format without using deprecated symbol aliases.
     config.communication_format = static_cast<i2s_comm_format_t>(0x01);
     config.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
-    config.dma_buf_count = 16;   // запас ~93 мс на 44,1 кГц: паузы чтения карты не слышны
+    config.dma_buf_count = 32;   // запас ~186 мс на 44,1 кГц: паузы карты и записи флеша не слышны
     config.dma_buf_len = 256;
     config.use_apll = false;
     config.tx_desc_auto_clear = true;
@@ -645,6 +646,7 @@ static uint8_t resolveVolumePercent(const AudioCommand& cmd) {
 // в первые секунды. Повторы мелодии внутри звонка идут уже на полной уставке.
 static constexpr uint32_t kAlarmRampMs = 10000;
 static volatile bool g_alarmRampOn = false;
+static volatile uint32_t g_feedGapMax = 0;   // мс, для замера провалов звука
 static volatile uint32_t g_alarmRampStartMs = 0;
 
 static uint8_t alarmRampVolume(uint8_t vol, AudioVolumeProfile profile) {
@@ -1123,6 +1125,11 @@ static void audioTaskEntry(void* /*param*/) {
         }
 
         if (wav.active) {
+            // Замер: самая долгая пауза между кусками (запас DMA ~93 мс, дольше — провал звука)
+            static uint32_t prevFeedMs = 0;
+            const uint32_t nowFeed = millis();
+            if (prevFeedMs && nowFeed - prevFeedMs > g_feedGapMax) g_feedGapMax = nowFeed - prevFeedMs;
+            prevFeedMs = nowFeed;
             feedWavStreamChunk(wav);
             vTaskDelay(pdMS_TO_TICKS(1));
         } else if (tone.active) {
@@ -1154,7 +1161,7 @@ void audioTaskStart() {
         }
     }
 
-    // Core 1: рядом с loop(), но с минимальным приоритетом.
+    // Core 1: рядом с loop(), приоритет выше веба.
     BaseType_t result = xTaskCreatePinnedToCore(
         audioTaskEntry,
         "audio_task",
@@ -1214,6 +1221,12 @@ bool audioPlayTestTone(uint16_t frequencyHz, uint16_t durationMs) {
 
 bool audioPlayTestFallback() {
     return audioPlayFromFlashTest() == AudioStartStatus::Queued;
+}
+
+uint32_t audioFeedGapMaxTake() {
+    const uint32_t v = g_feedGapMax;
+    g_feedGapMax = 0;
+    return v;
 }
 
 void audioAlarmRamp(bool on) {

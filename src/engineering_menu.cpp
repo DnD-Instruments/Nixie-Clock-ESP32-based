@@ -351,6 +351,7 @@ static bool handleIdentityMenu(const String &command) {
             return true;
         }
         Console.println("\n[ID] Идентичность записана. Перезагрузка для применения профиля...");
+        configFlush();
         (void)runtimeCounterSaveNow();
         delay(300);
         ESP.restart();
@@ -778,6 +779,7 @@ static void serviceIdentityCommand(String a) {
         char hw[16], mech[16];
         identityFormatHw(id.hw_revision, hw, sizeof(hw));
         identityFormatMech(id.mech_revision, mech, sizeof(mech));
+        configFlush();
         (void)runtimeCounterSaveNow();
         Console.printf("[ID] Записано: изделие %u, плата %s, механика %s, PIN %s. Перезагрузка…\n",
                        static_cast<unsigned>(id.product_id), hw, mech, id.unit_serial);
@@ -816,6 +818,7 @@ static void serviceIdentityCommand(String a) {
             Console.println("ERR запись не удалась (NVS)");
             return;
         }
+        configFlush();
         (void)runtimeCounterSaveNow();
         Console.println("[ID] Идентичность записана. Перезагрузка для применения профиля…");
         webRequestRestart(1500);   // после ответа веба

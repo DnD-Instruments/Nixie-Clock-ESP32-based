@@ -70,6 +70,7 @@ void handleCommand(String command) {
 
     if (command.equalsIgnoreCase("reset") || command.equalsIgnoreCase("rst") || command.equalsIgnoreCase("reboot")) {
         Console.println("\n[SYSTEM] Перезагрузка...");
+        configFlush();
         (void)runtimeCounterSaveNow();
         delay(100);
         ESP.restart();

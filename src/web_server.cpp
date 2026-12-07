@@ -645,6 +645,7 @@ void webProcess() {
     if (g_started) g_server.handleClient();
     if (g_restartAt != 0 && static_cast<int32_t>(millis() - g_restartAt) >= 0) {
         Console.print("\n[WEB] Перезагрузка в новую прошивку");
+        configFlush();
         (void)runtimeCounterSaveNow();
         delay(200);
         ESP.restart();

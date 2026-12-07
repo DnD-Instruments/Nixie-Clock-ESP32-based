@@ -747,6 +747,7 @@ void setup() {
 
 void loop() {
     esp_task_wdt_reset();
+    configSaveService();   // отложенная запись настроек (не во время звука)
     static unsigned long lastSecondCheck = 0;
     static unsigned long lastSQWCheck = 0;
     static bool sqwMonitorArmed = false;
@@ -996,6 +997,8 @@ void processSecondTick() {
             Console.printf("\n[DISP] Тёмная пауза на лампах %lu,%lu мс (яркость %u%%)\n", static_cast<unsigned long>(dark / 1000),
                            static_cast<unsigned long>((dark % 1000) / 100), nixie6GetBrightnessPermille() / 10);
         }
+        const uint32_t gap = audioFeedGapMaxTake();   // звук: пауза подачи дольше запаса DMA — провал
+        if (gap > 40) Console.printf("\n[AUDIO] Пауза подачи звука %lu мс\n", static_cast<unsigned long>(gap));
     }
 
     time_t currentTime = tickUtc;

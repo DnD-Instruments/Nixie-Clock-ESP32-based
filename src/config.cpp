@@ -5,6 +5,7 @@
 #include "time_utils.h"  // Для ntpUDP
 #include "platform_profile.h"
 #include "motion_sensor.h"
+#include "audio_task.h"
 
 WiFiUDP ntpUDP;           
 NTPClient *timeClient = nullptr;
@@ -636,9 +637,35 @@ bool setAccessPassword(const char* pw) {
   return true;
 }
 
-void saveConfig() {
+static volatile bool g_cfgDirty = false;
+static volatile uint32_t g_cfgDirtyFirstMs = 0;   // первое несохранённое изменение
+static volatile uint32_t g_cfgDirtyLastMs = 0;    // последнее изменение
+static constexpr uint32_t kCfgSaveQuietMs = 1000;
+static constexpr uint32_t kCfgSaveMaxDelayMs = 120000;
+
+static void saveConfigNow() {
+  g_cfgDirty = false;
   beginConfigPreferences(false);
   cfgWriteBoth();
   preferences.end();
-  platformRefreshCapabilities();
+}
+
+void saveConfig() {
+  const uint32_t now = millis();
+  if (!g_cfgDirty) g_cfgDirtyFirstMs = now;
+  g_cfgDirtyLastMs = now;
+  g_cfgDirty = true;
+  platformRefreshCapabilities();   // в памяти настройки уже новые — действуют сразу
+}
+
+void configSaveService() {
+  if (!g_cfgDirty) return;
+  const uint32_t now = millis();
+  if (now - g_cfgDirtyLastMs < kCfgSaveQuietMs) return;
+  if (audioIsPlaying() && now - g_cfgDirtyFirstMs < kCfgSaveMaxDelayMs) return;
+  saveConfigNow();
+}
+
+void configFlush() {
+  if (g_cfgDirty) saveConfigNow();
 }

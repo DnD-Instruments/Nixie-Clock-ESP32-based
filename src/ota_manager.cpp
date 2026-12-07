@@ -94,6 +94,7 @@ void setupCallbacks() {
         if (ArduinoOTA.getCommand() != U_FLASH) {
             // Файловая система — не прошивка, проверка профилей к ней не относится
             Console.print("\n[OTA] Файловая система записана, перезагрузка");
+            configFlush();
             (void)runtimeCounterSaveNow();
             delay(200);
             ESP.restart();
@@ -104,6 +105,7 @@ void setupCallbacks() {
         const esp_partition_t* running = esp_ota_get_running_partition();
         if (fresh != nullptr && fresh != running && verifyReceivedImage(fresh, g_otaImageSize)) {
             Console.print("\n[OTA] Образ принят, перезагрузка. Новая прошивка подтвердит себя после старта");
+            configFlush();
             (void)runtimeCounterSaveNow();
             delay(200);
             ESP.restart();
