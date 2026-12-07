@@ -641,21 +641,27 @@ static uint8_t resolveVolumePercent(const AudioCommand& cmd) {
     }
 }
 
-// Нарастание громкости будильника: от начала звонка за kAlarmRampMs громкость растёт от 0 до
-// уставки линейно. Повторы мелодии внутри звонка идут уже на полной уставке.
+// Нарастание громкости будильника: за kAlarmRampMs от kAlarmRampFromDb до уставки этого будильника.
+// Закон логарифмический (равные прибавки в дБ за равное время) — на слух громкость растёт равномерно.
+// Верх — всегда текущая уставка громкости будильника (50% так 50%), кривая одна и та же в долях.
+// Повторы мелодии внутри звонка идут уже на полной уставке.
 static constexpr uint32_t kAlarmRampMs = 10000;
+static constexpr float kAlarmRampFromDb = -40.0f;   // старт: 1% амплитуды от уставки, почти тишина
 static volatile bool g_alarmRampOn = false;
 static volatile uint32_t g_feedGapMax = 0;   // мс, для замера провалов звука
 static volatile uint32_t g_alarmRampStartMs = 0;
 
-static uint8_t alarmRampVolume(uint8_t vol, AudioVolumeProfile profile) {
-    if (!g_alarmRampOn || (profile != AudioVolumeProfile::Alarm && profile != AudioVolumeProfile::Alarm2)) return vol;
+// Множитель нарастания, 0..32768 (32768 = уставка)
+static int32_t alarmRampGainQ15(AudioVolumeProfile profile) {
+    if (!g_alarmRampOn || (profile != AudioVolumeProfile::Alarm && profile != AudioVolumeProfile::Alarm2)) return 32768;
     const uint32_t e = millis() - g_alarmRampStartMs;
-    if (e >= kAlarmRampMs) return vol;
-    return static_cast<uint8_t>(static_cast<uint32_t>(vol) * e / kAlarmRampMs);
+    if (e >= kAlarmRampMs) return 32768;
+    const float db = kAlarmRampFromDb * (1.0f - static_cast<float>(e) / kAlarmRampMs);
+    return static_cast<int32_t>(32768.0f * powf(10.0f, db / 20.0f));
 }
 
-static void applyVolumeToInterleavedBuffer(int16_t* samples, size_t sampleCount, uint8_t volumePercent) {
+static void applyVolumeToInterleavedBuffer(int16_t* samples, size_t sampleCount, uint8_t volumePercent,
+                                           int32_t gainQ15 = 32768) {
     if (!samples || sampleCount == 0) {
         return;
     }
@@ -665,9 +671,10 @@ static void applyVolumeToInterleavedBuffer(int16_t* samples, size_t sampleCount,
     static constexpr int32_t kMaxOutputPercent = 100;
     const int32_t vol = clampVolumePercent(volumePercent);
 
+    // Общий множитель в Q15: громкость (%) x потолок (%) x нарастание
+    const int32_t k = static_cast<int32_t>((static_cast<int64_t>(vol) * kMaxOutputPercent * gainQ15) / 10000);
     for (size_t i = 0; i < sampleCount; ++i) {
-        const int32_t scaled = (static_cast<int32_t>(samples[i]) * vol * kMaxOutputPercent) / 10000;
-        samples[i] = static_cast<int16_t>(scaled);
+        samples[i] = static_cast<int16_t>((static_cast<int32_t>(samples[i]) * k) >> 15);
     }
 }
 
@@ -1005,8 +1012,7 @@ static void feedWavStreamChunk(WavStreamState& wav) {
         live.volumeProfile = wav.profile;
         vol = resolveVolumePercent(live);
     }
-    vol = alarmRampVolume(vol, wav.profile);
-    applyVolumeToInterleavedBuffer(interleaved, static_cast<size_t>(frames) * 2U, vol);
+    applyVolumeToInterleavedBuffer(interleaved, static_cast<size_t>(frames) * 2U, vol, alarmRampGainQ15(wav.profile));
 
     const size_t bytesToWrite = static_cast<size_t>(frames) * 2 * sizeof(int16_t);
     size_t totalWritten = 0;
