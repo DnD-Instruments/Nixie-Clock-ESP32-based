@@ -18,7 +18,6 @@
 namespace {
 volatile bool g_otaBusy = false;
 bool g_otaEnabled = false;
-bool g_wifiOwnedByOta = false;
 unsigned long g_windowDeadlineMs = 0;
 bool g_otaDisableInProgress = false;
 unsigned long g_lastProgressMs = 0;
@@ -28,7 +27,6 @@ void (*g_otaTransferStartCallback)() = nullptr;
 
 bool connectWifiForOta() {
     // WiFi принадлежит сетевому менеджеру (net_manager): OTA только пользуется подключением
-    g_wifiOwnedByOta = false;
     if (netIsConnected()) {
         return true;
     }
@@ -258,23 +256,6 @@ void otaDisable() {
     g_otaBusy = false;
     g_windowDeadlineMs = 0;
 
-    if (g_wifiOwnedByOta) {
-        // Безопасный shutdown WiFi без принудительного WIFI_OFF (избегаем зависаний на некоторых S3)
-        WiFi.disconnect(false, false);
-
-        const unsigned long t0 = millis();
-        while (WiFi.status() == WL_CONNECTED && (millis() - t0) < 1200UL) {
-            delay(20);
-        }
-
-        if (WiFi.status() == WL_CONNECTED) {
-            Console.print("\n[OTA] WiFi оставлен подключенным (safe-off)");
-        } else {
-            Console.print("\n[OTA] WiFi отключен");
-        }
-
-        g_wifiOwnedByOta = false;
-    }
 
     Console.print("\n[OTA] OFF");
     g_otaDisableInProgress = false;

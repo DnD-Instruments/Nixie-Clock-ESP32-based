@@ -147,7 +147,9 @@ void chimeSchedulerService() {
 
 void chimeSchedulerOnTick(const tm& localTm) {
     if (config.vacation) return;   // режим отпуска: бой молчит
-    const bool quarterBoundary = (localTm.tm_sec == 0) && ((localTm.tm_min % 15) == 0);
+    // Первые 10 с четверти, а не только секунда 00: если цикл был занят и тик 00 пропал, бой не теряется.
+    // Повтор в ту же четверть отсекает quarterMarker ниже.
+    const bool quarterBoundary = (localTm.tm_sec < 10) && ((localTm.tm_min % 15) == 0);
     if (!quarterBoundary) {
         return;
     }

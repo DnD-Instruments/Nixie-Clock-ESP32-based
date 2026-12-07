@@ -197,18 +197,44 @@ void checkAlarms() {
     checkAlarmsAtTick(now_utc, timeinfo);
 }
 
+// Минута, уже проверенная на будильники (локальное время / 60), и минута последнего срабатывания
+// каждого будильника — чтобы при скачке времени назад не прозвенеть дважды.
+static int64_t g_alarmCheckedMinute = -1;
+static int64_t g_alarmFiredMinute[2] = {-1, -1};
+static constexpr int64_t kAlarmCatchUpMinutes = 3;   // догоняем не дальше: дальше — уже не будильник
+
+static void checkAlarmsAtMinute(time_t now_utc, const tm& local_timeinfo, int64_t minuteKey);
+
+// Будильник проверяется на первом тике каждой новой минуты, а не только в секунду 00:
+// если цикл стоял (поиск сетей, приём файла, запись во флеш) и тик 00 пропал, звонок не теряется.
+// Пропущенные целиком минуты (до kAlarmCatchUpMinutes) проверяются задним числом.
 void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
     if (!alarmFeatureEnabled() || config.vacation) {   // режим отпуска: будильники не звонят
+        g_alarmCheckedMinute = -1;
         return;
     }
+    const time_t localEpoch = utcToLocal(now_utc);
+    const int64_t minuteKey = static_cast<int64_t>(localEpoch) / 60;
+    if (minuteKey == g_alarmCheckedMinute) return;
+    if (g_alarmCheckedMinute >= 0 && minuteKey > g_alarmCheckedMinute + 1 &&
+        minuteKey - g_alarmCheckedMinute <= kAlarmCatchUpMinutes) {
+        for (int64_t k = g_alarmCheckedMinute + 1; k < minuteKey; ++k) {
+            const time_t t = static_cast<time_t>(k * 60);
+            tm missed;
+            gmtime_r(&t, &missed);
+            Console.printf("\n[ALARM][WARN] Тик минуты %02d:%02d пропущен (цикл был занят) — проверяю задним числом",
+                           missed.tm_hour, missed.tm_min);
+            checkAlarmsAtMinute(now_utc, missed, k);
+        }
+    }
+    g_alarmCheckedMinute = minuteKey;
+    checkAlarmsAtMinute(now_utc, local_timeinfo, minuteKey);
+}
 
-    // Проверяем только в 00 секунд заданной минуты
-    if (local_timeinfo.tm_sec != 0) {
-        return;
-    }
-    
+static void checkAlarmsAtMinute(time_t now_utc, const tm& local_timeinfo, int64_t minuteKey) {
     // Лямбда для проверки одного будильника
-    auto checkAlarm = [&local_timeinfo, now_utc](const AlarmSettings &alarm, uint8_t num) {
+    auto checkAlarm = [&local_timeinfo, now_utc, minuteKey](const AlarmSettings &alarm, uint8_t num) {
+        if (g_alarmFiredMinute[num - 1] == minuteKey) return;   // эту минуту уже отзвонил
         if (alarm.enabled && 
             alarm.hour == local_timeinfo.tm_hour && 
             alarm.minute == local_timeinfo.tm_min) {
@@ -216,6 +242,7 @@ void checkAlarmsAtTick(time_t now_utc, const tm& local_timeinfo) {
             if (num == 2 && !isDayInMask(alarm.days_mask, local_timeinfo.tm_wday)) {
                 return;
             }
+            g_alarmFiredMinute[num - 1] = minuteKey;
             
             Console.printf("[ALARM %d] Сработал в %02d:%02d:%02d (локальное время)\n", 
                         num, 

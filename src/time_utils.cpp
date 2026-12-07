@@ -68,10 +68,6 @@ static time_t pinProductionEpoch() {
 bool timeIsApproximate() { return g_timeApprox; }
 uint32_t timeDs3231BadReads() { return g_dsBadReads; }
 static bool syncAutoEnabledSnapshot = false;
-static char syncSsid1[sizeof(config.wifi_ssid)] = {0};
-static char syncPass1[sizeof(config.wifi_pass)] = {0};
-static char syncSsid2[sizeof(config.wifi_ssid_2)] = {0};
-static char syncPass2[sizeof(config.wifi_pass_2)] = {0};
 
 static bool readDs3231Status(uint8_t& statusOut) {
     Wire.beginTransmission(0x68);
@@ -493,6 +489,8 @@ void requestTimeTickResync() {
     timeAdjustedFlag = true;
 }
 
+bool timeTickResyncPending() { return timeAdjustedFlag; }
+
 static bool applyNtpTime(time_t utcTime, bool force, bool auto_sync_was_enabled) {
     // Проверяем, что время валидное (не 1970 год)
     // Используем порог: 2025-07-06 07:05:00 UTC (наше значение по умолчанию)
@@ -730,7 +728,7 @@ void syncTimeAsync(bool force, uint8_t preferredNtpIndex) {
     }
     
     // Проверка Б: настроен ли WiFi
-    if (strlen(config.wifi_ssid) == 0) {
+    if (config.wifi_ssid[0] == '\0' && config.wifi_ssid_2[0] == '\0') {   // сеть 1 могли удалить, сеть 2 осталась
         Console.print("\n\n[SYNC] WiFi не настроен, автоматическая синхронизация невозможна");
         Console.print("\n[TZ] Будет использоваться табличный переход на летнее/зимнее время");
         if (config.time_config.automatic_localtime &&
@@ -751,10 +749,6 @@ void syncTimeAsync(bool force, uint8_t preferredNtpIndex) {
     syncForceFlag = force;
     syncPreferredNtpIndex = preferredNtpIndex;
     syncAutoEnabledSnapshot = config.time_config.auto_sync_enabled;
-    strlcpy(syncSsid1, config.wifi_ssid, sizeof(syncSsid1));
-    strlcpy(syncPass1, config.wifi_pass, sizeof(syncPass1));
-    strlcpy(syncSsid2, config.wifi_ssid_2, sizeof(syncSsid2));
-    strlcpy(syncPass2, config.wifi_pass_2, sizeof(syncPass2));
     syncLastResult = false;
 
     syncInProgress = true;

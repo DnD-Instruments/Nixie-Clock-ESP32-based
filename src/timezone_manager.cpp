@@ -1133,45 +1133,14 @@ void compareDSTRules() {
         return;
     }
     
-    // ========== ПОДКЛЮЧЕНИЕ К WiFi ==========
-    bool need_disconnect = false;
-    
+    // Wi-Fi целиком принадлежит сетевому менеджеру: здесь только пользуемся подключением.
+    // (Раньше команда сама включала клиента и в конце выключала радио — гасла точка доступа.)
     if (WiFi.status() != WL_CONNECTED) {
-        Console.print("\n[TZ] Подключение к WiFi для проверки правил DST...");
-        
-        WiFi.mode(WIFI_STA);
-        WiFi.begin(config.wifi_ssid, config.wifi_pass);
-        
-        // Ждем подключения с таймаутом
-        int attempts = 0;
-        Console.print("\n[WiFi] Подключение");
-        while (WiFi.status() != WL_CONNECTED && attempts < 10) {
-            delay(300);
-            Console.print(".");
-            attempts++;
-        }
-        Console.print("\n");
-        
-        if (WiFi.status() != WL_CONNECTED) {
-            Console.print("\n[TZ] Ошибка: не удалось подключиться к WiFi");
-            WiFi.disconnect(true);
-            WiFi.mode(WIFI_OFF);
-            return;
-        }
-        
-        Console.printf("\n[WiFi] Подключено к %s\n", config.wifi_ssid);
-        need_disconnect = true;
-        
-        // Даем ezTime время на инициализацию и получение данных
-        Console.print("[TZ] Ожидание данных от ezTime");
-        for (int i = 0; i < 10; i++) {
-            events();  // Обновляем ezTime
-            delay(200);
-            Console.print(".");
-        }
-        Console.print("\n");
+        Console.print("\n[TZ] Нет подключения к сети Wi-Fi — проверка правил DST невозможна. "
+                      "Правила сверяются и при каждой синхронизации времени (команда sync)\n");
+        return;
     }
-    
+
     // ========== УСТАНОВКА ЧАСОВОЙ ЗОНЫ ДЛЯ ezTime ==========
     Console.printf("[TZ] Установка зоны '%s' для ezTime...\n", config.time_config.timezone_name);
     
@@ -1181,11 +1150,6 @@ void compareDSTRules() {
         Console.print("  • Зона не поддерживается ezTime\n");
         Console.print("  • Нет связи с сервером времени ezTime\n");
         
-        if (need_disconnect) {
-            WiFi.disconnect(true);
-            WiFi.mode(WIFI_OFF);
-            Console.print("\n[WiFi] Отключено\n");
-        }
         return;
     }
     
@@ -1296,11 +1260,6 @@ void compareDSTRules() {
         Console.print("  • Часовой пояс не поддерживается ezTime\n");
         Console.print("  • Недостаточно времени для инициализации ezTime\n");
         
-        if (need_disconnect) {
-            WiFi.disconnect(true);
-            WiFi.mode(WIFI_OFF);
-            Console.print("\n[WiFi] Отключено\n");
-        }
         return;
     }
     
@@ -1381,11 +1340,4 @@ void compareDSTRules() {
         Console.print("\n💡 РЕКОМЕНДАЦИЯ: проверьте наличие обновлений прошивки\n");
     }
     
-    // ========== ОТКЛЮЧЕНИЕ WiFi ==========
-    if (need_disconnect) {
-        Console.print("\n[WiFi] Отключение...");
-        WiFi.disconnect(true);
-        WiFi.mode(WIFI_OFF);
-        Console.print(" готово\n");
-    }
 }

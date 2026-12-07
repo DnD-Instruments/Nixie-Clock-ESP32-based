@@ -61,3 +61,4 @@ bool timeIsApproximate();      // время — приблизительная 
 uint32_t timeDs3231BadReads(); // отброшенные чтения DS3231 с начала работы
 bool i2cBusRecover();          // освободить зажатую шину I2C (9 тактов + STOP)
 void requestTimeTickResync();
+bool timeTickResyncPending();   // следующий тик перечитает время: догонять тиками нельзя (уйдём вперёд)

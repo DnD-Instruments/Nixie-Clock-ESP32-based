@@ -5,7 +5,7 @@ ConsoleIO Console;
 
 size_t ConsoleIO::write(uint8_t c) {
     eventLogFeed(&c, 1);
-    if (capturing_ && capture_.length() < captureMax_) {
+    if (capturing_ && captureOwner_ == xTaskGetCurrentTaskHandle() && capture_.length() < captureMax_) {
         capture_ += static_cast<char>(c);
     }
     return Serial.write(c);
@@ -13,7 +13,7 @@ size_t ConsoleIO::write(uint8_t c) {
 
 size_t ConsoleIO::write(const uint8_t* buffer, size_t size) {
     eventLogFeed(buffer, size);
-    if (capturing_) {
+    if (capturing_ && captureOwner_ == xTaskGetCurrentTaskHandle()) {
         for (size_t i = 0; i < size && capture_.length() < captureMax_; ++i) {
             capture_ += static_cast<char>(buffer[i]);
         }
@@ -25,11 +25,13 @@ void ConsoleIO::startCapture(size_t maxBytes) {
     capture_ = "";
     capture_.reserve(512);
     captureMax_ = maxBytes;
+    captureOwner_ = xTaskGetCurrentTaskHandle();
     capturing_ = true;
 }
 
 String ConsoleIO::stopCapture() {
     capturing_ = false;
+    captureOwner_ = nullptr;
     // Обрезка по лимиту могла разрезать UTF-8 символ: убираем незаконченный хвост (иначе JSON битый)
     int end = capture_.length();
     int k = end - 1;

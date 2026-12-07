@@ -13,6 +13,7 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
 HardwareSource currentTimeSource = INTERNAL_RTC;
 bool ds3231_available = false;
 volatile bool timeUpdatedFromSQW = false;
+volatile uint32_t sqwEdgeCount = 0;   // фронты SQW с прошлого разбора: цикл мог пропустить несколько
 static bool sqwInterruptAttached = false;
 static bool displayOutputEnabled = true;
 
@@ -73,6 +74,7 @@ uint16_t readLightSensorFiltered(uint8_t samples, uint8_t adcResolutionBits) {
 
 void IRAM_ATTR onSQWInterrupt() {
     timeUpdatedFromSQW = true;
+    sqwEdgeCount = sqwEdgeCount + 1;
 }
 
 void setupInterrupts() {

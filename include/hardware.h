@@ -122,6 +122,7 @@ extern hw_timer_t *timer;
 extern portMUX_TYPE timerMux;
 extern bool ds3231_available;
 extern volatile bool timeUpdatedFromSQW;
+extern volatile uint32_t sqwEdgeCount;
 
 void setupInterrupts();
 void blinkError(int count);

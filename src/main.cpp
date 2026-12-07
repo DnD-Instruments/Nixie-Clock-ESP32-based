@@ -47,6 +47,7 @@ static constexpr uint32_t POWER_FAIL_FILTER_MS = 30;
 static bool isAntiPoisonActive();
 static void goodnightCancel();
 static void handlePowerFailExitScenario();
+static constexpr uint32_t kMaxCatchUpTicks = 8;   // секунд, которые догоняем тиками, а не сверкой
 
 static void IRAM_ATTR onPowerFailInterrupt() {
     g_powerFailIrqMicros = micros();
@@ -475,14 +476,13 @@ static void processSecondTicksByMillis(unsigned long currentMillis, unsigned lon
     }
 
     uint32_t ticksToRun = elapsed / 1000;
-    if (ticksToRun > 1) {
-        // Если пропущены секунды, берём опорное время заново из активного источника.
+    // Пропущенные секунды прогоняем по одной (секунда 00 — будильник, бой — не теряется).
+    // Стояли слишком долго — берём опорное время заново из активного источника.
+    if (ticksToRun > kMaxCatchUpTicks) {
         requestTimeTickResync();
-    }
-
-    const uint32_t maxCatchUpTicks = 8;
-    if (ticksToRun > maxCatchUpTicks) {
-        ticksToRun = maxCatchUpTicks;
+        ticksToRun = 1;
+    } else if (ticksToRun > 1 && timeTickResyncPending()) {
+        ticksToRun = 1;   // тик перечитает время сам; лишние тики увели бы часы вперёд
     }
 
     for (uint32_t i = 0; i < ticksToRun; ++i) {
@@ -784,16 +784,31 @@ void loop() {
             lastSQWCheck = currentMillis;
             sqwFailed = false;
             sqwMonitorArmed = true;
+            portENTER_CRITICAL(&timerMux);
+            sqwEdgeCount = 0;   // фронты за время запуска не догоняем: первый тик сам прочтёт время
+            portEXIT_CRITICAL(&timerMux);
         }
 
         if (timeUpdatedFromSQW) {
             portENTER_CRITICAL(&timerMux);
             timeUpdatedFromSQW = false;
+            uint32_t edges = sqwEdgeCount;
+            sqwEdgeCount = 0;
             portEXIT_CRITICAL(&timerMux);
             lastSQWCheck = currentMillis;
             lastSecondCheck = currentMillis;
             sqwFailed = false;
-            processSecondTick();
+            // Цикл мог стоять (поиск сетей, приём файла, запись во флеш) — за это время пришло
+            // несколько фронтов. Каждый фронт — ровно секунда DS3231: прогоняем все тики, чтобы
+            // секунда 00 (будильник, бой) не потерялась. Слишком долго стояли — сверяемся с RTC.
+            if (edges == 0 || timeTickResyncPending()) edges = 1;   // тик перечитает время сам
+            if (edges > kMaxCatchUpTicks) {
+                Console.printf("\n[TIME] Цикл стоял %lu с — время сверено с часами реального времени",
+                               static_cast<unsigned long>(edges));
+                requestTimeTickResync();
+                edges = 1;
+            }
+            for (uint32_t i = 0; i < edges; ++i) processSecondTick();
         }
         else if (!sqwFailed && (currentMillis - lastSQWCheck >= 5000)) {
             sqwFailed = true;
@@ -816,11 +831,32 @@ void loop() {
     delay(10);
 }
 
+// После аварийного сохранения: настоящий провал — питание уходит, и мы просто ждём.
+// Короткий провал — питание вернулось: 1 с стабильного уровня на входе детектора -> чистый перезапуск.
+// Сторожа кормим: иначе через 30 с он сбросил бы часы и записал ложное «сторож задач».
+static void powerFailWaitLoop() {
+    uint32_t highSinceMs = 0;
+    for (;;) {
+        esp_task_wdt_reset();
+        delay(100);
+        if (digitalRead(POWER_FAIL_PIN) == HIGH) {
+            if (highSinceMs == 0) highSinceMs = millis() | 1;
+            if (millis() - highSinceMs >= 1000) {
+                Console.print("\n[PWR][WARN] Питание вернулось после провала — перезапуск\n");
+                configFlush();
+                Console.flush();
+                delay(50);
+                ESP.restart();
+            }
+        } else {
+            highSinceMs = 0;
+        }
+    }
+}
+
 static void handlePowerFailExitScenario() {
     if (g_powerFailHandled) {
-        for (;;) {
-            delay(1000);
-        }
+        powerFailWaitLoop();
     }
     g_powerFailHandled = true;
 
@@ -832,7 +868,7 @@ static void handlePowerFailExitScenario() {
     const uint32_t unsavedBefore = runtimeCounterGetUnsavedSeconds();
     const uint64_t totalBefore = runtimeCounterGetTotalRunSeconds();
 
-    Console.print("\n\n[PWR] !!! DETECTED POWER FAIL (FALLING IRQ) !!!");
+    Console.print("\n\n[PWR][WARN] Провал питания (FALLING IRQ): аварийное сохранение");
     Console.printf("\n[PWR] runtime before save: total=%llu sec, unsaved=%lu sec",
                   static_cast<unsigned long long>(totalBefore),
                   static_cast<unsigned long>(unsavedBefore));
@@ -906,10 +942,8 @@ static void handlePowerFailExitScenario() {
     Console.print("\n[PWR] entering terminal loop");
     Console.flush();
 
-    // 4) Завершаем выполнение
-    for (;;) {
-        delay(1000);
-    }
+    // 4) Ждём: либо питание уйдёт совсем, либо вернётся (тогда перезапуск)
+    powerFailWaitLoop();
 }
 
 void processSecondTick() {

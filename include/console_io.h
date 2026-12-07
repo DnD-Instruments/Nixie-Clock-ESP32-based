@@ -6,6 +6,8 @@
 // связность «веб = команды терминала» (docs/WEB_UI.md).
 
 #include <Arduino.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 class ConsoleIO : public Stream {
 public:
@@ -19,13 +21,16 @@ public:
     void flush() override { Serial.flush(); }
     operator bool() const { return static_cast<bool>(Serial); }
 
-    // Перехват вывода (для веба): всё, что печатается между start и stop, копируется в буфер.
+    // Перехват вывода (для веба): всё, что печатает ЭТА ЖЕ задача между start и stop, копируется в буфер.
+    // Вывод других задач (звук, синхронизация) в перехват не попадает: String не потокобезопасна,
+    // одновременное дописывание из двух задач портило кучу.
     void startCapture(size_t maxBytes = 8192);
     bool isCapturing() const { return capturing_; }
     String stopCapture();
 
 private:
     volatile bool capturing_ = false;
+    volatile TaskHandle_t captureOwner_ = nullptr;
     size_t captureMax_ = 0;
     String capture_;
 };
