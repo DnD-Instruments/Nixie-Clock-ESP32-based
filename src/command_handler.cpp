@@ -197,6 +197,25 @@ void handleCommand(String command) {
         else Console.printf("Приветствие: системный звук %ld\n", n);
         return;
     }
+    // Проверка щелчков: чистый синус или тишина (0 Гц) при работающей шине, без карты.
+    // tone <Гц> <секунд> [громкость %]
+    if (lowerCommand.startsWith("tone ")) {
+        int hz = 0, sec = 0, vol = 20;
+        const int n = sscanf(lowerCommand.c_str() + 5, "%d %d %d", &hz, &sec, &vol);
+        if (n < 2 || hz < 0 || hz > 20000 || sec < 1 || sec > 60 || vol < 0 || vol > 100) {
+            Console.println("ERR tone <0..20000 Гц> <1..60 с> [0..100 %]");
+            return;
+        }
+        chimeSchedulerCancel();
+        if (!audioTaskIsRunning()) audioTaskStart();
+        if (audioPlayTestTone(static_cast<uint16_t>(hz), static_cast<uint16_t>(sec * 1000), static_cast<uint8_t>(vol))) {
+            Console.printf("Тон %d Гц, %d с, %d%% (буферов DMA отыграно всего: %lu)\n", hz, sec, vol,
+                           static_cast<unsigned long>(audioTxDoneTotal()));
+        } else {
+            Console.println("ERR звук выключен");
+        }
+        return;
+    }
     if (lowerCommand.equals("al stop")) {
         alarmStopRinging();
         chimeSchedulerCancel();

@@ -25,6 +25,7 @@ constexpr uint8_t AUDIO_TASK_CORE = 1;
 // Выше loop() и веб-сервера (1), ниже вывода ламп (5): звук не ждёт обработку запросов
 constexpr UBaseType_t AUDIO_TASK_PRIO = 4;
 constexpr uint32_t SD_REPROBE_INTERVAL_MS = 60000UL;
+QueueHandle_t g_i2sEvtQueue = nullptr;   // события I2S: опустошение DMA (диагностика щелчков)
 
 enum class AudioCommandType : uint8_t {
     PlayFlashFile,
@@ -64,6 +65,7 @@ struct WavStreamState {
     bool active = false;
     File file;
     size_t dataBytesRemaining = 0;
+    size_t dataBytesTotal = 0;
     uint32_t sampleRate = AUDIO_SAMPLE_RATE;
     uint8_t channels = 1; // 1 = mono, 2 = stereo
     uint8_t volumePercent = 100;
@@ -246,7 +248,7 @@ static bool initI2S() {
     pins.mck_io_num = I2S_PIN_NO_CHANGE;   // ноль здесь = MCLK на GPIO0 (BOOT)!
     pins.data_in_num = I2S_PIN_NO_CHANGE;
 
-    esp_err_t err = i2s_driver_install(AUDIO_I2S_PORT, &config, 0, nullptr);
+    esp_err_t err = i2s_driver_install(AUDIO_I2S_PORT, &config, 64, &g_i2sEvtQueue);
     if (err != ESP_OK) {
         Console.printf("\n[AUDIO] I2S install failed: %d", static_cast<int>(err));
         return false;
@@ -396,6 +398,7 @@ static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& ou
     outStream.channels = static_cast<uint8_t>(channels);
     outStream.sampleRate = sampleRate;
     outStream.dataBytesRemaining = dataSize;
+    outStream.dataBytesTotal = dataSize;
     outStream.active = (dataSize > 0);
     return true;
 }
@@ -649,6 +652,14 @@ static constexpr uint32_t kAlarmRampMs = 15000;
 static constexpr float kAlarmRampFromDb = -40.0f;   // старт: 1% амплитуды от уставки, почти тишина
 static volatile bool g_alarmRampOn = false;
 static volatile uint32_t g_feedGapMax = 0;   // мс, для замера провалов звука
+// Диагностика щелчков: опустошения DMA (DMA отыграл всё, а новых данных нет — вставлена тишина),
+// самое долгое чтение куска с карты, короткие чтения (не кратные кадру — сдвиг каналов)
+static volatile uint32_t g_underruns = 0;
+static volatile uint32_t g_readMaxUs = 0;
+static volatile uint32_t g_shortReads = 0;
+static volatile uint32_t g_txDone = 0;        // отыгранных буферов DMA (проверка, что события идут)
+static uint32_t g_toneStartMs = 0;
+static constexpr uint32_t kToneRate = 44100;
 static volatile uint32_t g_alarmRampStartMs = 0;
 
 // Множитель нарастания, 0..32768 (32768 = уставка)
@@ -826,18 +837,19 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
         }
         case AudioCommandType::PlayTestTone: {
             resetWavStreamState(wav);
-            const uint16_t freq = (cmd.freqHz == 0) ? 880 : cmd.freqHz;
+            const uint16_t freq = cmd.freqHz;   // 0 — тишина при работающей шине (проверка щелчков)
             const uint16_t duration = (cmd.durationMs == 0) ? 1000 : cmd.durationMs;
             const uint8_t volumePercent = resolveVolumePercent(cmd);
 
             tone.freqHz = freq;
-            tone.remainingSamples = (static_cast<uint32_t>(AUDIO_SAMPLE_RATE) * duration) / 1000UL;
+            tone.remainingSamples = (kToneRate * duration) / 1000UL;
             tone.phase = 0;
             tone.volumePercent = volumePercent;
             tone.active = (tone.remainingSamples > 0);
             g_lastTestSource = AudioTestSource::Tone;
             g_audioPlaybackActive = tone.active;
-            (void)setI2SRate(AUDIO_SAMPLE_RATE);
+            (void)setI2SRate(kToneRate);
+            g_toneStartMs = millis();
 
             Console.printf("\n[AUDIO] play test tone: %u Hz, %u ms", freq, duration);
             break;
@@ -889,13 +901,24 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
     }
 }
 
+static void drainI2sEvents(bool count) {
+    if (!g_i2sEvtQueue) return;
+    i2s_event_t ev;
+    while (xQueueReceive(g_i2sEvtQueue, &ev, 0) == pdTRUE) {
+        if (ev.type == I2S_EVENT_TX_DONE) ++g_txDone;
+        if (ev.type == I2S_EVENT_TX_Q_OVF && count) ++g_underruns;
+    }
+}
+
+// Проверочный тон: синус (или тишина при 0 Гц) 44,1 кГц, запись в I2S целиком, без пропусков —
+// чтобы по нему отличать щелчки в данных от наводок и питания
 static void feedToneChunk(ToneState& tone) {
     if (!tone.active || tone.remainingSamples == 0 || !g_i2sReady) {
         return;
     }
 
     static int16_t interleaved[AUDIO_CHUNK_SAMPLES * 2];
-    const uint32_t phaseStep = (static_cast<uint64_t>(tone.freqHz) * 0xFFFFFFFFULL) / AUDIO_SAMPLE_RATE;
+    const uint32_t phaseStep = static_cast<uint32_t>((static_cast<uint64_t>(tone.freqHz) << 32) / kToneRate);
 
     uint16_t count = AUDIO_CHUNK_SAMPLES;
     if (tone.remainingSamples < count) {
@@ -903,25 +926,31 @@ static void feedToneChunk(ToneState& tone) {
     }
 
     for (uint16_t i = 0; i < count; ++i) {
+        const int16_t sample = tone.freqHz
+            ? static_cast<int16_t>(29000.0f * sinf(static_cast<float>(tone.phase) * (6.2831853f / 4294967296.0f)))
+            : 0;
         tone.phase += phaseStep;
-        const int16_t sample = (tone.phase & 0x80000000UL) ? 12000 : -12000;
         interleaved[2 * i] = sample;      // L
         interleaved[2 * i + 1] = sample;  // R
     }
 
     applyVolumeToInterleavedBuffer(interleaved, static_cast<size_t>(count) * 2U, tone.volumePercent);
+    drainI2sEvents(millis() - g_toneStartMs > 300);
 
-    size_t bytesWritten = 0;
     const size_t bytesToWrite = static_cast<size_t>(count) * sizeof(int16_t) * 2;
-    i2s_write(AUDIO_I2S_PORT, interleaved, bytesToWrite, &bytesWritten, pdMS_TO_TICKS(5));
+    size_t total = 0;
+    const uint8_t* out = reinterpret_cast<const uint8_t*>(interleaved);
+    const uint32_t deadline = millis() + 200;
+    while (total < bytesToWrite && millis() < deadline) {
+        size_t w = 0;
+        i2s_write(AUDIO_I2S_PORT, out + total, bytesToWrite - total, &w, pdMS_TO_TICKS(20));
+        total += w;
+    }
 
-    if (bytesWritten > 0) {
-        const uint32_t samplesWritten = static_cast<uint32_t>(bytesWritten / (sizeof(int16_t) * 2));
-        if (samplesWritten >= tone.remainingSamples) {
-            tone.remainingSamples = 0;
-        } else {
-            tone.remainingSamples -= samplesWritten;
-        }
+    if (count >= tone.remainingSamples) {
+        tone.remainingSamples = 0;
+    } else {
+        tone.remainingSamples -= count;
     }
 
     if (tone.remainingSamples == 0) {
@@ -981,7 +1010,11 @@ static void feedWavStreamChunk(WavStreamState& wav) {
         payloadBytes = static_cast<size_t>(frames) * sizeof(int16_t);
     } else {
         payloadBytes = static_cast<size_t>(frames) * 2 * sizeof(int16_t);
+        const uint32_t r0 = micros();
         const size_t readBytes = wav.file.read(reinterpret_cast<uint8_t*>(interleaved), payloadBytes);
+        const uint32_t rUs = micros() - r0;
+        if (rUs > g_readMaxUs) g_readMaxUs = rUs;
+        if (readBytes != payloadBytes) ++g_shortReads;
         if (readBytes == 0) {
             if (wav.isSdStream) {
                 invalidateSdMount("read error while streaming (stereo)");
@@ -1013,6 +1046,8 @@ static void feedWavStreamChunk(WavStreamState& wav) {
         vol = resolveVolumePercent(live);
     }
     applyVolumeToInterleavedBuffer(interleaved, static_cast<size_t>(frames) * 2U, vol, alarmRampGainQ15(wav.profile));
+
+    drainI2sEvents(wav.dataBytesRemaining + 65536 < wav.dataBytesTotal);   // начало файла не в счёт
 
     const size_t bytesToWrite = static_cast<size_t>(frames) * 2 * sizeof(int16_t);
     size_t totalWritten = 0;
@@ -1205,7 +1240,7 @@ void audioTaskStop() {
     Console.print("\n[AUDIO] audioTask stopped");
 }
 
-bool audioPlayTestTone(uint16_t frequencyHz, uint16_t durationMs) {
+bool audioPlayTestTone(uint16_t frequencyHz, uint16_t durationMs, uint8_t volumePercent) {
     if (g_audioQueue == nullptr) {
         return false;
     }
@@ -1213,7 +1248,7 @@ bool audioPlayTestTone(uint16_t frequencyHz, uint16_t durationMs) {
     AudioCommand cmd = {
         AudioCommandType::PlayTestTone,
         AudioVolumeProfile::Fixed,
-        100,
+        volumePercent,
         frequencyHz,
         durationMs,
         0,
@@ -1225,6 +1260,14 @@ bool audioPlayTestTone(uint16_t frequencyHz, uint16_t durationMs) {
 
 bool audioPlayTestFallback() {
     return audioPlayFromFlashTest() == AudioStartStatus::Queued;
+}
+
+uint32_t audioTxDoneTotal() { return g_txDone; }
+
+void audioDiagTake(uint32_t& underruns, uint32_t& readMaxUs, uint32_t& shortReads) {
+    underruns = g_underruns; g_underruns = 0;
+    readMaxUs = g_readMaxUs; g_readMaxUs = 0;
+    shortReads = g_shortReads; g_shortReads = 0;
 }
 
 uint32_t audioFeedGapMaxTake() {

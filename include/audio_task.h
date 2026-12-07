@@ -33,7 +33,7 @@ bool audioTaskIsRunning();
 void audioTaskStop();
 
 bool audioPlayTestFallback();
-bool audioPlayTestTone(uint16_t frequencyHz = 880, uint16_t durationMs = 1200);
+bool audioPlayTestTone(uint16_t frequencyHz = 880, uint16_t durationMs = 1200, uint8_t volumePercent = 100);
 bool audioPlaySfx(AudioSfxId id);
 AudioStartStatus audioPlayFromFlashTest();
 AudioStartStatus audioPlayFromSdTest();
@@ -50,7 +50,9 @@ bool audioPlayChimeQuarter();
 void audioStopPlayback();
 // Нарастание громкости будильника: с этого момента за 10 с от 0 до уставки (только звуки будильников)
 void audioAlarmRamp(bool on);
-uint32_t audioFeedGapMaxTake();   // самая долгая пауза подачи звука, мс (и сброс)
+void audioDiagTake(uint32_t& underruns, uint32_t& readMaxUs, uint32_t& shortReads);   // за секунду (и сброс)
+uint32_t audioFeedGapMaxTake();
+uint32_t audioTxDoneTotal();       // всего отыгранных буферов DMA (диагностика)   // самая долгая пауза подачи звука, мс (и сброс)
 bool audioIsPlaying();
 AudioTestSource audioGetLastTestSource();
 const char* audioTestSourceName(AudioTestSource source);

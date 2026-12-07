@@ -999,6 +999,13 @@ void processSecondTick() {
         }
         const uint32_t gap = audioFeedGapMaxTake();   // звук: пауза подачи дольше запаса DMA — провал
         if (gap > 40) Console.printf("\n[AUDIO] Пауза подачи звука %lu мс\n", static_cast<unsigned long>(gap));
+        uint32_t und = 0, rdUs = 0, shortRd = 0;
+        audioDiagTake(und, rdUs, shortRd);
+        if (und || shortRd || rdUs > 20000) {
+            Console.printf("\n[AUDIO] Опустошений буфера %lu, коротких чтений %lu, чтение карты до %lu мс, подача до %lu мс\n",
+                           static_cast<unsigned long>(und), static_cast<unsigned long>(shortRd),
+                           static_cast<unsigned long>(rdUs / 1000), static_cast<unsigned long>(gap));
+        }
     }
 
     time_t currentTime = tickUtc;
