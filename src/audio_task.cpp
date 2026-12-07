@@ -642,8 +642,7 @@ static uint8_t resolveVolumePercent(const AudioCommand& cmd) {
 }
 
 // Нарастание громкости будильника: от начала звонка за kAlarmRampMs громкость растёт от 0 до
-// уставки. Квадратичный закон: слух логарифмичен, при линейном росте почти вся прибавка слышна
-// в первые секунды. Повторы мелодии внутри звонка идут уже на полной уставке.
+// уставки линейно. Повторы мелодии внутри звонка идут уже на полной уставке.
 static constexpr uint32_t kAlarmRampMs = 10000;
 static volatile bool g_alarmRampOn = false;
 static volatile uint32_t g_feedGapMax = 0;   // мс, для замера провалов звука
@@ -653,8 +652,7 @@ static uint8_t alarmRampVolume(uint8_t vol, AudioVolumeProfile profile) {
     if (!g_alarmRampOn || (profile != AudioVolumeProfile::Alarm && profile != AudioVolumeProfile::Alarm2)) return vol;
     const uint32_t e = millis() - g_alarmRampStartMs;
     if (e >= kAlarmRampMs) return vol;
-    const uint32_t q = e * 1000U / kAlarmRampMs;   // 0..999 ‰
-    return static_cast<uint8_t>(static_cast<uint32_t>(vol) * q * q / 1000000U);
+    return static_cast<uint8_t>(static_cast<uint32_t>(vol) * e / kAlarmRampMs);
 }
 
 static void applyVolumeToInterleavedBuffer(int16_t* samples, size_t sampleCount, uint8_t volumePercent) {
@@ -663,8 +661,8 @@ static void applyVolumeToInterleavedBuffer(int16_t* samples, size_t sampleCount,
     }
 
     // Потолок громкости: 100% в настройках = kMaxOutputPercent от полной шкалы.
-    // На 5 В усилитель при полной шкале перегружает динамик (хрип), поэтому верх срезан.
-    static constexpr int32_t kMaxOutputPercent = 75;
+    // Был срезан до 75% при поиске хрипа; хрип оказался в файлах (лимитер при перекодировке).
+    static constexpr int32_t kMaxOutputPercent = 100;
     const int32_t vol = clampVolumePercent(volumePercent);
 
     for (size_t i = 0; i < sampleCount; ++i) {
