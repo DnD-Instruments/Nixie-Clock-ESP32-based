@@ -10,8 +10,8 @@
 // Нет датчика или автояркость выключена — 100%.
 
 void brightnessService();               // из loop()
-void brightnessSnap();
-void brightnessDimForSleep(bool on);
-void brightnessForceTest(uint16_t permille);   // проверка мерцания: яркость вручную (0 — снова по датчику), не сохраняется    // перед сном по расписанию: плавно к минимуму (как закрытый датчик)
-bool brightnessAtTarget();              // плавный ход закончен                  // сразу выставить яркость по освещённости, без плавного хода (старт)
+void brightnessSnap();                  // сразу выставить яркость по освещённости, без плавного хода (старт)
+void brightnessDimForSleep(bool on);    // перед сном по расписанию: плавно к минимуму (как закрытый датчик)
+void brightnessForceTest(uint16_t permille);   // проверка ламп: яркость вручную (0 — снова по датчику), не сохраняется
+bool brightnessAtTarget();              // плавный ход закончен
 uint16_t brightnessCurrentPermille();   // текущая яркость ламп, ‰

@@ -44,7 +44,6 @@ constexpr bool DEBUG_KEEP_SECONDS_IN_ALARM_VIEW = false;
 
 bool g_softTransitionEnabled = true;
 volatile uint16_t g_brightnessPermille = 1000;
-volatile bool g_pwmBlock = false;   // проверка мерцания: disp pwm block|spread
 uint16_t g_transitionDurationMs = 150;
 
 SPIClass g_displaySpi(HSPI);
@@ -133,7 +132,7 @@ bool Nixie6SpiDriver::pwmStep() {
     pwmAcc_ = static_cast<uint16_t>((s + 1) % kSlots);
     // Проверка мерцания: «блок» — все горящие такты подряд (меньше переключений нагрузки за период),
     // обычно — вразброс (меньше пульсаций яркости)
-    pwmLit_ = g_pwmBlock ? (s >= kSlots - k) : (((s + 1) * k) / kSlots != (s * k) / kSlots);
+    pwmLit_ = ((s + 1) * k) / kSlots != (s * k) / kSlots;
     if (s == 0 && r) pwmExtUs_ = static_cast<uint16_t>(r);
     return pwmLit_;
 }
@@ -165,7 +164,6 @@ volatile uint8_t g_testFlags = 0;
 volatile bool g_buttonLed = false;
 void nixie6SetButtonLed(bool on) { g_buttonLed = on; }
 void nixie6SetTestFlags(uint8_t mask) { g_testFlags = mask; }
-void nixie6SetPwmBlock(bool block) { g_pwmBlock = block; }
 uint8_t nixie6GetTestFlags() { return g_testFlags; }
 
 void nixie6SetSoftTransitionEnabled(bool enabled) {
@@ -858,35 +856,7 @@ uint8_t Nixie6SpiDriver::statusFlagsWithSeparators(bool showHmSeparator,
     return static_cast<uint8_t>(flags | g_testFlags);
 }
 
-// Замер: самая длинная «тёмная» пауза на шине (все цифры погашены), пока лампы не в гашении.
-// При 25% нормальная пауза — около 2 мс; больше — лампы гаснут уже по вине вывода кадров.
-static volatile uint32_t g_darkSinceUs = 0, g_darkMaxUs = 0, g_darkLong = 0, g_darkSecMaxUs = 0;
-void nixie6DarkReport(uint32_t& maxUs, uint32_t& longCount) {
-    maxUs = g_darkMaxUs; longCount = g_darkLong;
-    g_darkMaxUs = 0; g_darkLong = 0;
-}
-uint32_t nixie6DarkSecondMax() {   // раз в секунду: самая длинная тёмная пауза за секунду (и сброс)
-    const uint32_t v = g_darkSecMaxUs;
-    g_darkSecMaxUs = 0;
-    return v;
-}
-
 void Nixie6SpiDriver::shiftOut32(uint32_t value) {
-    {
-        const bool dark = (value & 0x00FFFFFFu) == 0x00FFFFFFu;
-        const uint32_t us = micros();
-        if (dark && !blanked_) {
-            if (!g_darkSinceUs) g_darkSinceUs = us;
-        } else if (g_darkSinceUs) {
-            const uint32_t d = us - g_darkSinceUs;
-            if (!blanked_ || !dark) {
-                if (d > g_darkMaxUs) g_darkMaxUs = d;
-                if (d > g_darkSecMaxUs) g_darkSecMaxUs = d;
-                if (d > 4000) ++g_darkLong;
-            }
-            g_darkSinceUs = 0;
-        }
-    }
     const bool reverseBitsInNibble =
         (config.clock_type == CLOCK_TYPE_NIXIE && config.clock_digits == 6 &&
          config.nix6_output_mode == NIX6_OUTPUT_REVERSE_INVERT);

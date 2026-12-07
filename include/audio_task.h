@@ -48,10 +48,9 @@ bool audioPlayGreeting();   // прослушать выбранное прив�
 bool audioPlayChimeHourlyBell();
 bool audioPlayChimeQuarter();
 void audioStopPlayback();
-// Нарастание громкости будильника: с этого момента за 10 с от 0 до уставки (только звуки будильников)
+// Нарастание громкости будильника: с этого момента за 15 с от −40 дБ до уставки (только звуки будильников)
 void audioAlarmRamp(bool on);
 void audioDiagTake(uint32_t& underruns, uint32_t& readMaxUs, uint32_t& shortReads);   // за секунду (и сброс)
-uint32_t audioFeedGapMaxTake();
 uint32_t audioTxDoneTotal();       // всего отыгранных буферов DMA (диагностика)   // самая долгая пауза подачи звука, мс (и сброс)
 bool audioIsPlaying();
 AudioTestSource audioGetLastTestSource();

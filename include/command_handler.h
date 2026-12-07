@@ -14,8 +14,6 @@ bool displayLampsOn();                         // лампы сейчас гор
 void displayPreviewBacklight();                // настройка подсветки при погашенных лампах: зажечь на 5 с
 bool displayPreviewOn();                       // лампы горят 5 с из-за настройки подсветки
 bool displayGoingToSleep();                    // идёт уход в сон: антиотравление / затухание
-void displaySetTickDivider(uint8_t n);          // проверка мерцания: такт ламп реже в n раз (1 — обычный, 0,5 мс)
-void displayJitterReport();                     // disp jitter: замер такта ламп (и сброс)
 bool vacationActive();                          // режим отпуска: лампы, подсветка, звук и датчики выключены
 void vacationSet(bool on, const char* source);  // вкл — из веба/командой; выкл — ещё кнопкой и энкодером
 bool displayBootShow();                        // включение в часы сна: лампы 5 с, затем затухание

@@ -371,7 +371,7 @@ void handleCommand(String command) {
                                          : "[VAC] Режим отпуска: выключен");
         return;
     }
-    // Проверка мерцания: disp br 25..100 — яркость ламп вручную (до перезапуска), disp br auto — по датчику
+    // Проверка ламп: disp br 25..100 — яркость ламп вручную (до перезапуска), disp br auto — по датчику
     if (lowerCommand.startsWith("disp br ")) {
         String a = lowerCommand.substring(8);
         a.trim();
@@ -382,28 +382,6 @@ void handleCommand(String command) {
         }
         brightnessForceTest(static_cast<uint16_t>(v * 10));
         Console.printf("[DISP] Яркость ламп: %s\n", v ? (String(v) + "% (проверка)").c_str() : "по датчику");
-        return;
-    }
-    // Проверка мерцания: disp pwm block — горящие такты ШИМ подряд, disp pwm spread — вразброс (обычно)
-    if (lowerCommand.equals("disp pwm block") || lowerCommand.equals("disp pwm spread")) {
-        const bool block = lowerCommand.endsWith("block");
-        nixie6SetPwmBlock(block);
-        Console.println(block ? "[DISP] ШИМ ламп: такты подряд (проверка, до перезапуска)" : "[DISP] ШИМ ламп: вразброс (обычный)");
-        return;
-    }
-    // Проверка мерцания: disp pwm slow 1|2|4|8 — такт ламп 0,5 / 1 / 2 / 4 мс (до перезапуска)
-    if (lowerCommand.startsWith("disp pwm slow ")) {
-        const int n = lowerCommand.substring(14).toInt();
-        if (n != 1 && n != 2 && n != 4 && n != 8) {
-            Console.println("ERR disp pwm slow 1|2|4|8");
-            return;
-        }
-        displaySetTickDivider(static_cast<uint8_t>(n));
-        Console.printf("[DISP] Такт ламп: %u мкс, период ШИМ %u мс%s\n", 500u * n, 8u * n, n == 1 ? " (обычный)" : " (проверка, до перезапуска)");
-        return;
-    }
-    if (lowerCommand.equals("disp jitter")) {
-        displayJitterReport();
         return;
     }
     if (lowerCommand.startsWith("disp bits")) {

@@ -651,7 +651,6 @@ static uint8_t resolveVolumePercent(const AudioCommand& cmd) {
 static constexpr uint32_t kAlarmRampMs = 15000;
 static constexpr float kAlarmRampFromDb = -40.0f;   // старт: 1% амплитуды от уставки, почти тишина
 static volatile bool g_alarmRampOn = false;
-static volatile uint32_t g_feedGapMax = 0;   // мс, для замера провалов звука
 // Диагностика щелчков: опустошения DMA (DMA отыграл всё, а новых данных нет — вставлена тишина),
 // самое долгое чтение куска с карты, короткие чтения (не кратные кадру — сдвиг каналов)
 static volatile uint32_t g_underruns = 0;
@@ -1164,11 +1163,6 @@ static void audioTaskEntry(void* /*param*/) {
         }
 
         if (wav.active) {
-            // Замер: самая долгая пауза между кусками (запас DMA ~93 мс, дольше — провал звука)
-            static uint32_t prevFeedMs = 0;
-            const uint32_t nowFeed = millis();
-            if (prevFeedMs && nowFeed - prevFeedMs > g_feedGapMax) g_feedGapMax = nowFeed - prevFeedMs;
-            prevFeedMs = nowFeed;
             feedWavStreamChunk(wav);
             vTaskDelay(pdMS_TO_TICKS(1));
         } else if (tone.active) {
@@ -1268,12 +1262,6 @@ void audioDiagTake(uint32_t& underruns, uint32_t& readMaxUs, uint32_t& shortRead
     underruns = g_underruns; g_underruns = 0;
     readMaxUs = g_readMaxUs; g_readMaxUs = 0;
     shortReads = g_shortReads; g_shortReads = 0;
-}
-
-uint32_t audioFeedGapMaxTake() {
-    const uint32_t v = g_feedGapMax;
-    g_feedGapMax = 0;
-    return v;
 }
 
 void audioAlarmRamp(bool on) {
