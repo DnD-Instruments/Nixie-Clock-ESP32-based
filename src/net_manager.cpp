@@ -15,11 +15,18 @@ enum class NetState : uint8_t {
     NoNetworks,    // сети не заданы — работает только точка доступа
     Connecting,    // идёт попытка подключения к слоту g_slot
     Connected,
-    RetryWait      // обе сети не ответили — ждём и пробуем снова
+    RetryWait,     // обе сети не ответили — ждём и пробуем снова (паузы растут)
+    Stopped        // пароль не подходит к обеим сетям два круга подряд — не пробуем до смены настроек
 };
 
 constexpr uint32_t kConnectTimeoutMs = 15000;
-constexpr uint32_t kRetryPeriodMs = 60000;
+// Повтор после неудачного круга (обе сети): 1, 2, 5, 10 мин, дальше раз в 30 мин. Совсем не бросаем:
+// после отключения света роутер поднимается дольше часов. Неверный пароль — бросаем после двух кругов.
+constexpr uint32_t kRetryMs[] = {60000, 120000, 300000, 600000, 1800000};
+constexpr uint8_t kAuthStopRounds = 2;
+uint8_t g_failRounds = 0;
+uint8_t g_authFailRounds = 0;
+bool g_roundAuthOnly = true;   // в этом круге все отказы — неверный пароль
 
 NetState g_state = NetState::NoNetworks;
 uint8_t g_slot = 1;
@@ -66,6 +73,11 @@ const char* reasonText(uint8_t reason) {
         case 0: return "нет ответа за отведённое время";
         default: return "ошибка подключения";
     }
+}
+
+bool reasonIsAuth(uint8_t r) {
+    return r == WIFI_REASON_AUTH_FAIL || r == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
+           r == WIFI_REASON_HANDSHAKE_TIMEOUT || r == WIFI_REASON_802_1X_AUTH_FAILED;
 }
 
 bool reasonIsFinal(uint8_t r) {
@@ -318,6 +330,8 @@ void netProcess() {
                                slotSsid(g_slot), WiFi.localIP().toString().c_str(), WiFi.RSSI(), g_hostname);
                 startMdns();
                 g_reportResult = false;
+                g_failRounds = g_authFailRounds = 0;
+                g_roundAuthOnly = true;
                 if (g_syncPending) {   // синхронизацию просили до подключения (например, при включении)
                     g_syncPending = false;
                     syncTimeAsync(g_syncPendingForce);
@@ -325,11 +339,23 @@ void netProcess() {
             } else if (static_cast<int32_t>(now - g_deadline) >= 0 || reasonIsFinal(g_lastReason)) {
                 Console.printf("\n[NET] НЕ ПОДКЛЮЧИЛОСЬ к %s: %s (код %u)", slotSsid(g_slot),
                                reasonText(g_lastReason), static_cast<unsigned>(g_lastReason));
+                if (!reasonIsAuth(g_lastReason)) g_roundAuthOnly = false;
                 if (!nextSlot()) {
                     WiFi.disconnect(false, false);
-                    g_state = NetState::RetryWait;
-                    g_deadline = now + kRetryPeriodMs;
                     g_reportResult = false;
+                    g_authFailRounds = g_roundAuthOnly ? g_authFailRounds + 1 : 0;
+                    g_roundAuthOnly = true;
+                    if (g_failRounds < 255) ++g_failRounds;
+                    if (g_authFailRounds >= kAuthStopRounds) {
+                        g_state = NetState::Stopped;
+                        Console.print("\n[NET] Пароль не подходит — попытки подключения остановлены до смены сети "
+                                      "в настройках или перезапуска часов");
+                        break;
+                    }
+                    const uint8_t i = g_failRounds - 1 < 4 ? g_failRounds - 1 : 4;
+                    g_state = NetState::RetryWait;
+                    g_deadline = now + kRetryMs[i];
+                    Console.printf("\n[NET] Следующая попытка через %lu мин", static_cast<unsigned long>(kRetryMs[i] / 60000));
                     // точку доступа заново не открываем: часы могут работать без сети годами,
                     // открытая точка доступа — лишняя дыра и засорение эфира (окно — только при включении)
                 }
@@ -342,6 +368,9 @@ void netProcess() {
                 g_firstSlot = g_slot;
                 beginSlot(g_slot);
             }
+            break;
+
+        case NetState::Stopped:
             break;
 
         case NetState::RetryWait:
@@ -357,6 +386,8 @@ void netProcess() {
 }
 
 void netReconnect(uint8_t slot) {
+    g_failRounds = g_authFailRounds = 0;   // сеть сменили — пробуем с начала
+    g_roundAuthOnly = true;
     // Не рвём связь сразу: команда могла прийти из веба по этой же сети — даём отправить ответ
     g_reconnectSlot = slot;
     g_reconnectAt = millis() + 1500;
@@ -412,7 +443,7 @@ int32_t netApSecondsLeft() {
 }
 
 bool netApMinutesValid(long m) {
-    return m == 0 || m == 1 || m == 5 || m == 10 || m == 15 || m == 30 || m == 45 || m == 60;
+    return m == 0 || m == 3 || m == 5 || m == 10 || m == 15 || m == 30 || m == 45 || m == 60;
 }
 
 bool netIsConnected() { return WiFi.status() == WL_CONNECTED; }

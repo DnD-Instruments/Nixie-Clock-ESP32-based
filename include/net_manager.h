@@ -37,5 +37,5 @@ void netRequestTimeSync(bool force = false);
 void netApOn();                    // открыть точку доступа вручную (команда ap on)
 void netApActivity();              // действие через точку доступа (запрос веба, подключение): отсчёт заново
 int32_t netApSecondsLeft();        // до выключения точки доступа; -1 — без ограничения
-bool netApMinutesValid(long m);    // 0, 1, 5, 10, 15, 30, 45, 60
+bool netApMinutesValid(long m);    // 0, 3, 5, 10, 15, 30, 45, 60
 void netPrintStatus();             // команда net

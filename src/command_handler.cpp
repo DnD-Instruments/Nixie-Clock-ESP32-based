@@ -339,7 +339,7 @@ void handleCommand(String command) {
         a.trim();
         const long m = (a == "off" || a == "unlim") ? 0 : a.toInt();
         if ((a != "0" && m == 0 && a != "off" && a != "unlim") || !netApMinutesValid(m)) {
-            Console.println("Время точки доступа: 1, 5, 10, 15, 30, 45, 60 мин или 0 — без ограничения");
+            Console.println("Время точки доступа: 3, 5, 10, 15, 30, 45, 60 мин или 0 — без ограничения");
             return;
         }
         config.ap_minutes = static_cast<uint8_t>(m);
