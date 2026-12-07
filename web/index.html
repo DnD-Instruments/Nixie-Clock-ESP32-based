@@ -425,7 +425,7 @@
         <option value="daily">Ежедневно</option><option value="once">Один раз</option></select></div>
       <div class="row"><span>Мелодия</span><select id="a1mel" class="melsel" onchange="cmd('alarms','a1s '+this.value)"></select></div>
       <div class="row"><span>Громкость</span><b id="vA1">—</b></div><input type="range" id="sA1" class="snd" oninput="vA1.textContent=this.value+'%';liveCmd('','alv 1 '+this.value)">
-      <div class="row"><span>Плавно, 10 с</span><label class="toggle"><input type="checkbox" id="a1ramp" onchange="cmd('alarms','alr 1 '+(this.checked?'on':'off'))"><b></b></label></div>
+      <div class="row"><span>Плавно, 15 с</span><label class="toggle"><input type="checkbox" id="a1ramp" onchange="cmd('alarms','alr 1 '+(this.checked?'on':'off'))"><b></b></label></div>
       <div class="btns"><button onclick="cmd('','al play '+a1mel.value)">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
     <h2>Будильник 2</h2>
@@ -436,7 +436,7 @@
       <div class="mini"><button onclick="cmd('alarms','a2l workdays')">Будни</button><button onclick="cmd('alarms','a2l weekends')">Выходные</button><button onclick="cmd('alarms','a2l all')">Все дни</button></div>
       <div class="row"><span>Мелодия</span><select id="a2mel" class="melsel" onchange="cmd('alarms','a2s '+this.value)"></select></div>
       <div class="row"><span>Громкость</span><b id="vA2">—</b></div><input type="range" id="sA2" class="snd" oninput="vA2.textContent=this.value+'%';liveCmd('','alv 2 '+this.value)">
-      <div class="row"><span>Плавно, 10 с</span><label class="toggle"><input type="checkbox" id="a2ramp" onchange="cmd('alarms','alr 2 '+(this.checked?'on':'off'))"><b></b></label></div>
+      <div class="row"><span>Плавно, 15 с</span><label class="toggle"><input type="checkbox" id="a2ramp" onchange="cmd('alarms','alr 2 '+(this.checked?'on':'off'))"><b></b></label></div>
       <div class="btns"><button onclick="cmd('','al play '+a2mel.value + ' 2')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
   </section>

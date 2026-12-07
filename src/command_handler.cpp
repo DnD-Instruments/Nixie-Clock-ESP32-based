@@ -128,7 +128,7 @@ void handleCommand(String command) {
         return;
     }
     // Громкость будильника N: alv 1 70 (меняет звук и во время прослушивания)
-    // Нарастание громкости будильника за 10 с: alr 1|2 on|off
+    // Нарастание громкости будильника за 15 с: alr 1|2 on|off
     if (lowerCommand.startsWith("alr ")) {
         const int n = lowerCommand.substring(4, 5).toInt();
         const String v = lowerCommand.substring(6);

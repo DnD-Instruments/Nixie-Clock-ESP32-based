@@ -645,7 +645,7 @@ static uint8_t resolveVolumePercent(const AudioCommand& cmd) {
 // Закон логарифмический (равные прибавки в дБ за равное время) — на слух громкость растёт равномерно.
 // Верх — всегда текущая уставка громкости будильника (50% так 50%), кривая одна и та же в долях.
 // Повторы мелодии внутри звонка идут уже на полной уставке.
-static constexpr uint32_t kAlarmRampMs = 10000;
+static constexpr uint32_t kAlarmRampMs = 15000;
 static constexpr float kAlarmRampFromDb = -40.0f;   // старт: 1% амплитуды от уставки, почти тишина
 static volatile bool g_alarmRampOn = false;
 static volatile uint32_t g_feedGapMax = 0;   // мс, для замера провалов звука
