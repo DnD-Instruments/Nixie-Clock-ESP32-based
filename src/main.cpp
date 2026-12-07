@@ -24,6 +24,7 @@
 #include "runtime_counter.h"
 #include "net_manager.h"
 #include "event_log.h"
+#include "diag.h"
 #include "web_server.h"
 #include "console.h"
 #include <esp_system.h>
@@ -703,6 +704,7 @@ void setup() {
 
 void loop() {
     esp_task_wdt_reset();
+    diagLoopTick();
     configSaveService();   // отложенная запись настроек (не во время звука)
     static unsigned long lastSecondCheck = 0;
     static unsigned long lastSQWCheck = 0;
@@ -736,6 +738,7 @@ void loop() {
     bootResetService();
     netProcess();
     eventLogProcess();
+    diagService();
     webProcess();
     otaProcess();
 
@@ -813,6 +816,7 @@ void loop() {
         else if (!sqwFailed && (currentMillis - lastSQWCheck >= 5000)) {
             sqwFailed = true;
             Console.print("\n[WARN] SQW не поступает 5 сек, переход на millis!");
+            diagCount(DIAG_SQW_LOST);
             requestTimeTickResync();
             lastSecondCheck = currentMillis;
             processSecondTick();
@@ -913,7 +917,7 @@ static void handlePowerFailExitScenario() {
     const uint32_t unsavedAfter = runtimeCounterGetUnsavedSeconds();
 
     Console.printf("\n[PWR] DS3231 SQW OFF: %s", sqwDisabled ? "OK" : "SKIPPED");
-    Console.printf("\n[PWR] runtime save: %s", runtimeSaved ? "OK" : "FAIL");
+    Console.printf(runtimeSaved ? "\n[PWR] runtime save: OK" : "\n[PWR][ERR] runtime save: FAIL");
     Console.printf("\n[PWR] runtime after save: total=%llu sec, unsaved=%lu sec",
                   static_cast<unsigned long long>(totalAfter),
                   static_cast<unsigned long>(unsavedAfter));
@@ -984,6 +988,8 @@ void processSecondTick() {
     {   // звук: DMA отыграл всё, а данных нет (вставлена тишина), или битое чтение карты — в журнал
         uint32_t und = 0, rdUs = 0, shortRd = 0;
         audioDiagTake(und, rdUs, shortRd);
+        diagCount(DIAG_AUDIO_UNDERRUN, und);
+        diagCount(DIAG_AUDIO_SHORTREAD, shortRd);
         if (und || shortRd) {
             Console.printf("\n[AUDIO] Опустошений буфера %lu, коротких чтений %lu, чтение карты до %lu мс\n",
                            static_cast<unsigned long>(und), static_cast<unsigned long>(shortRd),

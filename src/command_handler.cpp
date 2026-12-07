@@ -16,6 +16,7 @@
 #include "rtc_calibration.h"
 #include "runtime_counter.h"
 #include "net_manager.h"
+#include "diag.h"
 #include "event_log.h"
 #include "engineering_menu.h"
 #include "display/nixie_6_spi.h"
@@ -84,6 +85,10 @@ void handleCommand(String command) {
     }
     if (lowerCommand.equals("log err")) {
         eventLogPrintErrors();
+        return;
+    }
+    if (lowerCommand.equals("diag")) {   // счётчики сбоев, память, стеки, остановки цикла
+        diagPrint();
         return;
     }
     if (lowerCommand.equals("log clear")) {

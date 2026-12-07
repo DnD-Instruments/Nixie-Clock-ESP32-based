@@ -95,7 +95,7 @@ void lightSensorService() {
         if (++g_errors >= kMaxErrors) {
             g_present = false;
             g_haveValue = false;
-            Console.print("\n[LIGHT] VEML7700 не отвечает — работаем без датчика");
+            Console.print("\n[LIGHT][WARN] VEML7700 не отвечает — работаем без датчика");
         }
         return;
     }

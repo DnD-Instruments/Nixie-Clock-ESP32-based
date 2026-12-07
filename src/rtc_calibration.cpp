@@ -65,7 +65,7 @@ void rtcSetupBatteryMode() {
     const uint8_t want = ctrl & static_cast<uint8_t>(~(0x80 | 0x40 | 0x20 | 0x03));
     if ((ctrl & 0xC3) == 0) return;
     const bool ok = writeReg(kRegControl, want);
-    Console.printf("\n[RTC] Режим батарейки: регистр 0x0E 0x%02X → 0x%02X%s", ctrl, want, ok ? "" : " (ошибка записи)");
+    Console.printf("\n[RTC] Режим батарейки: регистр 0x0E 0x%02X → 0x%02X%s", ctrl, want, ok ? "" : " [ERR] ошибка записи");
 }
 
 void rtcCalInit() {

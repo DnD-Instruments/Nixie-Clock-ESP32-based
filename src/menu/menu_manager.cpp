@@ -666,6 +666,7 @@ void printQuickHelp() {
     Console.println("  log          - Журнал: последние ~16 КБ вывода");
     Console.println("  log err      - Ошибки и аварийные перезагрузки (хранятся во флеше)");
     Console.println("  log clear    - Очистить журнал ошибок");
+    Console.println("  diag         - Диагностика: счётчики сбоев, память, стеки задач, остановки цикла");
     Console.println("  net          - Состояние сети и адрес веб-интерфейса");
     Console.println("  sd           - Карта microSD: смонтирована ли, объём, файлы в /alarms и /system");
 

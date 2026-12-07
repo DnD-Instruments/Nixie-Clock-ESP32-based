@@ -6,6 +6,7 @@
 #include "platform_profile.h"
 #include "motion_sensor.h"
 #include "audio_task.h"
+#include "diag.h"
 
 WiFiUDP ntpUDP;           
 NTPClient *timeClient = nullptr;
@@ -50,10 +51,16 @@ static bool cfgReadCopy(const char* dataKey, const char* metaKey, uint8_t*& blob
 static void cfgWriteBoth() {
   ConfigMeta meta = {++g_cfgSeq, static_cast<uint32_t>(sizeof(config)),
                      cfgCrc(reinterpret_cast<const uint8_t*>(&config), sizeof(config))};
-  preferences.putBytes("data", &config, sizeof(config));
-  preferences.putBytes("meta", &meta, sizeof(meta));
-  preferences.putBytes("data_b", &config, sizeof(config));
-  preferences.putBytes("meta_b", &meta, sizeof(meta));
+  // Каждая копия — данные + метка; не записалась (флеш полон, сбой NVS) — в журнал и счётчик.
+  // Вторая копия остаётся прежней целой, при старте выберется она.
+  const bool okA = preferences.putBytes("data", &config, sizeof(config)) == sizeof(config) &&
+                   preferences.putBytes("meta", &meta, sizeof(meta)) == sizeof(meta);
+  const bool okB = preferences.putBytes("data_b", &config, sizeof(config)) == sizeof(config) &&
+                   preferences.putBytes("meta_b", &meta, sizeof(meta)) == sizeof(meta);
+  if (!okA || !okB) {
+    diagCount(DIAG_NVS_FAIL);
+    Console.printf("\n[CONFIG][ERR] Запись настроек во флеш не удалась (копия %s)", !okA && !okB ? "A и B" : !okA ? "A" : "B");
+  }
 }
 
 static void cfgArbitrate() {

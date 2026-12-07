@@ -5,6 +5,7 @@
 #include "hardware.h"
 #include "ota_manager.h"
 #include "platform_profile.h"
+#include "diag.h"
 
 #include <driver/i2s.h>
 #include <SPIFFS.h>
@@ -133,7 +134,8 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
 
 static void invalidateSdMount(const char* reason = nullptr) {
     if (reason && reason[0] != '\0') {
-        Console.printf("\n[AUDIO][SD] %s", reason);
+        Console.printf("\n[AUDIO][SD][WARN] %s", reason);
+        diagCount(DIAG_SD_FAIL);
     }
     g_sdReady = false;
     if (g_sdOnMmc) SD_MMC.end(); else SD.end();
@@ -160,9 +162,9 @@ static bool ensureFlashFsMounted() {
     }
 
     if (!SPIFFS.begin(false)) {
-        Console.print("\n[AUDIO] SPIFFS mount failed, пробую форматировать раздел...");
+        Console.print("\n[AUDIO][WARN] SPIFFS mount failed, пробую форматировать раздел...");
         if (!SPIFFS.begin(true)) {
-            Console.print("\n[AUDIO] SPIFFS format+mount failed (проверьте таблицу разделов и загрузку FS-образа)");
+            Console.print("\n[AUDIO][ERR] SPIFFS format+mount failed (проверьте таблицу разделов и загрузку FS-образа)");
             return false;
         }
         Console.print("\n[AUDIO] SPIFFS был повреждён/пустой и отформатирован");
@@ -250,13 +252,13 @@ static bool initI2S() {
 
     esp_err_t err = i2s_driver_install(AUDIO_I2S_PORT, &config, 64, &g_i2sEvtQueue);
     if (err != ESP_OK) {
-        Console.printf("\n[AUDIO] I2S install failed: %d", static_cast<int>(err));
+        Console.printf("\n[AUDIO][ERR] I2S install failed: %d", static_cast<int>(err));
         return false;
     }
 
     err = i2s_set_pin(AUDIO_I2S_PORT, &pins);
     if (err != ESP_OK) {
-        Console.printf("\n[AUDIO] I2S pin config failed: %d", static_cast<int>(err));
+        Console.printf("\n[AUDIO][ERR] I2S pin config failed: %d", static_cast<int>(err));
         i2s_driver_uninstall(AUDIO_I2S_PORT);
         return false;
     }
@@ -279,7 +281,7 @@ static bool setI2SRate(uint32_t sampleRate) {
     );
 
     if (err != ESP_OK) {
-        Console.printf("\n[AUDIO] I2S set_clk failed: %d", static_cast<int>(err));
+        Console.printf("\n[AUDIO][ERR] I2S set_clk failed: %d", static_cast<int>(err));
         return false;
     }
 
@@ -390,7 +392,7 @@ static bool openWavStreamFromFs(fs::FS& fs, const char* path, WavStreamState& ou
 
     if (!f.seek(dataOffset, SeekSet)) {
         f.close();
-        Console.printf("\n[AUDIO] WAV seek to data failed: %s", path);
+        Console.printf("\n[AUDIO][WARN] WAV seek to data failed: %s", path);
         return false;
     }
 
@@ -610,7 +612,7 @@ static void probeAudioSourcesOnStartup() {
 
     const bool flashReady = ensureFlashFsMounted();
     if (!flashReady) {
-        Console.print("\n[AUDIO][FLASH] недоступна (SPIFFS mount failed)");
+        Console.print("\n[AUDIO][FLASH][ERR] недоступна (SPIFFS mount failed)");
         return;
     }
 
@@ -618,7 +620,7 @@ static void probeAudioSourcesOnStartup() {
     if (selectedFlashFile != nullptr) {
         Console.printf("\n[AUDIO] Внутренний WAV найден: %s", selectedFlashFile);
     } else {
-        Console.print("\n[AUDIO] Внутренний WAV-файл не найден, доступен тональный сигнал");
+        Console.print("\n[AUDIO][WARN] Внутренний WAV-файл не найден, доступен тональный сигнал");
     }
 
     logFlashAudioInventory();
@@ -807,7 +809,7 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
                     Console.print("\n[AUDIO] Unable to set I2S sample rate for fallback source");
                 }
             } else {
-                Console.printf("\n[AUDIO] Ошибка: не удалось прочитать файл из Flash FS: %s (подробности выше)", cmd.path);
+                Console.printf("\n[AUDIO][ERR] не удалось прочитать файл из Flash FS: %s (подробности выше)", cmd.path);
             }
             break;
         }
@@ -827,10 +829,10 @@ static void applyCommand(const AudioCommand& cmd, ToneState& tone, WavStreamStat
                     Console.printf("\n[AUDIO][TEST] source: microSD: %s", cmd.path);
                 } else {
                     resetWavStreamState(wav);
-                    Console.print("\n[AUDIO] Ошибка: не удалось выставить I2S частоту для microSD файла");
+                    Console.print("\n[AUDIO][ERR] не удалось выставить I2S частоту для microSD файла");
                 }
             } else {
-                Console.printf("\n[AUDIO] Ошибка: не удалось прочитать WAV с microSD: %s (подробности выше)", cmd.path);
+                Console.printf("\n[AUDIO][WARN] не удалось прочитать WAV с microSD: %s (подробности выше)", cmd.path);
             }
             break;
         }
@@ -1114,7 +1116,7 @@ static void audioTaskEntry(void* /*param*/) {
     if (i2sReadyNow) {
         Console.print("\n[AUDIO] Инициализировано");
     } else {
-        Console.print("\n[AUDIO] Инициализировано (I2S недоступна, повторная инициализация в фоне)");
+        Console.print("\n[AUDIO][ERR] Инициализировано (I2S недоступна, повторная инициализация в фоне)");
     }
 
     probeAudioSourcesOnStartup();
@@ -1463,7 +1465,7 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber, uint8_t alarmIndex) {
     };
     strlcpy(flashFallback.path, FLASH_ALARM_WAV, sizeof(flashFallback.path));
     if (xQueueSend(g_audioQueue, &flashFallback, 0) == pdTRUE) {
-        Console.print("\n[ALARM] microSD трек не найден, fallback: /alarm_default.wav из Flash FS");
+        Console.print("\n[ALARM][WARN] microSD трек не найден, fallback: /alarm_default.wav из Flash FS");
         return true;
     }
 
@@ -1477,17 +1479,17 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber, uint8_t alarmIndex) {
         {0}
     };
     if (xQueueSend(g_audioQueue, &toneFallback, 0) == pdTRUE) {
-        Console.print("\n[ALARM] WAV не найден, fallback: тональный сигнал");
+        Console.print("\n[ALARM][WARN] WAV не найден, fallback: тональный сигнал");
         return true;
     }
 
-    Console.print("\n[ALARM] Не удалось запустить сигнал будильника");
+    Console.print("\n[ALARM][ERR] Не удалось запустить сигнал будильника");
     return false;
 }
 
 static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLabel) {
     if (g_audioQueue == nullptr) {
-        Console.printf("\n[AUDIO][BELL] %s: очередь недоступна", chimeLabel);
+        Console.printf("\n[AUDIO][BELL][ERR] %s: очередь недоступна", chimeLabel);
         return false;
     }
 
@@ -1508,7 +1510,7 @@ static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLab
             Console.printf("\n[AUDIO][BELL] %s: microSD %s", chimeLabel, resolvedSdPath);
             return true;
         }
-        Console.printf("\n[AUDIO][BELL] %s: не удалось поставить в очередь microSD %s", chimeLabel, resolvedSdPath);
+        Console.printf("\n[AUDIO][BELL][WARN] %s: не удалось поставить в очередь microSD %s", chimeLabel, resolvedSdPath);
     }
 
     if (ensureFlashFsMounted() && SPIFFS.exists(FLASH_CHIMES_WAV)) {
@@ -1526,11 +1528,11 @@ static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLab
             Console.printf("\n[AUDIO][BELL] %s: fallback Flash %s", chimeLabel, FLASH_CHIMES_WAV);
             return true;
         }
-        Console.printf("\n[AUDIO][BELL] %s: не удалось поставить fallback %s", chimeLabel, FLASH_CHIMES_WAV);
+        Console.printf("\n[AUDIO][BELL][ERR] %s: не удалось поставить fallback %s", chimeLabel, FLASH_CHIMES_WAV);
         return false;
     }
 
-    Console.printf("\n[AUDIO][BELL] %s: файл не найден (microSD/Flash), пропуск", chimeLabel);
+    Console.printf("\n[AUDIO][BELL][WARN] %s: файл не найден (microSD/Flash), пропуск", chimeLabel);
     return false;
 }
 

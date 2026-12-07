@@ -1,4 +1,5 @@
 ﻿#include "time_utils.h"
+#include "diag.h"
 #include "console_io.h"
 #include "config.h"
 #include "hardware.h"
@@ -134,6 +135,7 @@ bool i2cBusRecover() {
     pinMode(I2C_SCL, INPUT_PULLUP);
     delayMicroseconds(5);
     const bool stuck = digitalRead(I2C_SDA) == LOW;
+    if (stuck) diagCount(DIAG_I2C_RECOVER);
     if (stuck) {
         pinMode(I2C_SCL, OUTPUT_OPEN_DRAIN);
         for (int i = 0; i < 9 && digitalRead(I2C_SDA) == LOW; ++i) {
@@ -150,7 +152,7 @@ bool i2cBusRecover() {
         delayMicroseconds(5);
         digitalWrite(I2C_SDA, HIGH);
         delayMicroseconds(5);
-        Console.printf("\n[I2C] Шина была зажата — освобождена (SDA=%d)", digitalRead(I2C_SDA));
+        Console.printf("\n[I2C][WARN] Шина была зажата — освобождена (SDA=%d)", digitalRead(I2C_SDA));
     }
     Wire.begin(I2C_SDA, I2C_SCL);
     Wire.setClock(100000);
@@ -337,7 +339,7 @@ void checkTimeSource() {
                             setTimeToAllSources(currentTime);
                             Console.print("\n[DS3231][OSF][RUNTIME] время валидно, принимаю текущее значение");
                         } else {
-                            Console.print("\n[DS3231][OSF][RUNTIME] ошибка конвертации времени, применяю default");
+                            Console.print("\n[DS3231][OSF][ERR] ошибка конвертации времени, применяю default");
                             setDefaultTimeToAllSources();
                         }
                     } else {
@@ -638,7 +640,7 @@ static bool trySyncWithNtpServers(bool force, bool auto_sync_was_enabled, uint8_
 
         IPAddress resolvedIp;
         if (!WiFi.hostByName(server, resolvedIp)) {
-            Console.printf("[NTP] DNS ошибка для сервера: %s\n", server);
+            Console.printf("\n[NTP][WARN] DNS ошибка для сервера: %s", server);
             continue;
         }
 
@@ -654,12 +656,12 @@ static bool trySyncWithNtpServers(bool force, bool auto_sync_was_enabled, uint8_
                     return true;
                 }
             } else {
-                Console.print("\n[NTP] Ошибка: forceUpdate() не удался");
+                Console.print("\n[NTP][WARN] сервер не ответил (forceUpdate)");
             }
             
             client.end();
         } catch (...) {
-            Console.print("\n[NTP] Исключение при синхронизации!");
+            Console.print("\n[NTP][ERR] Исключение при синхронизации");
         }
     }
 
@@ -698,7 +700,8 @@ static void wifiSyncTask(void* param) {
 
     if (!success) {
         blinkError(3);
-        Console.print("\n[SYNC] Не удалось синхронизировать время!\n");
+        Console.print("\n[SYNC][WARN] Не удалось синхронизировать время\n");
+        diagCount(DIAG_SYNC_FAIL);
     } else {
         Console.println("\n[SYNC] Синхронизация успешна!\n");
     }
@@ -767,7 +770,7 @@ void syncTimeAsync(bool force, uint8_t preferredNtpIndex) {
     );
 
     if (result != pdPASS) {
-        Console.print("\n[SYNC] ОШИБКА: не удалось создать задачу синхронизации времени");
+        Console.print("\n[SYNC][ERR] не удалось создать задачу синхронизации времени");
         syncInProgress = false;
     } else {
         Console.print("\n\n[SYNC] Синхронизация запущена в фоне (FreeRTOS Task)");

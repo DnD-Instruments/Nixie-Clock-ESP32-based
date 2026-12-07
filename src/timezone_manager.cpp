@@ -406,7 +406,7 @@ bool initTimezone() {
     // Находим preset для этой локации
     const TimezonePreset* preset = findPresetByLocation(config.time_config.timezone_name);
     if (!preset) {
-        Console.printf("\n[TZ] Предупреждение: локация '%s' не найдена в таблице\n", config.time_config.timezone_name);
+        Console.printf("\n[TZ][WARN] локация '%s' не найдена в таблице\n", config.time_config.timezone_name);
         return false;
     }
     
@@ -493,7 +493,7 @@ time_t utcToLocal(time_t utc) {
             // Fallback: возвращаем UTC без изменений
             if (strcmp(missingPresetWarnedZone, config.time_config.timezone_name) != 0) {
                 strlcpy(missingPresetWarnedZone, config.time_config.timezone_name, sizeof(missingPresetWarnedZone));
-                Console.print("\n[TZ] Ошибка: preset не найден, используется UTC");
+                Console.print("\n[TZ][ERR] preset не найден, используется UTC");
             }
             config.time_config.current_offset = 0;
             config.time_config.current_dst_active = false;
@@ -597,7 +597,7 @@ bool setTimezone(const char* tz_name) {
     // Проверяем, есть ли этот пояс в таблице
     const TimezonePreset* preset = findPresetByLocation(tz_name);
     if (!preset) {
-        Console.printf("\n[TZ] Ошибка: географическая зона '%s' не найдена в таблице", tz_name);
+        Console.printf("\n[TZ][ERR] географическая зона '%s' не найдена в таблице", tz_name);
         return false;
     }
     

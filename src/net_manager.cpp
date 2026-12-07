@@ -4,6 +4,7 @@
 #include "config.h"
 #include "identity.h"
 #include "time_utils.h"
+#include "diag.h"
 
 #include <WiFi.h>
 #include <DNSServer.h>
@@ -347,6 +348,7 @@ void netProcess() {
             } else if (static_cast<int32_t>(now - g_deadline) >= 0 || reasonIsFinal(g_lastReason)) {
                 Console.printf("\n[NET] НЕ ПОДКЛЮЧИЛОСЬ к %s: %s (код %u)", slotSsid(g_slot),
                                reasonText(g_lastReason), static_cast<unsigned>(g_lastReason));
+                diagCount(DIAG_WIFI_FAIL);
                 if (!reasonIsAuth(g_lastReason)) g_roundAuthOnly = false;
                 if (!nextSlot()) {
                     WiFi.disconnect(false, false);
@@ -372,7 +374,8 @@ void netProcess() {
 
         case NetState::Connected:
             if (WiFi.status() != WL_CONNECTED) {
-                Console.print("\n[NET] Связь с сетью потеряна, переподключаюсь");
+                Console.print("\n[NET][WARN] Связь с сетью потеряна, переподключаюсь");
+                diagCount(DIAG_WIFI_LOST);
                 g_firstSlot = g_slot;
                 beginSlot(g_slot);
             }

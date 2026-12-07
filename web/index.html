@@ -554,7 +554,7 @@
     </div>
     <h2>Журнал</h2>
     <div class="card">
-      <div class="mini"><button onclick="showLog('log')">Последнее</button><button onclick="showLog('log err')">Ошибки</button><button onclick="if(confirm('Очистить журнал ошибок?'))showLog('log clear')">Очистить</button></div>
+      <div class="mini" style="grid-template-columns:repeat(4,1fr)"><button onclick="showLog('log')">Последнее</button><button onclick="showLog('log err')">Ошибки</button><button onclick="showLog('diag')">Состояние</button><button onclick="if(confirm('Очистить журнал ошибок?'))showLog('log clear')">Очистить</button></div>
       <div class="logbox" id="logBox" hidden></div>
     </div>
     <div class="btns" style="margin:14px 0"><button onclick="show('service')">🔧 Сервис</button><button class="danger" onclick="if(confirm('Перезагрузить часы?'))cmd('','reset')">Перезагрузить</button></div>

@@ -139,7 +139,7 @@ void chimeSchedulerService() {
             }
         }
     } else {
-        Console.println("\n[AUDIO][BELL] Не удалось запустить воспроизведение, серия отменена");
+        Console.println("\n[AUDIO][BELL][WARN] Не удалось запустить воспроизведение, серия отменена");
         pendingChime.type = PendingChimeType::None;
         pendingChime.repeatsRemaining = 0;
     }

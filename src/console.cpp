@@ -1,6 +1,7 @@
 #include <esp_task_wdt.h>
 #include "console_io.h"
 #include "console.h"
+#include "diag.h"
 
 namespace {
 constexpr uint32_t kLineTimeoutMs = 2000;  // строка, начатая в терминале, должна закончиться за это время
@@ -43,6 +44,7 @@ String consoleReadLine() {
 String consoleWaitLine() {
     while (!Console.available()) {
         esp_task_wdt_reset();   // ждём ввод в терминале сколько угодно — это не зависание
+        diagLoopTick();         // и не остановка цикла для диагностики
         delay(20);
     }
     return consoleReadLine();
