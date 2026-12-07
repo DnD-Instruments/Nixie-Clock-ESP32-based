@@ -195,6 +195,8 @@
   .note { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; color: var(--muted);
           font-size: 13px; margin: 14px 0; }
   .net i.off { background: var(--bad); }
+  .net > span { color: inherit; }
+  button.del { width: auto; padding: 2px 9px; margin-left: 10px; font-size: 13px; color: var(--bad); vertical-align: middle; }
   .toast { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%) translateY(20px); opacity: 0;
            background: #2a231e; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; z-index: 5;
            max-width: 92%; font-size: 14px; transition: .25s; pointer-events: none; }
@@ -393,8 +395,8 @@
     </div>
     <h2>Известные сети</h2>
     <div class="card">
-      <div class="row"><span>Сеть 1</span><b class="net" id="ssid1">—</b></div>
-      <div class="row"><span>Сеть 2</span><b class="net" id="ssid2">—</b></div>
+      <div class="row"><span>Сеть 1</span><b class="net"><span id="ssid1">—</span><button class="del" id="del1" onclick="forgetNet(1)" title="Удалить сеть" hidden>✕</button></b></div>
+      <div class="row"><span>Сеть 2</span><b class="net"><span id="ssid2">—</span><button class="del" id="del2" onclick="forgetNet(2)" title="Удалить сеть" hidden>✕</button></b></div>
       <div class="row"><span>Состояние</span><b id="netNow">—</b></div>
       <div class="row"><span>Адрес</span><b id="netAddr">—</b></div>
       <div class="row"><span>Имя в сети</span><b id="netHost">—</b></div>
@@ -882,7 +884,8 @@ function render() {
     : 'Часы в сети: веб и обновление доступны по адресу в сети. Сеть не отвечает — повтор через 1, 2, 5, 10 мин, дальше раз в 30 мин. Неверный пароль — после двух попыток часы перестают подключаться до смены сети или перезапуска.';
   // известные сети: у той, к которой подключены, — зелёная точка
   [1, 2].forEach(i => { const n = s.net['ssid' + i], el = $('ssid' + i);
-    el.textContent = n || '—'; if (n && s.net.connected && n === s.net.ssid) el.insertAdjacentHTML('afterbegin', '<i></i>'); });
+    el.textContent = n || '—'; if (n && s.net.connected && n === s.net.ssid) el.insertAdjacentHTML('afterbegin', '<i></i>');
+    $('del' + i).hidden = !n; });
   $('netNow').textContent = s.net.connected ? 'сигнал ' + s.net.rssi + ' dBm' : 'нет подключения';
   $('apSsidTxt').textContent = s.net.apSsid;
   ['ntp1', 'ntp2', 'ntp3'].forEach((id, i) => setIf(id, s.net.ntp[i]));
@@ -1030,6 +1033,14 @@ function saveNet(slot) {
   // та же команда, что в терминале: wifi "<SSID>" <пароль> (сеть 1) / wifi2 … (сеть 2)
   cmd('wifi', (slot === 1 ? 'wifi' : 'wifi2') + ' "' + n.ssid + '" ' + p);
   toast('Сохранено, подключаюсь… результат появится в консоли и в шапке');
+}
+// Удаление сети: та же команда, что в терминале — wifi forget 1|2
+async function forgetNet(slot) {
+  const n = S.net['ssid' + slot]; if (!n) return;
+  const viaNet = S.net.connected && n === S.net.ssid && (location.hostname === S.net.ip || location.hostname.endsWith('.local'));
+  if (!confirm('Удалить сеть ' + slot + ' «' + n + '»?' + (viaNet ? '\n\nСтраница открыта через эту сеть — связь с часами пропадёт. ' +
+      'Вернуться можно через точку доступа ' + S.net.apSsid + '.' : ''))) return;
+  await cmd('wifi', 'wifi forget ' + slot);
 }
 async function saveNtp() {
   for (const i of [1, 2, 3]) { const v = $('ntp' + i).value.trim(); if (v && v !== S.net.ntp[i - 1]) await cmd('wifi', 'set ntp' + i + ' ' + v); }

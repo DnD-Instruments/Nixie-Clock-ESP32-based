@@ -195,6 +195,7 @@ void printWifiMenu() {
     Console.println("  w2 <номер>    - Резервная сеть (сеть 2) из списка 'wifi scan', пароль следом");
     Console.println("  wifi [SSID] [PASSWORD] - Данные основной сети WIFI вручную (сеть 1)");
     Console.println("  wifi2 [SSID] [PASSWORD] - Данные резервной сети WIFI вручную (сеть 2)");
+    Console.println("  wifi forget 1|2 - Удалить сохранённую сеть 1 или 2");
     Console.println("  set ntp1 <SERVER> - Задать NTP сервер 1");
     Console.println("  set ntp2 <SERVER> - Задать NTP сервер 2");
     Console.println("  set ntp3 <SERVER> - Задать NTP сервер 3");
@@ -235,6 +236,12 @@ void handleWifiMenu(String command) {
                 Console.println("[WiFi] Сканирование запущено в фоне");
             }
         }
+    }
+    else if (command.startsWith("wifi forget")) {   // до «wifi »: иначе примем за имя сети
+        String a = command.substring(11);
+        a.trim();
+        if (a == "1" || a == "2") netForgetSlot(static_cast<uint8_t>(a.toInt()));
+        else Console.println("Использование: wifi forget 1|2");
     }
     else if (command.startsWith("wifi ")) {
         setWifiCredentialsManual(1, command.substring(5));

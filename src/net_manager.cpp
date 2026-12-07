@@ -95,9 +95,11 @@ void onWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
 
 // Радио включено ровно настолько, насколько нужно: клиент Wi-Fi — в режиме «подключаться»
 // или на время окна синхронизации, точка доступа — пока открыта. Иначе радио выключено.
-bool staWanted() { return g_mode == 0 || (g_mode == 1 && g_win); }
+// Сетей нет — клиенту Wi-Fi не к чему подключаться, радио держит только точка доступа.
+bool staWanted() { return (g_mode == 0 && anyConfigured()) || (g_mode == 1 && g_win); }
 
 void applyRadio() {
+    if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;   // идёт поиск сетей — радио не трогаем
     const bool sta = staWanted();
     const wifi_mode_t want = g_apActive ? (sta ? WIFI_AP_STA : WIFI_AP) : (sta ? WIFI_STA : WIFI_OFF);
     if (WiFi.getMode() != want) WiFi.mode(want);
@@ -138,6 +140,7 @@ void startMdns() {
 
 void beginSlot(uint8_t slot) {
     g_slot = slot;
+    applyRadio();   // клиент Wi-Fi мог быть выключен (сетей не было)
     g_lastReason = 0;
     WiFi.disconnect(false, false);
     delay(20);
@@ -312,6 +315,9 @@ void netProcess() {
             g_firstSlot = slot;
             g_reportResult = true;
             beginSlot(slot);
+        } else {
+            stopSta();
+            applyRadio();
         }
         return;
     }
@@ -320,6 +326,8 @@ void netProcess() {
             if (anyConfigured()) {          // сеть задали — пробуем
                 g_firstSlot = slotConfigured(1) ? 1 : 2;
                 beginSlot(g_firstSlot);
+            } else {
+                applyRadio();               // сетей нет — клиент Wi-Fi выключен (после поиска сетей тоже)
             }
             break;
 
@@ -393,6 +401,30 @@ void netReconnect(uint8_t slot) {
     g_reconnectAt = millis() + 1500;
     if (g_reconnectAt == 0) g_reconnectAt = 1;
     Console.print("\n[NET] Переподключение к новой сети через 1,5 с...");
+}
+
+void netForgetSlot(uint8_t slot) {
+    char* ssid = slot == 1 ? config.wifi_ssid : config.wifi_ssid_2;
+    char* pass = slot == 1 ? config.wifi_pass : config.wifi_pass_2;
+    if (ssid[0] == '\0') {
+        Console.printf("\nСеть %u не задана", static_cast<unsigned>(slot));
+        return;
+    }
+    Console.printf("\n[NET] Сеть %u (%s) удалена", static_cast<unsigned>(slot), ssid);
+    const bool wasCurrent = g_slot == slot && g_state != NetState::NoNetworks;
+    memset(ssid, 0, sizeof(config.wifi_ssid));
+    memset(pass, 0, sizeof(config.wifi_pass));
+    saveConfig();
+    if (g_mode != 0) return;   // в других режимах сети читаются при следующем окне синхронизации
+    if (!wasCurrent && g_state == NetState::Connected) return;   // работаем через другую сеть — не трогаем
+    // Не рвём связь сразу: команда могла прийти из веба по этой же сети — даём отправить ответ
+    g_failRounds = g_authFailRounds = 0;
+    g_roundAuthOnly = true;
+    g_reconnectSlot = slot == 1 ? 2 : 1;
+    g_reconnectAt = millis() + 1500;
+    if (g_reconnectAt == 0) g_reconnectAt = 1;
+    if (anyConfigured()) Console.printf("\n[NET] Через 1,5 с — подключение к сети %u", static_cast<unsigned>(g_reconnectSlot));
+    else Console.print("\n[NET] Сетей не осталось: клиент Wi-Fi выключается, работает только точка доступа");
 }
 
 void netRequestTimeSync(bool force) {
