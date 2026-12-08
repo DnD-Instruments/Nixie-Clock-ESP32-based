@@ -7,4 +7,4 @@
 #define CFG_FW_MATURITY_ID    3        /* 0 dev 1 alpha 2 beta 3 rc 4 stable */
 #define CFG_PRODUCT_ID        0x0321
 #define CFG_PRODUCT_CODE      "nixie6"
-#define CFG_CONTRACT_VERSION  0x0110  /* 1.16 */
+#define CFG_CONTRACT_VERSION  0x0111  /* 1.17 */

@@ -551,6 +551,33 @@ static bool resolveSdChimePath(const char* fileName, char* outPath, size_t outPa
     return false;
 }
 
+// Файл боя по префиксу и номеру в /bells: hour_3__Big_Ben.wav, quarter_3.wav, noon_1__Melody.wav
+static bool findSdBellWav(const char* prefix, uint8_t number, char* outPath, size_t outPathSize) {
+    if (!prefix || number == 0 || !outPath || outPathSize == 0) return false;
+    if (!ensureSdMounted()) return false;
+    const size_t preLen = strlen(prefix);
+    static const char* kChimeDirs[] = {"/bells", "/Bells"};
+    for (const char* dir : kChimeDirs) {
+        File folder = audioSdFs().open(dir);
+        if (!folder || !folder.isDirectory()) continue;
+        File f = folder.openNextFile();
+        while (f) {
+            const char* name = f.isDirectory() ? nullptr : f.name();
+            if (name && pathHasWavExtension(name) && strncasecmp(name, prefix, preLen) == 0 &&
+                isdigit(static_cast<unsigned char>(name[preLen])) && atoi(name + preLen) == number) {
+                snprintf(outPath, outPathSize, "%s/%s", dir, name);
+                f.close();
+                folder.close();
+                return true;
+            }
+            f.close();
+            f = folder.openNextFile();
+        }
+        folder.close();
+    }
+    return false;
+}
+
 static const char* selectFlashTestFile() {
     if (SPIFFS.exists(FLASH_ALARM_WAV)) {
         return FLASH_ALARM_WAV;
@@ -1485,7 +1512,9 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber, uint8_t alarmIndex) {
     return false;
 }
 
-static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLabel) {
+// Бой: файл выбранного набора (prefix + номер), иначе стандартный файл sdPath, иначе Flash
+static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLabel,
+                                        const char* setPrefix = nullptr, uint8_t setNumber = 0) {
     if (g_audioQueue == nullptr) {
         Console.printf("\n[AUDIO][BELL][ERR] %s: очередь недоступна", chimeLabel);
         return false;
@@ -1493,7 +1522,16 @@ static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLab
 
     char resolvedSdPath[96] = {0};
     const char* baseName = (sdPath && sdPath[0] == '/') ? (sdPath + 1) : sdPath;
-    if (resolveSdChimePath(baseName, resolvedSdPath, sizeof(resolvedSdPath))) {
+    bool found = false;
+    if (setPrefix && setNumber > 0) {
+        found = findSdBellWav(setPrefix, setNumber, resolvedSdPath, sizeof(resolvedSdPath));
+        if (!found) {
+            Console.printf("\n[AUDIO][BELL][WARN] %s: нет /bells/%s%u__*.wav, играет стандартный бой",
+                          chimeLabel, setPrefix, static_cast<unsigned>(setNumber));
+        }
+    }
+    if (!found) found = resolveSdChimePath(baseName, resolvedSdPath, sizeof(resolvedSdPath));
+    if (found) {
         AudioCommand sdCmd = {
             AudioCommandType::PlaySdFile,
             AudioVolumeProfile::Chime,
@@ -1535,11 +1573,26 @@ static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLab
 }
 
 bool audioPlayChimeHourlyBell() {
-    return playChimeByPathWithFallback(SD_CHIME_HOUR_WAV, "hourly_bell");
+    return playChimeByPathWithFallback(SD_CHIME_HOUR_WAV, "hourly_bell", "hour_", config.chime_set);
 }
 
 bool audioPlayChimeQuarter() {
-    return playChimeByPathWithFallback(SD_CHIME_QUARTER_WAV, "quarter");
+    return playChimeByPathWithFallback(SD_CHIME_QUARTER_WAV, "quarter", "quarter_", config.chime_set);
+}
+
+bool audioPlayChimeNoon() {
+    if (g_audioQueue == nullptr || config.noon_melody == 0) return false;
+    char path[96] = {0};
+    if (!findSdBellWav("noon_", config.noon_melody, path, sizeof(path))) {
+        Console.printf("\n[AUDIO][BELL][WARN] noon: нет /bells/noon_%u__*.wav, вместо мелодии — 12 ударов",
+                      static_cast<unsigned>(config.noon_melody));
+        return false;
+    }
+    AudioCommand cmd = {AudioCommandType::PlaySdFile, AudioVolumeProfile::Chime, 100, 0, 0, 0, {0}};
+    strlcpy(cmd.path, path, sizeof(cmd.path));
+    if (xQueueSend(g_audioQueue, &cmd, 0) != pdTRUE) return false;
+    Console.printf("\n[AUDIO][BELL] noon: microSD %s", path);
+    return true;
 }
 
 const char* audioStartStatusName(AudioStartStatus status) {

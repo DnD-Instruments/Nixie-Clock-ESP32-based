@@ -385,6 +385,8 @@ void handleState() {
     snd["enabled"] = platformGetCapabilities().sound_enabled;
     snd["alarm"] = config.alarm_volume; snd["bell"] = config.chime_volume; snd["notify"] = config.notification_volume;
     snd["bph"] = config.chimes_per_hour;
+    snd["bset"] = config.chime_set;      // 0 — стандартный бой, N — /bells/hour_N, quarter_N
+    snd["noon"] = config.noon_melody;    // 0 — нет (12 ударов), N — /bells/noon_N
     snd["bellFrom"] = config.chime_active_start_hour; snd["bellTo"] = config.chime_active_end_hour;
     snd["bellFrom2"] = config.chime_active_start_hour_2; snd["bellTo2"] = config.chime_active_end_hour_2;
     snd["startup"] = config.startup_sound_enabled;
@@ -704,6 +706,12 @@ void webInit() {
             const int n = g_server.arg("num").toInt();
             if (n > 0 && dir == "/alarms") sdRemoveNumbered("/alarms", "alarm_", n);
             if (n > 0 && dir == "/system") sdRemoveNumbered("/system", "system_", n);
+            if (n > 0 && dir == "/bells") {   // hour_N / quarter_N / noon_N: заменить файл того же вида и номера
+                const String name = g_sdPath.substring(dir.length() + 1);
+                for (const char* pre : {"hour_", "quarter_", "noon_"}) {
+                    if (name.startsWith(pre)) sdRemoveNumbered("/bells", pre, n);
+                }
+            }
             if (audioSdFs().exists(g_sdPath)) audioSdFs().remove(g_sdPath);
             g_sdFile = audioSdFs().open(g_sdPath, FILE_WRITE);
             g_uploadMsg = g_sdFile ? "приём" : "не удалось создать файл";

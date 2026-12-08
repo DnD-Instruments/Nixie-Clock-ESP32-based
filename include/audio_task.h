@@ -47,6 +47,8 @@ bool audioPlayAlarmMelody(uint8_t melodyNumber, uint8_t alarmIndex = 1);   // г
 bool audioPlayGreeting();   // прослушать выбранное приветствие
 bool audioPlayChimeHourlyBell();
 bool audioPlayChimeQuarter();
+// Мелодия 12-часового боя (config.noon_melody). false — не выбрана или нет файла: тогда бьют 12 ударов
+bool audioPlayChimeNoon();
 void audioStopPlayback();
 // Нарастание громкости будильника: с этого момента за 15 с от −40 дБ до уставки (только звуки будильников)
 void audioAlarmRamp(bool on);

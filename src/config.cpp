@@ -328,7 +328,8 @@ void initConfiguration() {
   if (config.alarm_volume > 100) config.alarm_volume = 50;
   if (config.chime_volume > 100) config.chime_volume = 50;
   if (config.notification_volume > 100) config.notification_volume = 50;
-  if (!(config.chimes_per_hour == 0 || config.chimes_per_hour == 1 || config.chimes_per_hour == 2 || config.chimes_per_hour == 4)) {
+  if (!(config.chimes_per_hour == 0 || config.chimes_per_hour == 1 || config.chimes_per_hour == 2 || config.chimes_per_hour == 4 ||
+        config.chimes_per_hour == 12)) {
     config.chimes_per_hour = 1;
   }
   if (config.chime_active_start_hour > 24) config.chime_active_start_hour = 0;
@@ -433,6 +434,14 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.wifi_mode > 2) config.wifi_mode = 0;
+  if (config.chime_cfg_rev != 1) {   // выбор мелодий боя появился после 1.14.1
+    config.chime_cfg_rev = 1;
+    config.chime_set = 0;
+    config.noon_melody = 0;
+    saveConfig();
+  }
+  if (config.chime_set > 99) config.chime_set = 0;
+  if (config.noon_melody > 99) config.noon_melody = 0;
   // Сети до 1.14.0 лежали в коротких полях (*_v1): перенести в новые (длиннее) и очистить старые
   if (config.wifi_ssid_v1[0] || config.wifi_pass_v1[0] || config.wifi_ssid_2_v1[0] || config.wifi_pass_2_v1[0]) {
     auto move = [](char* dst, size_t dstSize, char* src, size_t srcSize) {
@@ -609,6 +618,7 @@ void setDefaultConfig() {
     config.sound_cfg_rev = 3;
     ledStripDefaults();
     config.chimes_per_hour = 1;
+    config.chime_cfg_rev = 1;   // стандартный бой, мелодии 12-часового боя нет
     config.chime_active_start_hour = 0;
     config.chime_active_end_hour = 24;
 

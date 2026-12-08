@@ -13,7 +13,8 @@ namespace {
 enum class PendingChimeType : uint8_t {
     None = 0,
     Hourly,
-    Quarter
+    Quarter,
+    Noon       // мелодия 12-часового боя (без файла — 12 ударов)
 };
 
 struct PendingChimeState {
@@ -68,7 +69,7 @@ static void scheduleChime(PendingChimeType type, uint8_t repeats, uint8_t thenHo
     pendingChime.repeatsRemaining = repeats;
     pendingChime.thenHourly = thenHourly;
     Console.printf("[AUDIO][BELL] Запланировано: type=%s, repeats=%u\n",
-                  type == PendingChimeType::Hourly ? "hourly_bell" : "quarter",
+                  type == PendingChimeType::Hourly ? "hourly_bell" : type == PendingChimeType::Quarter ? "quarter" : "noon",
                   static_cast<unsigned>(repeats));
 }
 
@@ -122,6 +123,13 @@ void chimeSchedulerService() {
         started = audioPlayChimeHourlyBell();
     } else if (pendingChime.type == PendingChimeType::Quarter) {
         started = audioPlayChimeQuarter();
+    } else if (pendingChime.type == PendingChimeType::Noon) {
+        started = audioPlayChimeNoon();
+        if (!started) {   // мелодия не выбрана или нет файла — 12 ударов выбранного боя
+            pendingChime.type = PendingChimeType::Hourly;
+            pendingChime.repeatsRemaining = 12;
+            return;
+        }
     }
 
     if (started) {
@@ -161,7 +169,7 @@ void chimeSchedulerOnTick(const tm& localTm) {
     lastChimeQuarterMarker = quarterMarker;
 
     const uint8_t chimeMode = config.chimes_per_hour;
-    const bool chimeEnabled = (chimeMode == 1 || chimeMode == 2 || chimeMode == 4);
+    const bool chimeEnabled = (chimeMode == 1 || chimeMode == 2 || chimeMode == 4 || chimeMode == 12);
     const bool chimeWindowActive = isBellActiveBySchedule(localTm);
     if (!chimeEnabled || !chimeWindowActive) {
         return;
@@ -176,7 +184,14 @@ void chimeSchedulerOnTick(const tm& localTm) {
     //   получасовой — 1 фраза четвертного боя в :30, в :00 только N ударов (без доп. ударов, чтобы
     //                 2:00 не звучало как 4 удара);
     //   четвертной  — фраза четверти 1/2/3 раза в :15/:30/:45, в :00 — 4 фразы, затем N ударов.
+    //   12-часовой  — только в 00:00 и 12:00: отдельная мелодия (без неё — 12 ударов).
     // N — по 12-часовой шкале (18:00 — 6 ударов, 00:00 — 12).
+    if (chimeMode == 12) {
+        if (localTm.tm_min == 0 && (localTm.tm_hour == 0 || localTm.tm_hour == 12)) {
+            scheduleChime(PendingChimeType::Noon, 1);
+        }
+        return;
+    }
     if (localTm.tm_min == 0) {
         uint8_t hour12 = static_cast<uint8_t>(localTm.tm_hour % 12);
         if (hour12 == 0) hour12 = 12;
@@ -208,6 +223,10 @@ uint8_t chimeSchedulerPreviewNextHour(const tm& localTm) {
     // Как на ближайшей отметке :00 — без проверки окна активности (это прослушивание)
     uint8_t hour12 = static_cast<uint8_t>((localTm.tm_hour + 1) % 12);
     if (hour12 == 0) hour12 = 12;
+    if (config.chimes_per_hour == 12) {   // 12-часовой: мелодия полудня/полуночи
+        scheduleChime(PendingChimeType::Noon, 1);
+        return 12;
+    }
     if (config.chimes_per_hour == 4) {
         scheduleChime(PendingChimeType::Quarter, 4, hour12);
     } else {
@@ -216,9 +235,13 @@ uint8_t chimeSchedulerPreviewNextHour(const tm& localTm) {
     return hour12;
 }
 
+void chimeSchedulerPreviewNoon() {
+    scheduleChime(PendingChimeType::Noon, 1);
+}
+
 bool bellSchedulerIsEnabled() {
     const uint8_t chimeMode = config.chimes_per_hour;
-    return (chimeMode == 1 || chimeMode == 2 || chimeMode == 4);
+    return (chimeMode == 1 || chimeMode == 2 || chimeMode == 4 || chimeMode == 12);
 }
 
 bool bellSchedulerIsWindowActive(const tm& localTm) {

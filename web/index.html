@@ -469,10 +469,13 @@
     <h2>Бой часов</h2>
     <div class="card snd" data-need="audio">
       <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value)">
-        <option value="1">часовой</option><option value="2">получасовой</option><option value="4">четвертной</option><option value="0">выкл</option></select></div>
+        <option value="1">часовой</option><option value="2">получасовой</option><option value="4">четвертной</option><option value="12">12-часовой</option><option value="0">выкл</option></select></div>
+      <div class="row"><span>Мелодия боя</span><select id="bsetSel" class="melsel" onchange="cmd('display','bset '+this.value)"></select></div>
+      <div class="row"><span>Мелодия 12-часового боя</span><select id="noonSel" class="melsel" onchange="cmd('display','bnoon '+this.value)"></select></div>
+      <div class="hint" id="bellHint"></div>
       <div class="row"><span>Громкость боя</span><b id="vBell">—</b></div><input type="range" id="sBell" oninput="vBell.textContent=this.value+'%';liveCmd('display','sbv '+this.value)">
       <div class="sched" id="schB"></div>
-      <div class="btns"><button onclick="cmd('','bell play')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
+      <div class="btns"><button onclick="cmd('','bell play')">▶ Прослушать</button><button onclick="cmd('','bell noon')">▶ 12-часовой</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
     <h2>Активность дисплея</h2>
     <div class="card">
@@ -543,8 +546,9 @@
     <div class="card">
       <div class="row"><span>Что загружаем</span><select id="fmTarget" style="width:auto" onchange="fmUi()">
         <option value="fw">Прошивка (.bin)</option><option value="bellh">Бой: часовой удар</option>
-        <option value="bellq">Бой: мелодия четверти</option><option value="alarm">Мелодия будильника</option>
+        <option value="bellq">Бой: мелодия четверти</option><option value="noon">Мелодия 12-часового боя</option><option value="alarm">Мелодия будильника</option>
         <option value="greet">Системный звук</option></select></div>
+      <div class="row" id="fmSetRow" hidden><span>Набор боя №</span><input type="number" id="fmSet" min="0" max="99" style="width:5em" oninput="fmSetHint()"></div>
       <div class="hint" id="fmNumHint" hidden></div>
       <input type="file" id="fwFile">
       <button class="primary" style="margin-top:10px" onclick="fmUpload()">Загрузить</button>
@@ -735,12 +739,13 @@ const liveCmd = (() => { let t = 0, last = null; return (menu, c) => { last = [m
 let sdMel = null;
 async function sdMelLoad() {
   try {
-    const r = await api('/api/sd/list'); if (!r.ok) { sdMel = {alarm: [], sys: [], noCard: true}; if (S) render(); return; }
+    const r = await api('/api/sd/list'); if (!r.ok) { sdMel = {alarm: [], sys: [], hour: [], quarter: [], noon: [], noCard: true}; if (S) render(); return; }
     const pick = pre => r.files.filter(f => f.path.startsWith(pre)).map(f => {
       const rest = f.path.slice(pre.length), n = parseInt(rest);
       return {n, name: rest.replace(/^\d+_*/, '').replace(/\.wav$/i, '').replace(/_/g, ' ').slice(0, 34)};
     }).filter(x => x.n > 0).sort((a, b) => a.n - b.n);
-    sdMel = {alarm: pick('/alarms/alarm_'), sys: pick('/system/system_')};
+    sdMel = {alarm: pick('/alarms/alarm_'), sys: pick('/system/system_'),
+             hour: pick('/bells/hour_'), quarter: pick('/bells/quarter_'), noon: pick('/bells/noon_')};
   } catch (e) {}
   if (S) render();
 }
@@ -752,6 +757,15 @@ function melFill(sel, cur, kind) {
     o.push([0, 'нет'], [255, 'стандартное']);
     sdMel.sys.forEach(m => o.push([m.n, 'Системный ' + m.n + ' · ' + m.name]));
     sdMel.alarm.forEach(m => o.push([100 + m.n, 'Будильник ' + m.n + ' · ' + m.name]));
+  } else if (kind === 'bset') {   // набор боя: удар hour_N и/или четверть quarter_N
+    o.push([0, 'стандартная']);
+    [...new Set([...sdMel.hour, ...sdMel.quarter].map(m => m.n))].sort((a, b) => a - b).forEach(n => {
+      const h = sdMel.hour.find(m => m.n === n), q = sdMel.quarter.find(m => m.n === n);
+      o.push([n, n + ' · ' + (h || q).name + (h && q ? '' : h ? ' (без четверти)' : ' (без удара)')]);
+    });
+  } else if (kind === 'noon') {
+    o.push([0, 'нет (12 ударов)']);
+    sdMel.noon.forEach(m => o.push([m.n, m.n + ' · ' + m.name]));
   } else {
     sdMel.alarm.forEach(m => o.push([m.n, m.n + ' · ' + m.name]));
   }
@@ -919,6 +933,11 @@ function render() {
   setIf('sBell', s.sound.bell); $('vBell').textContent = s.sound.bell + '%';
   setIf('sNot', s.sound.notify); $('vNot').textContent = s.sound.notify + '%';
   setIf('bph', s.sound.bph);
+  melFill($('bsetSel'), s.sound.bset || 0, 'bset');
+  melFill($('noonSel'), s.sound.noon || 0, 'noon');
+  $('bellHint').textContent = sdMel && sdMel.noCard ? 'Карта не прочитана: бой — стандартный из памяти часов.' :
+    s.sound.bph === 12 ? 'Бьёт только в 00:00 и 12:00' + (s.sound.noon ? ' выбранной мелодией' : ': мелодия не выбрана, 12 ударов') +
+      '. Полночь звучит, только если 0 часов входит в интервал боя.' : '';
   schedBell($('schB'), [s.sound.bellFrom, s.sound.bellTo, s.sound.bellFrom2 || 0, s.sound.bellTo2 || 0]);
   // сон ламп: по расписанию / разбужены пользователем до следующего интервала
   const d_ = s.display, sb = $('sleepBtn');
@@ -1227,9 +1246,11 @@ async function svcLogin() {
 }
 // ---------- менеджер файлов: прошивка в OTA-раздел, звук — на карту
 function fmUi() {
-  const t = fmTarget.value;
-  fmNumHint.hidden = !(t === 'alarm' || t === 'greet');
-  if (!fmNumHint.hidden) fmNextNum(t).then(n => { fmNumHint.textContent = n ? 'Номер выдаётся автоматически: первый свободный — № ' + n : 'Карта не смонтирована'; });
+  const t = fmTarget.value, bell = t === 'bellh' || t === 'bellq';
+  fmNumHint.hidden = !(t === 'alarm' || t === 'greet' || t === 'noon' || bell);
+  fmSetRow.hidden = !bell;
+  if (bell) fmNextNum(t).then(n => { fmSet.value = n; fmSetHint(); });
+  else if (!fmNumHint.hidden) fmNextNum(t).then(n => { fmNumHint.textContent = n ? 'Номер выдаётся автоматически: первый свободный — № ' + n : 'Карта не смонтирована'; });
   fwFile.accept = t === 'fw' ? '.bin' : 'audio/*,.wav,.mp3,.ogg,.m4a,.flac';
 }
 // Любой звук -> WAV PCM16 44,1 кГц, стерео как в исходнике (декодирует и пересэмплирует браузер).
@@ -1255,12 +1276,25 @@ async function toWav(file) {
   for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++, o += 2) out.setInt16(o, Math.round(data[c][i] * k), true);
   return new Blob([out], {type: 'audio/wav'});
 }
-// Первый свободный номер в /alarms (alarm_N__…) или /system (system_N__…): «окна» заполняются первыми
+function fmSetHint() {
+  const n = +fmSet.value, q = fmTarget.value === 'bellq';
+  fmNumHint.textContent = n > 0 ? (q ? 'Четверть' : 'Удар') + ' ляжет в набор № ' + n + ' (файл того же вида в наборе заменится). Набор выбирается в «Бой часов → Мелодия боя».'
+    : 'Набор 0 — стандартный бой: файл заменит ' + (q ? 'chime_quarter.wav' : 'chime_hourly_bell.wav') + '.';
+}
+// Первый свободный номер в /alarms (alarm_N__…), /system (system_N__…), /bells (noon_N__…): «окна» заполняются первыми.
+// Для удара — первый набор без удара; для четверти — первый набор с ударом, но без четверти, иначе первый без четверти.
 async function fmNextNum(t) {
   try {
     const r = await api('/api/sd/list'); if (!r.ok) return 0;
-    const pre = t === 'alarm' ? '/alarms/alarm_' : '/system/system_';
-    const used = new Set(r.files.filter(f => f.path.startsWith(pre)).map(f => parseInt(f.path.slice(pre.length))));
+    const nums = pre => new Set(r.files.filter(f => f.path.startsWith(pre)).map(f => parseInt(f.path.slice(pre.length))));
+    if (t === 'bellq') {
+      const h = nums('/bells/hour_'), q = nums('/bells/quarter_');
+      for (let n = 1; n <= 99; n++) if (h.has(n) && !q.has(n)) return n;
+      for (let n = 1; n <= 99; n++) if (!q.has(n)) return n;
+      return 0;
+    }
+    const pre = {alarm: '/alarms/alarm_', greet: '/system/system_', bellh: '/bells/hour_', noon: '/bells/noon_'}[t];
+    const used = nums(pre);
     for (let n = 1; n <= 99; n++) if (!used.has(n)) return n;
   } catch (e) {}
   return 0;
@@ -1269,10 +1303,13 @@ async function fmUpload() {
   const t = fmTarget.value, f = fwFile.files[0];
   if (!f) { toast('Выберите файл', true); return; }
   if (t === 'fw') { upload(); return; }
-  const n = (t === 'alarm' || t === 'greet') ? await fmNextNum(t) : 0;
-  if ((t === 'alarm' || t === 'greet') && !n) { toast('Нет свободного номера или карта не смонтирована', true); return; }
+  const auto = t === 'alarm' || t === 'greet' || t === 'noon';
+  const n = auto ? await fmNextNum(t) : (t === 'bellh' || t === 'bellq') ? Math.max(0, Math.min(99, +fmSet.value | 0)) : 0;
+  if (auto && !n) { toast('Нет свободного номера или карта не смонтирована', true); return; }
   const base = f.name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'sound';
-  const path = t === 'bellh' ? '/bells/chime_hourly_bell.wav' : t === 'bellq' ? '/bells/chime_quarter.wav'
+  const path = t === 'bellh' ? (n ? '/bells/hour_' + n + '__' + base + '.wav' : '/bells/chime_hourly_bell.wav')
+             : t === 'bellq' ? (n ? '/bells/quarter_' + n + '__' + base + '.wav' : '/bells/chime_quarter.wav')
+             : t === 'noon' ? '/bells/noon_' + n + '__' + base + '.wav'
              : t === 'alarm' ? '/alarms/alarm_' + n + '__' + base + '.wav' : '/system/system_' + n + '__' + base + '.wav';
   fwMsg.textContent = 'Перевожу в WAV…';
   let wav; try { wav = await toWav(f); } catch (e) { fwMsg.textContent = 'Браузер не смог открыть этот звук'; return; }
@@ -1282,7 +1319,7 @@ async function fmUpload() {
   x.onload = () => { try { const r = JSON.parse(x.responseText); fwMsg.textContent = r.out; toast(r.out, !r.ok); fmList(); sdMelLoad(); }
                      catch (e) { fwMsg.textContent = 'Ошибка: ' + x.status; } };
   x.onerror = () => { fwMsg.textContent = 'Связь прервана'; };
-  x.open('POST', '/api/sd/upload?path=' + encodeURIComponent(path) + (t === 'alarm' || t === 'greet' ? '&num=' + n : ''));
+  x.open('POST', '/api/sd/upload?path=' + encodeURIComponent(path) + (n ? '&num=' + n : ''));
   x.send(fd);
 }
 async function fmList() {

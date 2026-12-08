@@ -171,9 +171,20 @@ void handleCommand(String command) {
         gmtime_r(&loc, &lt);
         audioStopPlayback();   // прослушивание боя прерывает текущий звук, иначе бой ждал бы конца трека
         const uint8_t h = chimeSchedulerPreviewNextHour(lt);
+        if (config.chimes_per_hour == 12) {
+            Console.println(config.noon_melody ? "Бой: мелодия 12-часового боя" : "Бой: 12 ударов (мелодия 12-часового боя не выбрана)");
+            return;
+        }
         Console.printf("Бой на %u:00: %s%u удар(ов)\n", static_cast<unsigned>((lt.tm_hour + 1) % 24),
                        config.chimes_per_hour == 4 ? "4 четверти + " : "",
                        static_cast<unsigned>(h));
+        return;
+    }
+    // Прослушать мелодию 12-часового боя в любом режиме
+    if (lowerCommand.equals("bell noon")) {
+        audioStopPlayback();
+        chimeSchedulerPreviewNoon();
+        Console.println(config.noon_melody ? "Мелодия 12-часового боя: воспроизведение" : "Мелодия 12-часового боя не выбрана: 12 ударов");
         return;
     }
     // Приветствие при включении: greet 0 (нет) | greet std (стандартное) | greet N (/system/system_N) | greet play

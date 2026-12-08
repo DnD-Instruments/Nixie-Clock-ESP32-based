@@ -144,7 +144,7 @@ struct Config {
     // Пользовательские настройки звука
     uint8_t alarm_volume;           // 0..100
     uint8_t chime_volume;           // 0..100
-    uint8_t chimes_per_hour;        // 0,1,2,4
+    uint8_t chimes_per_hour;        // 0,1,2,4; 12 — 12-часовой бой
     uint8_t chime_active_start_hour; // 0..24
     uint8_t chime_active_end_hour;   // 0..24
 
@@ -215,6 +215,12 @@ struct Config {
     char wifi_pass[64];
     char wifi_ssid_2[33];   // вторая сеть (резервная)
     char wifi_pass_2[64];
+    // Мелодии боя (с 1.14.2). chime_set: 0 — стандартный бой (/bells/chime_hourly_bell.wav и chime_quarter.wav),
+    // N — набор N (/bells/hour_N__*.wav и quarter_N__*.wav). noon_melody: мелодия 12-часового боя
+    // (/bells/noon_N__*.wav), 0 — нет (в 00:00 и 12:00 — 12 ударов). chime_cfg_rev == 1 — поля заполнены
+    uint8_t chime_cfg_rev;
+    uint8_t chime_set;
+    uint8_t noon_melody;
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };
@@ -224,13 +230,15 @@ extern Config config;
 extern Preferences preferences;
 extern NTPClient *timeClient;
 
-// Название режима боя часов: 0 — выкл, 1 — часовой, 2 — получасовой, 4 — четвертной
+// Название режима боя часов: 0 — выкл, 1 — часовой, 2 — получасовой, 4 — четвертной,
+// 12 — 12-часовой (только в полночь и полдень, отдельной мелодией)
 inline const char* chimeModeName(uint8_t perHour) {
     switch (perHour) {
         case 0: return "выкл";
         case 1: return "часовой";
         case 2: return "получасовой";
         case 4: return "четвертной";
+        case 12: return "12-часовой";
         default: return "?";
     }
 }
