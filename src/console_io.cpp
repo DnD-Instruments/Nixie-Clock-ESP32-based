@@ -3,12 +3,37 @@
 
 ConsoleIO Console;
 
+// USB CDC ядра Arduino ждёт места в буфере без ограничения, пока порт открыт: терминал, который
+// держит порт и не читает, подвешивал бы любую задачу, пишущую в консоль (сторож через 30 с).
+// Пишем только то, что влезает; места нет дольше 20 мс — остаток отбрасываем (журнал в RAM полный).
+static size_t writeUsb(const uint8_t* buf, size_t size) {
+    if (!Serial) return size;   // терминал не подключён — писать некуда
+    size_t done = 0;
+    uint32_t waitFrom = 0;
+    bool waiting = false;
+    while (done < size) {
+        const int room = Serial.availableForWrite();
+        if (room <= 0) {
+            if (!waiting) { waiting = true; waitFrom = millis(); }
+            if (millis() - waitFrom >= 20) break;
+            delay(1);
+            continue;
+        }
+        waiting = false;
+        const size_t chunk = (size - done) < static_cast<size_t>(room) ? (size - done) : static_cast<size_t>(room);
+        const size_t w = Serial.write(buf + done, chunk);
+        if (w == 0) break;
+        done += w;
+    }
+    return size;
+}
+
 size_t ConsoleIO::write(uint8_t c) {
     eventLogFeed(&c, 1);
     if (capturing_ && captureOwner_ == xTaskGetCurrentTaskHandle() && capture_.length() < captureMax_) {
         capture_ += static_cast<char>(c);
     }
-    return Serial.write(c);
+    return writeUsb(&c, 1);
 }
 
 size_t ConsoleIO::write(const uint8_t* buffer, size_t size) {
@@ -18,7 +43,7 @@ size_t ConsoleIO::write(const uint8_t* buffer, size_t size) {
             capture_ += static_cast<char>(buffer[i]);
         }
     }
-    return Serial.write(buffer, size);
+    return writeUsb(buffer, size);
 }
 
 void ConsoleIO::startCapture(size_t maxBytes) {

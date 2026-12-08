@@ -1,3 +1,4 @@
+#include "ota_manager.h"
 #include "console_io.h"
 #include "boot_reset.h"
 
@@ -49,6 +50,7 @@ void doReset() {
     configFlush();
     Console.flush();
     delay(500);
+    otaConfirmIfPending();   // плановая перезагрузка: эта прошивка рабочая
     ESP.restart();
 }
 

@@ -659,6 +659,7 @@ void webProcess() {
         configFlush();
         (void)runtimeCounterSaveNow();
         delay(200);
+        otaConfirmIfPending();   // плановая перезагрузка: эта прошивка рабочая
         ESP.restart();
     }
 }

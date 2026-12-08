@@ -99,6 +99,17 @@ void pendingAddLocked(const char* text) {
     if (g_pendingCount == 0) g_firstPendingMs = millis();
     Pending& p = g_pending[g_pendingCount];
     strlcpy(p.text, text, sizeof(p.text));
+    // обрезка по границе символа UTF-8: не оставляем половину буквы
+    {
+        size_t n = strlen(p.text);
+        size_t start = n;
+        while (start > 0 && (static_cast<uint8_t>(p.text[start - 1]) & 0xC0) == 0x80) --start;
+        if (start > 0) {
+            const uint8_t lead = static_cast<uint8_t>(p.text[start - 1]);
+            const size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+            if (n - (start - 1) < need) p.text[start - 1] = '\0';
+        }
+    }
     p.utc = utc;
     p.upSec = up;
     p.count = 1;

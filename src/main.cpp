@@ -101,6 +101,7 @@ static void displayRefreshTask(void* param) {
     if (!g_displayTickTimer) Console.println("\n[DISP][WARN] display tick timer failed, 1 kHz fallback");
 
     while (true) {
+        diagBeat(BEAT_DISPLAY);
         // OTA-передача имеет высший приоритет.
         if (otaIsBusy()) {
             vTaskDelay(pdMS_TO_TICKS(20));
@@ -610,12 +611,19 @@ static void onEncoderEvent(int32_t delta, int32_t position) {
 }
 
 void setup() {
-    delay(2000); // Небольшая задержка для корректной работы UART при старте
+    diagBootInit();
+    // При включении ждём 2 с, чтобы терминал USB успел подключиться и увидел старт. После сбоя
+    // или программной перезагрузки не ждём: часы должны вернуть время на лампы как можно быстрее.
+    if (!diagWarmBoot()) delay(2000);
     initHardware();
     const esp_reset_reason_t rr = esp_reset_reason();
     Console.printf("\n[BOOT] %s %s (сборка %s)", FW_PRODUCT_CODE, FW_VERSION_STR, FW_VERSION_FULL);
     Console.printf("\n[BOOT] reset reason: %s", resetReasonText(rr));
     eventLogInit();   // аварийная перезагрузка — в журнал ошибок
+    if (diagDegraded()) {
+        Console.print("\n[BOOT][ERR] Несколько аварийных сбросов подряд — щадящий режим: звук и датчики "
+                      "не запускаются до перезагрузки (время, лампы, веб и обновление работают)");
+    }
     initConfiguration();
     runtimeCounterInit();
     lampCounterInit();
@@ -630,8 +638,10 @@ void setup() {
     displayManager.begin();
     initNTPClient();
     checkTimeSource(); 
-    motionInit();        // датчик движения: включает погашенные лампы
-    lightSensorInit();   // VEML7700 на той же шине I2C; нет — работаем без него
+    if (!diagDegraded()) {   // щадящий режим: без датчиков
+        motionInit();        // датчик движения: включает погашенные лампы
+        lightSensorInit();   // VEML7700 на той же шине I2C; нет — работаем без него
+    }
     lightSensorReadNow();
     brightnessSnap();    // лампы сразу на яркости по освещённости (нет датчика — 100%)
     rtcCalInit();        // подстройка хода DS3231 по NTP (Aging)
@@ -694,7 +704,7 @@ void setup() {
         Console.print("\n[AUDIO] Подсистема отключена, audioTask не запущена");
     }
 
-    otaConfirmRunningImage();
+    otaConfirmRunningImage();   // опознавание изделия; подтверждение — после 2 мин работы
 
     Console.print("\n\n=== Система готова ===");
     Console.println("\n\nhelp / ? - Перечень доступных команд");
@@ -736,6 +746,7 @@ void loop() {
     }
 
     bootResetService();
+    otaConfirmService();
     netProcess();
     eventLogProcess();
     diagService();
@@ -850,6 +861,7 @@ static void powerFailWaitLoop() {
                 configFlush();
                 Console.flush();
                 delay(50);
+                otaConfirmIfPending();   // плановая перезагрузка: эта прошивка рабочая
                 ESP.restart();
             }
         } else {
@@ -1016,7 +1028,8 @@ void processSecondTick() {
     const bool scheduleOrUserNow = displayManager.isDisplayActiveNow(local_tm_info) || g_motionWake;
     if (scheduleOrUserNow) g_motionFade = false;
     if (g_lampsMinute < 0) {   // первый тик после старта
-        if (scheduleOrUserNow || config.vacation) {   // в режиме отпуска показа после включения нет
+        // заставки нет: в режиме отпуска и после сбоя/программной перезагрузки (лампы не мигают ночью)
+        if (scheduleOrUserNow || config.vacation || diagWarmBoot()) {   // в режиме отпуска показа после включения нет
             g_bootMinuteDone = true;
         } else {
             g_bootHold = true;

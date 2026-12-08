@@ -74,6 +74,7 @@ void handleCommand(String command) {
         configFlush();
         (void)runtimeCounterSaveNow();
         delay(100);
+        otaConfirmIfPending();   // плановая перезагрузка: эта прошивка рабочая
         ESP.restart();
         return;
     }

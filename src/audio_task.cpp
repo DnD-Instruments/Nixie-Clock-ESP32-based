@@ -162,12 +162,9 @@ static bool ensureFlashFsMounted() {
     }
 
     if (!SPIFFS.begin(false)) {
-        Console.print("\n[AUDIO][WARN] SPIFFS mount failed, пробую форматировать раздел...");
-        if (!SPIFFS.begin(true)) {
-            Console.print("\n[AUDIO][ERR] SPIFFS format+mount failed (проверьте таблицу разделов и загрузку FS-образа)");
-            return false;
-        }
-        Console.print("\n[AUDIO] SPIFFS был повреждён/пустой и отформатирован");
+        // Не форматируем сами: сбой чтения стёр бы встроенные звуки. Раздел заливается образом FS.
+        Console.print("\n[AUDIO][ERR] SPIFFS не монтируется — встроенные звуки недоступны (залейте образ FS)");
+        return false;
     }
 
     g_flashFsReady = true;
@@ -1125,11 +1122,12 @@ static void audioTaskEntry(void* /*param*/) {
     WavStreamState wav;
     AudioCommand cmd;
 
-    if (config.startup_melody != 0) {
+    if (config.startup_melody != 0 && !diagCrashBoot()) {   // после сбоя (может быть ночь) — тихо
         playStartupGreetingIfAvailable(tone, wav);
     }
 
     for (;;) {
+        diagBeat(BEAT_AUDIO);
         while (xQueueReceive(g_audioQueue, &cmd, 0) == pdTRUE) {
             applyCommand(cmd, tone, wav);
         }

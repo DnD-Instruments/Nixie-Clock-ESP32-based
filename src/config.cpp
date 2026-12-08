@@ -49,13 +49,17 @@ static bool cfgReadCopy(const char* dataKey, const char* metaKey, uint8_t*& blob
 // Записать текущие настройки в обе копии (preferences уже открыт). Сначала основная, затем
 // резервная: оборванная запись портит только одну из них.
 static void cfgWriteBoth() {
-  ConfigMeta meta = {++g_cfgSeq, static_cast<uint32_t>(sizeof(config)),
-                     cfgCrc(reinterpret_cast<const uint8_t*>(&config), sizeof(config))};
+  // Снимок: задача синхронизации (ядро 0) может менять config, пока мы пишем. CRC и обе копии —
+  // от одного и того же снимка, иначе копия с чужим CRC при старте была бы отброшена.
+  static Config snap;
+  memcpy(&snap, &config, sizeof(snap));
+  ConfigMeta meta = {++g_cfgSeq, static_cast<uint32_t>(sizeof(snap)),
+                     cfgCrc(reinterpret_cast<const uint8_t*>(&snap), sizeof(snap))};
   // Каждая копия — данные + метка; не записалась (флеш полон, сбой NVS) — в журнал и счётчик.
   // Вторая копия остаётся прежней целой, при старте выберется она.
-  const bool okA = preferences.putBytes("data", &config, sizeof(config)) == sizeof(config) &&
+  const bool okA = preferences.putBytes("data", &snap, sizeof(snap)) == sizeof(snap) &&
                    preferences.putBytes("meta", &meta, sizeof(meta)) == sizeof(meta);
-  const bool okB = preferences.putBytes("data_b", &config, sizeof(config)) == sizeof(config) &&
+  const bool okB = preferences.putBytes("data_b", &snap, sizeof(snap)) == sizeof(snap) &&
                    preferences.putBytes("meta_b", &meta, sizeof(meta)) == sizeof(meta);
   if (!okA || !okB) {
     diagCount(DIAG_NVS_FAIL);

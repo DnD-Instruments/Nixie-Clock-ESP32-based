@@ -271,7 +271,7 @@ void handleWifiMenu(String command) {
         updateNTPServer(index, server.c_str());
 
         // Если WiFi ещё не настроен, уведомляем и не пытаемся синхронизировать
-        if (strlen(config.wifi_ssid) == 0) {
+        if (config.wifi_ssid[0] == 0 && config.wifi_ssid_2[0] == 0) {
             Console.println("\nWiFi не настроен, синхронизация NTP невозможна (установите WiFi)");
         } else {
             Console.print("\nПытаюсь синхронизироваться с новым NTP сервером...");

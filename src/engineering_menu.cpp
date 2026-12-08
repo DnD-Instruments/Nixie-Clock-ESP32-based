@@ -354,6 +354,7 @@ static bool handleIdentityMenu(const String &command) {
         configFlush();
         (void)runtimeCounterSaveNow();
         delay(300);
+        otaConfirmIfPending();   // плановая перезагрузка: эта прошивка рабочая
         ESP.restart();
         return true;
     }

@@ -218,6 +218,9 @@ bool otaVerifyUploadedImage(size_t imageSize) {
     return false;
 }
 
+static bool g_confirmPending = false;
+static constexpr uint32_t kConfirmAfterMs = 120000;
+
 void otaConfirmRunningImage() {
     const esp_partition_t* running = esp_ota_get_running_partition();
     esp_ota_img_states_t state;
@@ -231,8 +234,21 @@ void otaConfirmRunningImage() {
         esp_ota_mark_app_invalid_rollback_and_reboot();
         return;
     }
+    // Подтверждаем не сразу: сбой в первые 2 мин (зависание, исключение) — и загрузчик сам
+    // вернёт прежнюю прошивку. Плановая перезагрузка раньше 2 мин подтверждает сразу (otaConfirmIfPending).
+    g_confirmPending = true;
+    Console.print("\n[OTA] Новая прошивка: подтверждение после 2 мин стабильной работы");
+}
+
+void otaConfirmIfPending() {
+    if (!g_confirmPending) return;
+    g_confirmPending = false;
     esp_ota_mark_app_valid_cancel_rollback();
     Console.print("\n[OTA] Новая прошивка подтверждена");
+}
+
+void otaConfirmService() {
+    if (g_confirmPending && millis() >= kConfirmAfterMs) otaConfirmIfPending();
 }
 
 void otaDisable() {

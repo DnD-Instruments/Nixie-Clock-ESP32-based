@@ -1,3 +1,4 @@
+#include "diag.h"
 #include "console_io.h"
 #include "platform_profile.h"
 #include "config.h"
@@ -113,7 +114,7 @@ void platformRefreshCapabilities() {
 
     // Базовые модули
     g_caps.display_enabled = !safe;
-    g_caps.sound_enabled = !safe && config.audio_module_enabled;
+    g_caps.sound_enabled = !safe && config.audio_module_enabled && !diagDegraded();   // щадящий режим — без звука
     g_caps.alarm_enabled = g_caps.sound_enabled;
 
     // Управление

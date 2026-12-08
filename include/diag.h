@@ -18,9 +18,22 @@ enum DiagCounter : uint8_t {
     DIAG_SYNC_FAIL,       // синхронизация времени не удалась
     DIAG_NVS_FAIL,        // запись настроек во флеш не удалась
     DIAG_LOOP_STALL,      // основной цикл стоял дольше 1 с
+    DIAG_TASK_STALL,      // задача (звук, лампы, синхронизация) замерла
     DIAG_COUNT
 };
 
+enum DiagBeat : uint8_t { BEAT_AUDIO, BEAT_DISPLAY, BEAT_COUNT };
+
+// Загрузка. Тёплый старт — не включение питания (сбой, программная перезагрузка): часы не
+// показывают заставку включения в часы сна и не ждут 2 с консоль. После сбоя — без приветствия.
+// Три аварийных сброса подряд (без 10 мин стабильной работы между ними) — щадящий режим до
+// перезагрузки: звук и датчики не запускаются, время, лампы, веб и обновление работают.
+void diagBootInit();          // в начале setup(), до всего остального
+bool diagWarmBoot();
+bool diagCrashBoot();
+bool diagDegraded();
+
+void diagBeat(DiagBeat b);    // пульс задачи: каждый проход её цикла
 void diagCount(DiagCounter c, uint32_t n = 1);   // из любой задачи
 void diagLoopTick();                             // в начале каждого прохода loop()
 void diagService();                              // из loop(): раз в минуту ресурсы
