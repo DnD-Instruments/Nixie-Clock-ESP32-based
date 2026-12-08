@@ -173,7 +173,7 @@ void chimeSchedulerOnTick(const tm& localTm) {
 
     // Классический бой:
     //   часовой     — только N ударов в :00;
-    //   получасовой — 1 удар (часовым звуком) в :30, в :00 только N ударов (без доп. ударов, чтобы
+    //   получасовой — 1 фраза четвертного боя в :30, в :00 только N ударов (без доп. ударов, чтобы
     //                 2:00 не звучало как 4 удара);
     //   четвертной  — фраза четверти 1/2/3 раза в :15/:30/:45, в :00 — 4 фразы, затем N ударов.
     // N — по 12-часовой шкале (18:00 — 6 ударов, 00:00 — 12).
@@ -189,7 +189,7 @@ void chimeSchedulerOnTick(const tm& localTm) {
     }
 
     if (chimeMode == 2 && localTm.tm_min == 30) {
-        scheduleChime(PendingChimeType::Hourly, 1);
+        scheduleChime(PendingChimeType::Quarter, 1);
         return;
     }
 
