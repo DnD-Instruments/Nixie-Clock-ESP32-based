@@ -127,27 +127,7 @@ static void displayRefreshTask(void* param) {
             }
         }
 
-        // 2) Во время sync подстраховываем периодический апдейт времени,
-        // чтобы индикация не "подвисала" из-за сетевой активности.
-        if (isSyncInProgress() && isDisplayOutputEnabled() && !isAntiPoisonActive()) {
-            const time_t utcNow = getCurrentUTCTime();
-            const time_t localNow = utcToLocal(utcNow);
-            tm localTm{};
-            gmtime_r(&localNow, &localTm);
-
-            displayManager.updateFromLocalTime(localTm,
-                                               nowMs,
-                                               config.alarm1.hour, config.alarm1.minute,
-                                               config.alarm2.hour, config.alarm2.minute);
-            if (displayManager.hasActiveAnimation()) {
-                waitFastTick();
-            } else {
-                vTaskDelay(pdMS_TO_TICKS(20));
-            }
-            continue;
-        }
-
-        // 3) В обычном режиме: если есть анимация или яркость < 100% — сервис 2 кГц,
+        // 2) Если есть анимация или яркость < 100% — сервис 2 кГц,
         // иначе спим дольше для экономии CPU.
         if (displayManager.needsFastService()) {
             waitFastTick();
