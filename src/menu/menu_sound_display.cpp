@@ -207,9 +207,6 @@ void printDisplayMenu() {
         Console.printf("\n║ Автояркость:          %s", config.brightness_control_enabled ? "ВКЛ" : "ВЫКЛ");
         Console.printf("\n║ Порог max яркости:    %u", static_cast<unsigned>(config.brightness_sensor_max));
         Console.printf("\n║ Порог min яркости:    %u", static_cast<unsigned>(config.brightness_sensor_min));
-        Console.printf("\n║ Фильтр датчика света: samples=%u, adc=%u-bit",
-                      static_cast<unsigned>(config.light_filter_samples),
-                      static_cast<unsigned>(config.light_sensor_resolution_bits));
         if (config.led_module) {
             Console.printf("\n║ Подсветка:            %s, яркость %u%%", config.led_on ? "ВКЛ" : "ВЫКЛ",
                           static_cast<unsigned>(config.led_brightness));

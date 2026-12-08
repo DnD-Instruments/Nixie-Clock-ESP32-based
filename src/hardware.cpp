@@ -58,20 +58,6 @@ bool isDisplayOutputEnabled() {
     return displayOutputEnabled;
 }
 
-uint16_t readLightSensorFiltered(uint8_t samples, uint8_t adcResolutionBits) {
-    (void)samples;
-    (void)adcResolutionBits;
-
-    // Аналоговый датчик освещенности удалён.
-    // TODO: заменить на чтение I2C-датчика (возвращать 0..1023).
-    static bool warned = false;
-    if (!warned) {
-        Console.print("\n[LIGHT] Аналоговый датчик отключен: ожидается I2C-датчик");
-        warned = true;
-    }
-    return 512;
-}
-
 void IRAM_ATTR onSQWInterrupt() {
     timeUpdatedFromSQW = true;
     sqwEdgeCount = sqwEdgeCount + 1;

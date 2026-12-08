@@ -37,6 +37,10 @@ MAT_SUFFIX = {0: "d", 1: "a", 2: "b", 3: "r", 4: ""}
 
 
 def pio_exe():
+    # Офлайн-сборка: PlatformIO и платформа из toolchain/pio-core (docs/OFFLINE_BUILD.md), если есть
+    off = os.path.join(ROOT, "scripts", "pio_offline.cmd")
+    if os.name == "nt" and os.path.exists(os.path.join(ROOT, "toolchain", "pio-core", "python3", "python.exe")):
+        return off
     cand = [os.path.join(os.path.expanduser("~"), ".platformio", "penv", "Scripts", "pio.exe"),
             os.path.join(os.path.expanduser("~"), ".platformio", "penv", "bin", "pio")]
     for c in cand:
@@ -139,7 +143,10 @@ def main():
         part_rows.append((off, name))
 
     factory = os.path.join(out, base + "-factory.bin")
-    esptool = os.path.join(os.path.expanduser("~"), ".platformio", "packages", "tool-esptoolpy", "esptool.py")
+    core = os.path.join(ROOT, "toolchain", "pio-core")
+    if not os.path.isdir(core):
+        core = os.path.join(os.path.expanduser("~"), ".platformio")
+    esptool = os.path.join(core, "packages", "tool-esptoolpy", "esptool.py")
     merge = [sys.executable, esptool, "--chip", "esp32s3", "merge_bin", "-o", factory,
              "--flash_mode", "keep", "--flash_freq", "keep", "--flash_size", "16MB"]
     for off, name in part_rows:

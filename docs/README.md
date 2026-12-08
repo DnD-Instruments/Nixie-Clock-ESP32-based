@@ -10,6 +10,8 @@
 | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) | модули, задачи, хранение данных, профили |
 | [GPIO_PINOUT.md](GPIO_PINOUT.md) | пины макета 0.1 |
 | [HW_REQUIREMENTS_1.1.md](HW_REQUIREMENTS_1.1.md) | требования к плате 1.1 и предложенная карта пинов |
+| [OFFLINE_BUILD.md](OFFLINE_BUILD.md) | сборка без интернета: библиотеки в `lib/`, платформа в `toolchain/` |
+| [FIRMWARE_SIGNING.md](FIRMWARE_SIGNING.md) | подпись прошивки (схема open), ключи, проверка на часах |
 
 ## Работа часов
 

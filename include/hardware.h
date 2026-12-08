@@ -137,8 +137,6 @@ void printDS3231Temperature();
 float getESP32Temperature();
 void printESP32Temperature();
 
-// Считывание датчика освещенности (совместимый API, ожидаемый диапазон 0..1023)
-uint16_t readLightSensorFiltered(uint8_t samples, uint8_t adcResolutionBits);
 
 // Управление OE линии 74HC595 (true = включить выходы, false = погасить индикаторы)
 void setDisplayOutputEnabled(bool enabled);

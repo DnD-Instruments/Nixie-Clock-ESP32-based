@@ -27,7 +27,7 @@
 ## Сборка
 
 ```
-pio run -e esp32s3_16mb          # сборка
+pio run -e esp32s3_16mb          # сборка (без интернета: scripts\pio_offline.cmd run -e esp32s3_16mb, docs/OFFLINE_BUILD.md)
 pio run -e esp32s3_16mb -t upload        # прошивка по USB
 pio run -e esp32s3_16mb_ota -t upload    # прошивка по OTA
 ```

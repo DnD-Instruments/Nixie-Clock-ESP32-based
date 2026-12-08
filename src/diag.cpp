@@ -3,6 +3,7 @@
 #include "runtime_counter.h"
 #include "time_utils.h"
 #include "audio_task.h"
+#include "fw_signature.h"
 #include "ota_manager.h"
 
 #include <esp_heap_caps.h>
@@ -227,6 +228,11 @@ void diagPrint() {
                    static_cast<unsigned long>((up / 60) % 60), static_cast<unsigned long>(up % 60));
     if (g_degraded) {
         Console.println("!! ЩАДЯЩИЙ РЕЖИМ: несколько аварийных сбросов подряд — звук и датчики отключены до перезагрузки");
+    }
+    if (fwSignatureState() == FWSIG_OK) {
+        Console.printf("Подпись прошивки: верна (ключ %u)\n", fwSignatureKeyId());
+    } else {
+        Console.printf("Подпись прошивки: %s\n", fwSignatureText());
     }
     Console.printf("Аварийных сбросов подряд: %lu%s\n", static_cast<unsigned long>(g_guard.crashStreak),
                    g_crash ? " (последний запуск — после сбоя)" : "");

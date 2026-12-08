@@ -369,9 +369,9 @@ bool compareDSTRulesWithEzTime(const TimezonePreset* preset, int startYear, int 
 // ========== ИНИЦИАЛИЗАЦИЯ ==========
 
 bool initTimezone() {
-    // Настраиваем ezTime NTP сервер и интервал
-    setServer(String(config.ntp_server_1));
-    setInterval(12 * 3600);
+    // Свой NTP у ezTime выключен: время синхронизируют только серверы из настроек (ntp1..3),
+    // ezTime лишь хранит правила поясов и сверяет их с сервером timezoned при смене зоны и sync.
+    setInterval(0);
     
     // Проверяем, что локация задана
     if (config.time_config.timezone_name[0] == '\0') {
@@ -1181,7 +1181,7 @@ void compareDSTRules() {
     Console.printf("  • Время инициализировано: %s\n", now > 1000000000 ? "ДА" : "НЕТ");
     
     // 3. Проверка состояния ezTime
-    Console.printf("  • ezTime serverTime: %s\n", UTC.dateTime("Y-m-d H:i:s").c_str());
+    Console.printf("  • ezTime время: %s\n", UTC.dateTime(now, UTC_TIME, "Y-m-d H:i:s").c_str());
     Console.printf("  • Локальная зона установлена: %s\n", 
                   config.time_config.timezone_name[0] != '\0' ? "ДА" : "НЕТ");
     Console.printf("  • Имя зоны: %s\n", config.time_config.timezone_name);
@@ -1223,7 +1223,7 @@ void compareDSTRules() {
         Console.printf("    - Смещение (час): %+d\n", offset_minutes_now / 60);
         
         // Дополнительная проверка через dateTime
-        String ez_time_str = localTZ.dateTime("Y-m-d H:i:s");
+        String ez_time_str = localTZ.dateTime(now, UTC_TIME, "Y-m-d H:i:s");
         Console.printf("    - ezTime строка: %s\n", ez_time_str.c_str());
         
         // Проверяем корректность данных

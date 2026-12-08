@@ -20,3 +20,9 @@ audio/tmp/
 
 # Музыка для карты хранится только на диске, не в git (2026-12-05)
 audio/sd_card/
+
+# PlatformIO, Python, платформа и компилятор для сборки без интернета (~2 ГБ) — только на ПК, не в git (docs/OFFLINE_BUILD.md)
+toolchain/
+
+# Ключи подписи прошивки (секрет) — только на ПК и в резервной копии, не в git (scripts/sign_image.py)
+keys/

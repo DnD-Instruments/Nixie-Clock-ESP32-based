@@ -193,10 +193,10 @@ void initConfiguration() {
       preferences.getBytes("data", &oldCfg, sizeof(oldCfg));
       memset(&config, 0, sizeof(config));
 
-      memcpy(config.wifi_ssid, oldCfg.wifi_ssid, sizeof(config.wifi_ssid));
-      memcpy(config.wifi_pass, oldCfg.wifi_pass, sizeof(config.wifi_pass));
-      memcpy(config.wifi_ssid_2, oldCfg.wifi_ssid_2, sizeof(config.wifi_ssid_2));
-      memcpy(config.wifi_pass_2, oldCfg.wifi_pass_2, sizeof(config.wifi_pass_2));
+      strlcpy(config.wifi_ssid, oldCfg.wifi_ssid, sizeof(oldCfg.wifi_ssid));
+      strlcpy(config.wifi_pass, oldCfg.wifi_pass, sizeof(oldCfg.wifi_pass));
+      strlcpy(config.wifi_ssid_2, oldCfg.wifi_ssid_2, sizeof(oldCfg.wifi_ssid_2));
+      strlcpy(config.wifi_pass_2, oldCfg.wifi_pass_2, sizeof(oldCfg.wifi_pass_2));
       memcpy(config.ntp_server_1, oldCfg.ntp_server_1, sizeof(config.ntp_server_1));
       memcpy(config.ntp_server_2, oldCfg.ntp_server_2, sizeof(config.ntp_server_2));
       memcpy(config.ntp_server_3, oldCfg.ntp_server_3, sizeof(config.ntp_server_3));
@@ -433,6 +433,21 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.wifi_mode > 2) config.wifi_mode = 0;
+  // Сети до 1.14.0 лежали в коротких полях (*_v1): перенести в новые (длиннее) и очистить старые
+  if (config.wifi_ssid_v1[0] || config.wifi_pass_v1[0] || config.wifi_ssid_2_v1[0] || config.wifi_pass_2_v1[0]) {
+    auto move = [](char* dst, size_t dstSize, char* src, size_t srcSize) {
+      char tmp[64] = {};
+      memcpy(tmp, src, srcSize < sizeof(tmp) - 1 ? srcSize : sizeof(tmp) - 1);
+      if (tmp[0]) strlcpy(dst, tmp, dstSize);
+      memset(src, 0, srcSize);
+    };
+    move(config.wifi_ssid, sizeof(config.wifi_ssid), config.wifi_ssid_v1, sizeof(config.wifi_ssid_v1));
+    move(config.wifi_pass, sizeof(config.wifi_pass), config.wifi_pass_v1, sizeof(config.wifi_pass_v1));
+    move(config.wifi_ssid_2, sizeof(config.wifi_ssid_2), config.wifi_ssid_2_v1, sizeof(config.wifi_ssid_2_v1));
+    move(config.wifi_pass_2, sizeof(config.wifi_pass_2), config.wifi_pass_2_v1, sizeof(config.wifi_pass_2_v1));
+    Console.print("\n[CONFIG] Сети Wi-Fi перенесены в новые поля (SSID до 32, пароль до 63 символов)");
+    saveConfig();
+  }
   // Пояс по городу — правила всегда сверяются с интернетом (отдельного переключателя больше нет)
   if (strcmp(config.time_config.timezone_name, "MANUAL") != 0) config.time_config.automatic_localtime = true;
   if (config.led_cfg_rev != 1) {   // поля подсветки появились после 1.9.0

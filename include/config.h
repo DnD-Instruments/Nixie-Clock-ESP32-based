@@ -114,10 +114,12 @@ struct TimeConfig {
 
 struct Config {
     // Настройки подключения
-    char wifi_ssid[32];
-    char wifi_pass[32];
-    char wifi_ssid_2[32];  // Вторая WiFi сеть (резервная)
-    char wifi_pass_2[32];  // Пароль второй сети
+    // Сети до 1.14.0: SSID до 31, пароль до 31 символа. Не используются: при старте переносятся в
+    // wifi_ssid/wifi_pass в конце структуры и очищаются. Место оставлено ради разметки.
+    char wifi_ssid_v1[32];
+    char wifi_pass_v1[32];
+    char wifi_ssid_2_v1[32];
+    char wifi_pass_2_v1[32];
     char ntp_server_1[NTP_SERVER_SIZE];
     char ntp_server_2[NTP_SERVER_SIZE];
     char ntp_server_3[NTP_SERVER_SIZE];
@@ -208,6 +210,11 @@ struct Config {
     // (только точка доступа). wifi_cfg_rev == 1 — поле заполнено
     uint8_t wifi_cfg_rev;
     uint8_t wifi_mode;
+    // Сети (с 1.14.0): SSID до 32 символов, пароль WPA2 до 63 — как допускает стандарт Wi-Fi
+    char wifi_ssid[33];
+    char wifi_pass[64];
+    char wifi_ssid_2[33];   // вторая сеть (резервная)
+    char wifi_pass_2[64];
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };

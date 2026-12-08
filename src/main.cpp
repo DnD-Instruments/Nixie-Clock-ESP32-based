@@ -25,6 +25,7 @@
 #include "net_manager.h"
 #include "event_log.h"
 #include "diag.h"
+#include "fw_signature.h"
 #include "web_server.h"
 #include "console.h"
 #include <esp_system.h>
@@ -705,6 +706,7 @@ void setup() {
     }
 
     otaConfirmRunningImage();   // опознавание изделия; подтверждение — после 2 мин работы
+    fwSignatureStart();         // подпись своего образа — в фоне, через 15 с
 
     Console.print("\n\n=== Система готова ===");
     Console.println("\n\nhelp / ? - Перечень доступных команд");
