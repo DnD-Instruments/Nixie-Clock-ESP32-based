@@ -261,6 +261,7 @@
   .pinrow { display: flex; gap: 8px; align-items: center; }
   .pinrow input { flex: 1; min-width: 0; }
   .pinrow button { width: auto; flex: none; }
+  button.eye { padding: 6px 10px; line-height: 0; }
   /* Блок требует модуль, которого нет в конфигурации изделия: виден, но неактивен */
   [data-need].na { opacity: .4; pointer-events: none; user-select: none; }
   .card[data-need].na::before { content: "Модуль не установлен — включается в «Сервисе»"; display: block;
@@ -387,7 +388,7 @@
     </div>
     <div class="card" id="pick" hidden>
       <div class="row"><span>Сеть</span><b id="pickName"></b></div>
-      <div style="margin:10px 0"><input type="password" id="pickPass" placeholder="Пароль"></div>
+      <div style="margin:10px 0"><input type="text" autocapitalize="off" autocorrect="off" spellcheck="false" id="pickPass" placeholder="Пароль" autocomplete="off"></div>
       <div class="btns">
         <button class="primary" onclick="saveNet(1)">Основная (1)</button>
         <button onclick="saveNet(2)">Резервная (2)</button>
@@ -414,9 +415,9 @@
     </div>
     <h2 id="pass">Пароль доступа</h2>
     <div class="card">
-      <div class="pinlbl">Текущий пароль</div><div class="pinrow"><input id="pwOld" type="password" autocomplete="current-password"></div>
-      <div class="pinlbl">Новый пароль</div><div class="pinrow"><input id="pwNew" type="password" autocomplete="new-password"></div>
-      <div class="pinlbl">Новый пароль ещё раз</div><div class="pinrow"><input id="pwNew2" type="password" autocomplete="new-password"><button onclick="passChange()">Сменить</button></div>
+      <div class="pinlbl">Текущий пароль</div><div class="pinrow"><input id="pwOld" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div>
+      <div class="pinlbl">Новый пароль</div><div class="pinrow"><input id="pwNew" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div>
+      <div class="pinlbl">Новый пароль ещё раз</div><div class="pinrow"><input id="pwNew2" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"><button onclick="passChange()">Сменить</button></div>
       <div class="hint">Один пароль на вход в веб, обновление прошивки по сети и точку доступа часов. 8–32 символа без пробелов.
         Забыли — по кабелю: <code>net pass clear</code> сбросит пароль, и веб попросит задать новый.
         Без кабеля — кнопкой BOOT на работающих часах: держать 10 с, лампы замигают, отпустить и в течение 5 с коротко нажать ещё раз. Сотрутся пароль и сети Wi-Fi.</div>
@@ -573,7 +574,7 @@
     <button class="linkbtn" onclick="show('about')">← Устройство</button>
     <div class="card" id="svcLogin" hidden>
       <h2 style="margin-top:0">Раздел «Сервис»</h2>
-      <input type="password" id="svcPw" placeholder="Сервисный пароль">
+      <input type="text" autocapitalize="off" autocorrect="off" spellcheck="false" id="svcPw" placeholder="Сервисный пароль" autocomplete="off">
       <button class="primary" style="margin-top:10px" onclick="svcLogin()">Войти</button>
       <div class="hint" id="svcErr"></div>
     </div>
@@ -616,8 +617,8 @@
   <form class="card" onsubmit="firstRunSet(event)">
     <h2 style="margin-top:0">Первое включение</h2>
     <div class="hint" style="margin-top:0">Придумайте пароль для часов: он нужен для входа в эту страницу, обновления по сети и точки доступа часов. 8–32 символа без пробелов.</div>
-    <input type="password" id="frPw" placeholder="Пароль" autocomplete="new-password" style="margin-top:10px">
-    <input type="password" id="frPw2" placeholder="Пароль ещё раз" autocomplete="new-password" style="margin-top:8px">
+    <input type="text" autocapitalize="off" autocorrect="off" spellcheck="false" id="frPw" placeholder="Пароль" autocomplete="off" style="margin-top:10px">
+    <input type="text" autocapitalize="off" autocorrect="off" spellcheck="false" id="frPw2" placeholder="Пароль ещё раз" autocomplete="off" style="margin-top:8px">
     <button class="primary" style="margin-top:10px">Задать пароль</button>
     <div class="hint" id="frErr"></div>
   </form>
@@ -626,7 +627,7 @@
 <div id="login" class="login" hidden>
   <form class="card" onsubmit="login(event)">
     <h2 style="margin-top:0">Вход</h2>
-    <input type="password" id="pw" placeholder="Пароль часов" autofocus>
+    <div class="pinrow"><input type="password" id="pw" placeholder="Пароль часов" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" autofocus><button type="button" id="pwEye" class="eye" title="Показать пароль" aria-label="Показать пароль" onclick="pwEyeToggle()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line id="pwEyeSlash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
     <button class="primary" style="margin-top:10px">Войти</button>
     <div class="hint" id="pwErr"></div>
   </form>
@@ -763,6 +764,15 @@ function greetSet() {
   const v = +$('greetSel').value;
   const n = v === 255 ? 'std' : v > 100 ? 'a ' + (v - 100) : v;
   cmd('', 'greet ' + n);
+}
+// «Глаз» у пароля входа: поле остаётся паролем (браузер предлагает сохранить), текст можно показать
+function pwEyeToggle() {
+  const show = $('pw').type === 'password';
+  $('pw').type = show ? 'text' : 'password';
+  $('pwEyeSlash').style.display = show ? 'none' : '';
+  $('pwEye').title = show ? 'Скрыть пароль' : 'Показать пароль';
+  $('pwEye').setAttribute('aria-label', $('pwEye').title);
+  $('pw').focus();
 }
 async function login(e) {
   e.preventDefault();
