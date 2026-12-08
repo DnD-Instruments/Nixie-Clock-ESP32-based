@@ -37,6 +37,85 @@
 namespace {
 
 WebServer g_server(80);
+
+// Защита от перебора паролей (вход, «Сервис», смена пароля): 3 неверных подряд с одного адреса —
+// вход с него закрыт на 15 мин. Счёт по адресу, чтобы чужой перебор не запер владельца. Без delay:
+// основной цикл не тормозится. Таблица в памяти — после перезагрузки начинается заново.
+struct LoginGuard {
+    uint32_t ip;
+    uint32_t lastMs;
+    uint32_t lockFrom;
+    uint8_t fails;
+    bool locked;
+};
+constexpr uint8_t kGuardSlots = 8;
+constexpr uint8_t kMaxFails = 3;
+constexpr uint32_t kLockMs = 15UL * 60UL * 1000UL;
+LoginGuard g_login[kGuardSlots] = {};
+
+uint32_t clientIp() { return static_cast<uint32_t>(g_server.client().remoteIP()); }
+
+LoginGuard* guardFor(uint32_t ip, bool create) {
+    for (LoginGuard& g : g_login) {
+        if ((g.fails || g.locked) && g.ip == ip) return &g;
+    }
+    if (!create) return nullptr;
+    // новая запись: свободная ячейка, иначе самая старая незаблокированная, иначе самая старая
+    LoginGuard* pick = nullptr;
+    for (LoginGuard& g : g_login) {
+        if (!g.fails && !g.locked) { pick = &g; break; }
+    }
+    if (!pick) {
+        for (LoginGuard& g : g_login) {
+            if (!g.locked && (!pick || g.lastMs < pick->lastMs)) pick = &g;
+        }
+    }
+    if (!pick) {
+        pick = &g_login[0];
+        for (LoginGuard& g : g_login) {
+            if (g.lockFrom < pick->lockFrom) pick = &g;
+        }
+    }
+    *pick = {};
+    pick->ip = ip;
+    return pick;
+}
+
+// Адрес заблокирован? leftSec — сколько ещё ждать
+bool loginLocked(uint32_t& leftSec) {
+    LoginGuard* g = guardFor(clientIp(), false);
+    if (!g || !g->locked) return false;
+    const uint32_t passed = millis() - g->lockFrom;
+    if (passed >= kLockMs) {
+        *g = {};
+        return false;
+    }
+    leftSec = (kLockMs - passed + 999) / 1000;
+    return true;
+}
+
+void loginFailed(const char* what) {
+    LoginGuard* g = guardFor(clientIp(), true);
+    g->lastMs = millis();
+    if (++g->fails >= kMaxFails) {
+        g->locked = true;
+        g->lockFrom = millis();
+        g->fails = 0;
+        Console.printf("\n[WEB][WARN] %u неверных пароля подряд (%s) с адреса %s — вход с него закрыт на 15 мин",
+                       static_cast<unsigned>(kMaxFails), what, g_server.client().remoteIP().toString().c_str());
+    }
+}
+
+void loginOk() {
+    LoginGuard* g = guardFor(clientIp(), false);
+    if (g) *g = {};
+}
+
+void sendLocked(uint32_t leftSec) {
+    char body[64];
+    snprintf(body, sizeof(body), "{\"error\":\"locked\",\"wait\":%lu}", static_cast<unsigned long>(leftSec));
+    g_server.send(429, "application/json", body);
+}
 // Сессии входа: несколько сразу (телефон, ПК...), новая вытесняет самую старую. Хранятся в памяти,
 // которая переживает программный перезапуск (обновление прошивки, reboot): после обновления
 // вход не нужен. После отключения питания — заново.
@@ -191,13 +270,16 @@ bool serviceOpen() {
 
 void handleServiceLogin() {
     if (!requireAuth()) return;
+    uint32_t left = 0;
+    if (loginLocked(left)) { sendLocked(left); return; }
     JsonDocument in;
     deserializeJson(in, g_server.arg("plain"));
     if (config.service_password[0] != '\0' && String(in["password"] | "") != config.service_password) {
-        delay(400);
+        loginFailed("Сервис");
         g_server.send(403, "application/json", "{\"error\":\"password\"}");
         return;
     }
+    loginOk();
     char tok[33];
     for (int i = 0; i < 16; ++i) snprintf(tok + i * 2, 3, "%02x", static_cast<unsigned>(esp_random() & 0xFF));
     g_serviceToken = tok;
@@ -211,11 +293,14 @@ void handleLogin() {
 #ifdef OTA_PASSWORD
     JsonDocument in;
     if (!accessPasswordSet()) { g_server.send(200, "application/json", "{\"ok\":true}"); return; }
+    uint32_t left = 0;
+    if (loginLocked(left)) { sendLocked(left); return; }
     if (deserializeJson(in, g_server.arg("plain")) || String(in["password"] | "") != accessPassword()) {
-        delay(400);  // замедляем перебор
+        loginFailed("вход");
         g_server.send(403, "application/json", "{\"error\":\"password\"}");
         return;
     }
+    loginOk();
 #endif
     newSession();
     g_server.send(200, "application/json", "{\"ok\":true}");
@@ -514,8 +599,14 @@ void handlePassword() {
     const String newPw = in["new"] | "";
     JsonDocument out;
     const bool firstRun = !accessPasswordSet();
-    if (!firstRun && oldPw != accessPassword()) {
-        delay(400);
+    uint32_t left = 0;
+    if (!firstRun && loginLocked(left)) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "Слишком много неверных паролей — повторите через %lu мин",
+                 static_cast<unsigned long>((left + 59) / 60));
+        out["ok"] = false; out["out"] = msg;
+    } else if (!firstRun && oldPw != accessPassword()) {
+        loginFailed("смена пароля");
         out["ok"] = false; out["out"] = "Текущий пароль неверный";
     } else if (newPw.length() == 0 || !setAccessPassword(newPw.c_str())) {
         out["ok"] = false; out["out"] = "Новый пароль: 8–32 символа, латиница, цифры и знаки, без пробелов";

@@ -767,7 +767,7 @@ function greetSet() {
 async function login(e) {
   e.preventDefault();
   const r = await fetch('/api/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: $('pw').value})});
-  if (r.ok) { authGen++; $('pw').value = ''; $('pwErr').textContent = ''; $('login').hidden = true; refresh(); } else { $('pwErr').textContent = 'Неверный пароль'; }
+  if (r.ok) { authGen++; $('pw').value = ''; $('pwErr').textContent = ''; $('login').hidden = true; refresh(); } else { $('pwErr').textContent = r.status === 429 ? 'Слишком много попыток — повторите через ' + Math.ceil(((await r.json()).wait || 900) / 60) + ' мин' : 'Неверный пароль'; }
 }
 
 // ---------- отрисовка состояния
@@ -1213,7 +1213,7 @@ async function showLog(c) { const r = await api('/api/cmd', {menu: '', cmd: c});
 async function showProfiles() { const r = await api('/api/cmd', {menu: '', cmd: 'svc profiles'}); const b = $('profBox'); b.hidden = false; b.textContent = (r.out || '').trim(); }
 async function svcLogin() {
   const r = await fetch('/api/service/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: svcPw.value})});
-  if (r.ok) { svcErr.textContent = ''; refresh(); } else svcErr.textContent = 'Неверный пароль';
+  if (r.ok) { svcErr.textContent = ''; refresh(); } else svcErr.textContent = r.status === 429 ? 'Слишком много попыток — повторите через ' + Math.ceil(((await r.json()).wait || 900) / 60) + ' мин' : 'Неверный пароль';
 }
 // ---------- менеджер файлов: прошивка в OTA-раздел, звук — на карту
 function fmUi() {
