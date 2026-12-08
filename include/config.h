@@ -215,12 +215,15 @@ struct Config {
     char wifi_pass[64];
     char wifi_ssid_2[33];   // вторая сеть (резервная)
     char wifi_pass_2[64];
-    // Мелодии боя (с 1.14.2). chime_set: 0 — стандартный бой (/bells/chime_hourly_bell.wav и chime_quarter.wav),
-    // N — набор N (/bells/hour_N__*.wav и quarter_N__*.wav). noon_melody: мелодия 12-часового боя
-    // (/bells/noon_N__*.wav), 0 — нет (в 00:00 и 12:00 — 12 ударов). chime_cfg_rev == 1 — поля заполнены
+    // Мелодии боя (с 1.14.2), номера файлов в /bells; 0 — стандартный звук:
+    //   chime_hour    — удар: N — hour_N__*.wav, 0 — chime_hourly_bell.wav;
+    //   chime_quarter — четверть: N — quarter_N__*.wav, 0 — chime_quarter.wav;
+    //   noon_melody   — 12-часовой бой: N — noon_N__*.wav, 0 — нет (в 00:00 и 12:00 — 12 ударов).
+    // chime_cfg_rev == 2 — поля заполнены
     uint8_t chime_cfg_rev;
-    uint8_t chime_set;
+    uint8_t chime_hour;
     uint8_t noon_melody;
+    uint8_t chime_quarter;
 };
 
 enum HardwareSource { INTERNAL_RTC, EXTERNAL_DS3231 };

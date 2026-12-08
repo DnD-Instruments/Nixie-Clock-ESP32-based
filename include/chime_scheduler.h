@@ -17,8 +17,6 @@ bool chimeSchedulerIsBusy();   // идёт или ждёт серия боя
 
 // «Прослушать»: бой наступающего часа по текущему режиму (четверти + удары). Возвращает часы (1..12) или 0.
 uint8_t chimeSchedulerPreviewNextHour(const tm& localTm);
-// «Прослушать» мелодию 12-часового боя (без неё — 12 ударов)
-void chimeSchedulerPreviewNoon();
 
 // Текущее состояние планировщика боя.
 bool bellSchedulerIsEnabled();

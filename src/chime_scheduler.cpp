@@ -235,10 +235,6 @@ uint8_t chimeSchedulerPreviewNextHour(const tm& localTm) {
     return hour12;
 }
 
-void chimeSchedulerPreviewNoon() {
-    scheduleChime(PendingChimeType::Noon, 1);
-}
-
 bool bellSchedulerIsEnabled() {
     const uint8_t chimeMode = config.chimes_per_hour;
     return (chimeMode == 1 || chimeMode == 2 || chimeMode == 4 || chimeMode == 12);

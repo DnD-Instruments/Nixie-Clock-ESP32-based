@@ -434,13 +434,17 @@ void initConfiguration() {
     saveConfig();
   }
   if (config.wifi_mode > 2) config.wifi_mode = 0;
-  if (config.chime_cfg_rev != 1) {   // выбор мелодий боя появился после 1.14.1
-    config.chime_cfg_rev = 1;
-    config.chime_set = 0;
-    config.noon_melody = 0;
+  if (config.chime_cfg_rev != 2) {   // выбор мелодий боя появился после 1.14.1
+    if (config.chime_cfg_rev != 1) {   // rev 1 — промежуточная сборка: удар и четверть одним набором
+      config.chime_hour = 0;
+      config.noon_melody = 0;
+    }
+    config.chime_quarter = config.chime_hour;
+    config.chime_cfg_rev = 2;
     saveConfig();
   }
-  if (config.chime_set > 99) config.chime_set = 0;
+  if (config.chime_hour > 99) config.chime_hour = 0;
+  if (config.chime_quarter > 99) config.chime_quarter = 0;
   if (config.noon_melody > 99) config.noon_melody = 0;
   // Сети до 1.14.0 лежали в коротких полях (*_v1): перенести в новые (длиннее) и очистить старые
   if (config.wifi_ssid_v1[0] || config.wifi_pass_v1[0] || config.wifi_ssid_2_v1[0] || config.wifi_pass_2_v1[0]) {
@@ -618,7 +622,7 @@ void setDefaultConfig() {
     config.sound_cfg_rev = 3;
     ledStripDefaults();
     config.chimes_per_hour = 1;
-    config.chime_cfg_rev = 1;   // стандартный бой, мелодии 12-часового боя нет
+    config.chime_cfg_rev = 2;   // стандартный бой, мелодии 12-часового боя нет
     config.chime_active_start_hour = 0;
     config.chime_active_end_hour = 24;
 

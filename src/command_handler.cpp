@@ -180,13 +180,6 @@ void handleCommand(String command) {
                        static_cast<unsigned>(h));
         return;
     }
-    // Прослушать мелодию 12-часового боя в любом режиме
-    if (lowerCommand.equals("bell noon")) {
-        audioStopPlayback();
-        chimeSchedulerPreviewNoon();
-        Console.println(config.noon_melody ? "Мелодия 12-часового боя: воспроизведение" : "Мелодия 12-часового боя не выбрана: 12 ударов");
-        return;
-    }
     // Приветствие при включении: greet 0 (нет) | greet std (стандартное) | greet N (/system/system_N) | greet play
     if (lowerCommand.startsWith("greet")) {
         String arg = lowerCommand.substring(5);

@@ -1573,11 +1573,11 @@ static bool playChimeByPathWithFallback(const char* sdPath, const char* chimeLab
 }
 
 bool audioPlayChimeHourlyBell() {
-    return playChimeByPathWithFallback(SD_CHIME_HOUR_WAV, "hourly_bell", "hour_", config.chime_set);
+    return playChimeByPathWithFallback(SD_CHIME_HOUR_WAV, "hourly_bell", "hour_", config.chime_hour);
 }
 
 bool audioPlayChimeQuarter() {
-    return playChimeByPathWithFallback(SD_CHIME_QUARTER_WAV, "quarter", "quarter_", config.chime_set);
+    return playChimeByPathWithFallback(SD_CHIME_QUARTER_WAV, "quarter", "quarter_", config.chime_quarter);
 }
 
 bool audioPlayChimeNoon() {

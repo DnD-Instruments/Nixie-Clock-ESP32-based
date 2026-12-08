@@ -164,6 +164,17 @@ static void formatDisplayActivityIntervals(uint8_t start1,
 
 // ======================= МЕНЮ ЗВУКА И ДИСПЛЕЯ (уровень 2) =======================
 
+// Мелодии боя: номера файлов в /bells, 0 — стандартная
+static void printBellMelodies() {
+    auto line = [](const char* label, const char* prefix, uint8_t n, const char* zero) {
+        if (n) Console.printf("\n║ %s%s%u", label, prefix, static_cast<unsigned>(n));
+        else Console.printf("\n║ %s%s", label, zero);
+    };
+    line("Мелодия удара:        ", "hour_", config.chime_hour, "стандартная");
+    line("Мелодия четверти:     ", "quarter_", config.chime_quarter, "стандартная");
+    line("Мелодия 12-час. боя:  ", "noon_", config.noon_melody, "нет (12 ударов)");
+}
+
 void printDisplayMenu() {
     const bool nixClock = isNixClockForUserMenu();
     const bool soundEnabled = isAlarmFeatureEnabled();
@@ -191,8 +202,7 @@ void printDisplayMenu() {
         Console.printf("\n║ Громкость боя:        %3u%%", static_cast<unsigned>(config.chime_volume));
         Console.printf("\n║ Громк. уведомлений:   %3u%%", static_cast<unsigned>(config.notification_volume));
         Console.printf("\n║ Бой:                  %s", chimeModeName(config.chimes_per_hour));
-        Console.printf(config.chime_set ? "\n║ Мелодия боя:          набор %u" : "\n║ Мелодия боя:          стандартная", static_cast<unsigned>(config.chime_set));
-        Console.printf(config.noon_melody ? "\n║ Мелодия 12-час. боя:  № %u" : "\n║ Мелодия 12-час. боя:  нет (12 ударов)", static_cast<unsigned>(config.noon_melody));
+        printBellMelodies();
         {
             char bell[32];
             formatBellIntervals(bell, sizeof(bell));
@@ -229,8 +239,8 @@ void printDisplayMenu() {
 
         Console.println("\nНастройка боя:");
         Console.println("  bells per hour / bph 0|1|2|4|12     - бой: 1=часовой, 2=получасовой, 4=четвертной, 12=12-часовой, 0=выкл");
-        Console.println("  bset N                              - мелодия боя: 0=стандартная, N=набор /bells/hour_N, quarter_N");
-        Console.println("  bnoon N                             - мелодия 12-часового боя: N=/bells/noon_N, 0=нет (12 ударов)");
+        Console.println("  bhour N / bquarter N / bnoon N   - мелодия удара / четверти / 12-часового боя: N — файл");
+        Console.println("                                        /bells/hour_N, quarter_N, noon_N; 0 — стандартная (для bnoon — 12 ударов)");
         Console.println("  bells time activity / bta HH-HH [HH2-HH2] - Активность боя: один или два интервала [start,end)");
         Console.println("\nПриветственная мелодия:");
         Console.println("  start_sound on/off                     - Вкл/выкл приветственную мелодию при старте");
@@ -357,21 +367,24 @@ void handleDisplayMenu(String command) {
         return;
     }
 
-    // Мелодия боя (набор) и мелодия 12-часового боя: номера файлов в /bells
-    if (lower.startsWith("bset ") || lower.startsWith("bnoon ")) {
-        const bool noon = lower.startsWith("bnoon ");
-        String arg = lower.substring(noon ? 6 : 5);
+    // Мелодии боя: номера файлов в /bells (удар, четверть, 12-часовой бой)
+    if (lower.startsWith("bhour ") || lower.startsWith("bquarter ") || lower.startsWith("bnoon ")) {
+        const int sp = lower.indexOf(' ');
+        const String fn = lower.substring(0, sp);
+        String arg = lower.substring(sp + 1);
         arg.trim();
         bool digits = arg.length() >= 1 && arg.length() <= 2;
         for (size_t i = 0; i < arg.length(); ++i) digits = digits && isDigit(arg[i]);
         if (!digits) {
-            Console.println(noon ? "Неверное значение. bnoon 0..99 (0 — нет, 12 ударов)" : "Неверное значение. bset 0..99 (0 — стандартный бой)");
+            Console.printf("Неверное значение. %s 0..99\n", fn.c_str());
         } else {
             const uint8_t n = static_cast<uint8_t>(arg.toInt());
-            if (noon) config.noon_melody = n; else config.chime_set = n;
+            if (fn == "bhour") config.chime_hour = n;
+            else if (fn == "bquarter") config.chime_quarter = n;
+            else config.noon_melody = n;
             saveConfig();
-            if (noon) Console.printf(n ? "Мелодия 12-часового боя: noon_%u\n" : "Мелодия 12-часового боя: нет (12 ударов)\n", static_cast<unsigned>(n));
-            else Console.printf(n ? "Мелодия боя: набор %u\n" : "Мелодия боя: стандартная\n", static_cast<unsigned>(n));
+            printBellMelodies();
+            Console.println();
         }
         printDisplayMenu();
         return;

@@ -468,14 +468,14 @@
     </div>
     <h2>Бой часов</h2>
     <div class="card snd" data-need="audio">
-      <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value)">
+      <div class="row"><span>Бой</span><select id="bph" style="width:auto" onchange="cmd('display','bph '+this.value);bellUi()">
         <option value="1">часовой</option><option value="2">получасовой</option><option value="4">четвертной</option><option value="12">12-часовой</option><option value="0">выкл</option></select></div>
-      <div class="row"><span>Мелодия боя</span><select id="bsetSel" class="melsel" onchange="cmd('display','bset '+this.value)"></select></div>
-      <div class="row"><span>Мелодия 12-часового боя</span><select id="noonSel" class="melsel" onchange="cmd('display','bnoon '+this.value)"></select></div>
+      <div class="row" id="bellMelRow"><span><select id="bellFn" style="width:auto" onchange="bellUi()"><option value="hour">Мелодия удара</option><option value="quarter">Мелодия четверти</option></select><span id="bellFnTxt"></span></span>
+        <select id="bellMel" class="melsel" onchange="bellMelSet()"></select></div>
       <div class="hint" id="bellHint"></div>
       <div class="row"><span>Громкость боя</span><b id="vBell">—</b></div><input type="range" id="sBell" oninput="vBell.textContent=this.value+'%';liveCmd('display','sbv '+this.value)">
       <div class="sched" id="schB"></div>
-      <div class="btns"><button onclick="cmd('','bell play')">▶ Прослушать</button><button onclick="cmd('','bell noon')">▶ 12-часовой</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
+      <div class="btns"><button onclick="cmd('','bell play')">▶ Прослушать</button><button onclick="cmd('','al stop')">■ Стоп</button></div>
     </div>
     <h2>Активность дисплея</h2>
     <div class="card">
@@ -545,10 +545,9 @@
     <h2>Файлы</h2>
     <div class="card">
       <div class="row"><span>Что загружаем</span><select id="fmTarget" style="width:auto" onchange="fmUi()">
-        <option value="fw">Прошивка (.bin)</option><option value="bellh">Бой: часовой удар</option>
-        <option value="bellq">Бой: мелодия четверти</option><option value="noon">Мелодия 12-часового боя</option><option value="alarm">Мелодия будильника</option>
+        <option value="fw">Прошивка (.bin)</option><option value="bellh">Бой: удар</option>
+        <option value="bellq">Бой: четверть</option><option value="noon">Бой: 12-часовой</option><option value="alarm">Мелодия будильника</option>
         <option value="greet">Системный звук</option></select></div>
-      <div class="row" id="fmSetRow" hidden><span>Набор боя №</span><input type="number" id="fmSet" min="0" max="99" style="width:5em" oninput="fmSetHint()"></div>
       <div class="hint" id="fmNumHint" hidden></div>
       <input type="file" id="fwFile">
       <button class="primary" style="margin-top:10px" onclick="fmUpload()">Загрузить</button>
@@ -757,12 +756,9 @@ function melFill(sel, cur, kind) {
     o.push([0, 'нет'], [255, 'стандартное']);
     sdMel.sys.forEach(m => o.push([m.n, 'Системный ' + m.n + ' · ' + m.name]));
     sdMel.alarm.forEach(m => o.push([100 + m.n, 'Будильник ' + m.n + ' · ' + m.name]));
-  } else if (kind === 'bset') {   // набор боя: удар hour_N и/или четверть quarter_N
+  } else if (kind === 'hour' || kind === 'quarter') {   // бой: hour_N / quarter_N
     o.push([0, 'стандартная']);
-    [...new Set([...sdMel.hour, ...sdMel.quarter].map(m => m.n))].sort((a, b) => a - b).forEach(n => {
-      const h = sdMel.hour.find(m => m.n === n), q = sdMel.quarter.find(m => m.n === n);
-      o.push([n, n + ' · ' + (h || q).name + (h && q ? '' : h ? ' (без четверти)' : ' (без удара)')]);
-    });
+    sdMel[kind].forEach(m => o.push([m.n, m.n + ' · ' + m.name]));
   } else if (kind === 'noon') {
     o.push([0, 'нет (12 ударов)']);
     sdMel.noon.forEach(m => o.push([m.n, m.n + ' · ' + m.name]));
@@ -773,6 +769,22 @@ function melFill(sel, cur, kind) {
   const html = o.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('');
   if (sel._html !== html) { sel.innerHTML = html; sel._html = html; }
   sel.value = cur;
+}
+// Бой: одна строка «функция: мелодия». Четвертной/получасовой — выбор удара или четверти,
+// часовой — только удар, 12-часовой — своя мелодия, выкл — строки нет
+function bellKind() {
+  const m = +$('bph').value;
+  return m === 12 ? 'noon' : (m === 2 || m === 4) ? $('bellFn').value : 'hour';
+}
+function bellUi() {
+  const m = +$('bph').value, pick = m === 2 || m === 4;
+  $('bellMelRow').hidden = m === 0;
+  $('bellFn').hidden = !pick; $('bellFnTxt').hidden = pick;
+  $('bellFnTxt').textContent = m === 12 ? 'Мелодия боя' : 'Мелодия удара';
+  if (S) melFill($('bellMel'), ({hour: S.sound.bhour, quarter: S.sound.bq, noon: S.sound.noon})[bellKind()] || 0, bellKind());
+}
+function bellMelSet() {
+  cmd('display', ({hour: 'bhour ', quarter: 'bquarter ', noon: 'bnoon '})[bellKind()] + $('bellMel').value);
 }
 function greetSet() {
   const v = +$('greetSel').value;
@@ -933,8 +945,7 @@ function render() {
   setIf('sBell', s.sound.bell); $('vBell').textContent = s.sound.bell + '%';
   setIf('sNot', s.sound.notify); $('vNot').textContent = s.sound.notify + '%';
   setIf('bph', s.sound.bph);
-  melFill($('bsetSel'), s.sound.bset || 0, 'bset');
-  melFill($('noonSel'), s.sound.noon || 0, 'noon');
+  bellUi();
   $('bellHint').textContent = sdMel && sdMel.noCard ? 'Карта не прочитана: бой — стандартный из памяти часов.' :
     s.sound.bph === 12 ? 'Бьёт только в 00:00 и 12:00' + (s.sound.noon ? ' выбранной мелодией' : ': мелодия не выбрана, 12 ударов') +
       '. Полночь звучит, только если 0 часов входит в интервал боя.' : '';
@@ -1246,11 +1257,9 @@ async function svcLogin() {
 }
 // ---------- менеджер файлов: прошивка в OTA-раздел, звук — на карту
 function fmUi() {
-  const t = fmTarget.value, bell = t === 'bellh' || t === 'bellq';
-  fmNumHint.hidden = !(t === 'alarm' || t === 'greet' || t === 'noon' || bell);
-  fmSetRow.hidden = !bell;
-  if (bell) fmNextNum(t).then(n => { fmSet.value = n; fmSetHint(); });
-  else if (!fmNumHint.hidden) fmNextNum(t).then(n => { fmNumHint.textContent = n ? 'Номер выдаётся автоматически: первый свободный — № ' + n : 'Карта не смонтирована'; });
+  const t = fmTarget.value;
+  fmNumHint.hidden = t === 'fw';
+  if (!fmNumHint.hidden) fmNextNum(t).then(n => { fmNumHint.textContent = n ? 'Номер выдаётся автоматически: первый свободный — № ' + n : 'Карта не смонтирована'; });
   fwFile.accept = t === 'fw' ? '.bin' : 'audio/*,.wav,.mp3,.ogg,.m4a,.flac';
 }
 // Любой звук -> WAV PCM16 44,1 кГц, стерео как в исходнике (декодирует и пересэмплирует браузер).
@@ -1276,25 +1285,13 @@ async function toWav(file) {
   for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++, o += 2) out.setInt16(o, Math.round(data[c][i] * k), true);
   return new Blob([out], {type: 'audio/wav'});
 }
-function fmSetHint() {
-  const n = +fmSet.value, q = fmTarget.value === 'bellq';
-  fmNumHint.textContent = n > 0 ? (q ? 'Четверть' : 'Удар') + ' ляжет в набор № ' + n + ' (файл того же вида в наборе заменится). Набор выбирается в «Бой часов → Мелодия боя».'
-    : 'Набор 0 — стандартный бой: файл заменит ' + (q ? 'chime_quarter.wav' : 'chime_hourly_bell.wav') + '.';
-}
-// Первый свободный номер в /alarms (alarm_N__…), /system (system_N__…), /bells (noon_N__…): «окна» заполняются первыми.
-// Для удара — первый набор без удара; для четверти — первый набор с ударом, но без четверти, иначе первый без четверти.
+// Первый свободный номер: /alarms (alarm_N__…), /system (system_N__…), /bells (hour_N, quarter_N, noon_N):
+// «окна» заполняются первыми
 async function fmNextNum(t) {
   try {
     const r = await api('/api/sd/list'); if (!r.ok) return 0;
-    const nums = pre => new Set(r.files.filter(f => f.path.startsWith(pre)).map(f => parseInt(f.path.slice(pre.length))));
-    if (t === 'bellq') {
-      const h = nums('/bells/hour_'), q = nums('/bells/quarter_');
-      for (let n = 1; n <= 99; n++) if (h.has(n) && !q.has(n)) return n;
-      for (let n = 1; n <= 99; n++) if (!q.has(n)) return n;
-      return 0;
-    }
-    const pre = {alarm: '/alarms/alarm_', greet: '/system/system_', bellh: '/bells/hour_', noon: '/bells/noon_'}[t];
-    const used = nums(pre);
+    const pre = {alarm: '/alarms/alarm_', greet: '/system/system_', bellh: '/bells/hour_', bellq: '/bells/quarter_', noon: '/bells/noon_'}[t];
+    const used = new Set(r.files.filter(f => f.path.startsWith(pre)).map(f => parseInt(f.path.slice(pre.length))));
     for (let n = 1; n <= 99; n++) if (!used.has(n)) return n;
   } catch (e) {}
   return 0;
@@ -1303,12 +1300,11 @@ async function fmUpload() {
   const t = fmTarget.value, f = fwFile.files[0];
   if (!f) { toast('Выберите файл', true); return; }
   if (t === 'fw') { upload(); return; }
-  const auto = t === 'alarm' || t === 'greet' || t === 'noon';
-  const n = auto ? await fmNextNum(t) : (t === 'bellh' || t === 'bellq') ? Math.max(0, Math.min(99, +fmSet.value | 0)) : 0;
-  if (auto && !n) { toast('Нет свободного номера или карта не смонтирована', true); return; }
+  const n = await fmNextNum(t);
+  if (!n) { toast('Нет свободного номера или карта не смонтирована', true); return; }
   const base = f.name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'sound';
-  const path = t === 'bellh' ? (n ? '/bells/hour_' + n + '__' + base + '.wav' : '/bells/chime_hourly_bell.wav')
-             : t === 'bellq' ? (n ? '/bells/quarter_' + n + '__' + base + '.wav' : '/bells/chime_quarter.wav')
+  const path = t === 'bellh' ? '/bells/hour_' + n + '__' + base + '.wav'
+             : t === 'bellq' ? '/bells/quarter_' + n + '__' + base + '.wav'
              : t === 'noon' ? '/bells/noon_' + n + '__' + base + '.wav'
              : t === 'alarm' ? '/alarms/alarm_' + n + '__' + base + '.wav' : '/system/system_' + n + '__' + base + '.wav';
   fwMsg.textContent = 'Перевожу в WAV…';

@@ -385,7 +385,8 @@ void handleState() {
     snd["enabled"] = platformGetCapabilities().sound_enabled;
     snd["alarm"] = config.alarm_volume; snd["bell"] = config.chime_volume; snd["notify"] = config.notification_volume;
     snd["bph"] = config.chimes_per_hour;
-    snd["bset"] = config.chime_set;      // 0 — стандартный бой, N — /bells/hour_N, quarter_N
+    snd["bhour"] = config.chime_hour;    // 0 — стандартный удар, N — /bells/hour_N
+    snd["bq"] = config.chime_quarter;    // 0 — стандартная четверть, N — /bells/quarter_N
     snd["noon"] = config.noon_melody;    // 0 — нет (12 ударов), N — /bells/noon_N
     snd["bellFrom"] = config.chime_active_start_hour; snd["bellTo"] = config.chime_active_end_hour;
     snd["bellFrom2"] = config.chime_active_start_hour_2; snd["bellTo2"] = config.chime_active_end_hour_2;
